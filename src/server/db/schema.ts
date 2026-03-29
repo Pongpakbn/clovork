@@ -1,0 +1,129 @@
+import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core"
+import { relations } from "drizzle-orm"
+
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  password: text("password").notNull(),
+  name: text("name"),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+})
+
+export const tasks = sqliteTable("tasks", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  description: text("description"),
+  columnId: text("column_id").notNull(),
+  position: real("position").notNull(),
+  pomodorosEstimate: integer("pomodoros_estimate").default(1),
+  pomodorosCompleted: integer("pomodoros_completed").default(0),
+  dueDate: text("due_date"),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+})
+
+export const sessions = sqliteTable("sessions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  taskId: text("task_id").references(() => tasks.id),
+  type: text("type", { enum: ["work", "short_break", "long_break"] }).notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  startedAt: integer("started_at", { mode: "timestamp" }).notNull(),
+  completedAt: integer("completed_at", { mode: "timestamp" }),
+  completed: integer("completed", { mode: "boolean" }).default(false).notNull(),
+})
+
+export const settings = sqliteTable("settings", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  workDuration: integer("work_duration").default(25),
+  shortBreakDuration: integer("short_break_duration").default(5),
+  longBreakDuration: integer("long_break_duration").default(15),
+  sessionsBeforeLongBreak: integer("sessions_before_long_break").default(4),
+  autoStartBreaks: integer("auto_start_breaks", { mode: "boolean" }).default(false),
+  autoStartWork: integer("auto_start_work", { mode: "boolean" }).default(false),
+  theme: text("theme", { enum: ["light", "dark", "system"] }).default("system").notNull(),
+  timerTheme: text("timer_theme", {
+    enum: ["default", "midnight", "sakura", "forest", "ocean", "sunset"]
+  }).default("default").notNull(),
+  lofiEnabled: integer("lofi_enabled", { mode: "boolean" }).default(false),
+  lofiVolume: integer("lofi_volume").default(50),
+  rainEnabled: integer("rain_enabled", { mode: "boolean" }).default(false),
+  rainVolume: integer("rain_volume").default(50),
+  cafeEnabled: integer("cafe_enabled", { mode: "boolean" }).default(false),
+  cafeVolume: integer("cafe_volume").default(50),
+  fireEnabled: integer("fire_enabled", { mode: "boolean" }).default(false),
+  fireVolume: integer("fire_volume").default(50),
+  dailyPomodoroGoal: integer("daily_pomodoro_goal").default(8),
+})
+
+export const columns = sqliteTable("columns", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  position: integer("position").notNull(),
+  color: text("color"),
+})
+
+export const dailyStats = sqliteTable("daily_stats", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  date: text("date").notNull(),
+  totalPomodoros: integer("total_pomodoros").default(0).notNull(),
+  totalWorkMinutes: integer("total_work_minutes").default(0).notNull(),
+})
+
+export const tags = sqliteTable("tags", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  color: text("color").notNull(),
+})
+
+export const taskTags = sqliteTable("task_tags", {
+  taskId: text("task_id").notNull().references(() => tasks.id),
+  tagId: text("tag_id").notNull().references(() => tags.id),
+})
+
+export const taskTagsRelations = relations(taskTags, ({ one }) => ({
+  task: one(tasks, { fields: [taskTags.taskId], references: [tasks.id] }),
+  tag: one(tags, { fields: [taskTags.tagId], references: [tags.id] }),
+}))
+
+export const usersRelations = relations(users, ({ many }) => ({
+  tasks: many(tasks),
+  sessions: many(sessions),
+  settings: many(settings),
+  columns: many(columns),
+  dailyStats: many(dailyStats),
+  tags: many(tags),
+}))
+
+export const tasksRelations = relations(tasks, ({ one, many }) => ({
+  user: one(users, { fields: [tasks.userId], references: [users.id] }),
+  sessions: many(sessions),
+  taskTags: many(taskTags),
+}))
+
+export const tagsRelations = relations(tags, ({ one, many }) => ({
+  user: one(users, { fields: [tags.userId], references: [users.id] }),
+  taskTags: many(taskTags),
+}))
+
+export const sessionsRelations = relations(sessions, ({ one }) => ({
+  user: one(users, { fields: [sessions.userId], references: [users.id] }),
+  task: one(tasks, { fields: [sessions.taskId], references: [tasks.id] }),
+}))
+
+export const settingsRelations = relations(settings, ({ one }) => ({
+  user: one(users, { fields: [settings.userId], references: [users.id] }),
+}))
+
+export const columnsRelations = relations(columns, ({ one }) => ({
+  user: one(users, { fields: [columns.userId], references: [users.id] }),
+}))
+
+export const dailyStatsRelations = relations(dailyStats, ({ one }) => ({
+  user: one(users, { fields: [dailyStats.userId], references: [users.id] }),
+}))

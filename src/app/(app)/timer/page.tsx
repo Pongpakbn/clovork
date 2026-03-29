@@ -1,0 +1,140 @@
+"use client"
+
+import { useState } from "react"
+import { useTimer } from "@/hooks/use-timer"
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
+import { trpc } from "@/lib/trpc"
+import { TimerDisplay } from "@/components/timer/timer-display"
+import { TimerControls } from "@/components/timer/timer-controls"
+import { TaskSelector } from "@/components/timer/task-selector"
+import { SessionLog } from "@/components/timer/session-log"
+import { SoundMixer } from "@/components/timer/sound-mixer"
+import { StreakDisplay } from "@/components/timer/streak-display"
+import { DailyGoal } from "@/components/timer/daily-goal"
+import { FocusMode } from "@/components/timer/focus-mode"
+import { Button } from "@/components/ui/button"
+import { Maximize2, Volume2, VolumeX } from "lucide-react"
+import { type TimerTheme } from "@/lib/themes"
+
+export default function TimerPage() {
+  const [focusMode, setFocusMode] = useState(false)
+  const [muted, setMuted] = useState(false)
+
+  const { data: settings } = trpc.settings.get.useQuery(undefined, {
+    staleTime: Infinity,
+  })
+  const { data: tasks = [] } = trpc.tasks.list.useQuery()
+
+  const timerTheme = (settings?.timerTheme ?? "default") as TimerTheme
+
+  const {
+    timeRemaining,
+    mode,
+    isRunning,
+    linkedTaskId,
+    setLinkedTaskId,
+    start,
+    pause,
+    reset,
+    skip,
+  } = useTimer()
+
+  const totalTime =
+    mode === "work" ? 25 * 60 :
+    mode === "short_break" ? 5 * 60 : 15 * 60
+
+  const linkedTask = tasks.find(t => t.id === linkedTaskId)
+
+  useKeyboardShortcuts({
+    onStart: isRunning ? pause : start,
+    onReset: reset,
+    onSkip: skip,
+    onToggleFocus: () => setFocusMode(f => !f),
+    onToggleMute: () => setMuted(m => !m),
+  })
+
+  return (
+    <div className="flex h-full">
+      {/* Main timer area */}
+      <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8">
+        {/* Streak */}
+        <StreakDisplay />
+        <DailyGoal />
+
+        <TimerDisplay
+          timeRemaining={timeRemaining}
+          totalTime={totalTime}
+          mode={mode}
+          theme={timerTheme}
+        />
+
+        <TimerControls
+          isRunning={isRunning}
+          onStart={start}
+          onPause={pause}
+          onReset={reset}
+          onSkip={skip}
+        />
+
+        <div className="mt-2">
+          <p className="text-sm text-muted-foreground mb-2 text-center">
+            Working on something?
+          </p>
+          <TaskSelector
+            value={linkedTaskId}
+            onChange={setLinkedTaskId}
+            disabled={isRunning}
+          />
+        </div>
+
+        {/* Action buttons row */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setFocusMode(true)}
+            className="gap-2"
+          >
+            <Maximize2 className="h-4 w-4" />
+            Focus (F)
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setMuted(m => !m)}
+            className="gap-2"
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            {muted ? "Unmute (M)" : "Mute (M)"}
+          </Button>
+        </div>
+
+        {/* Sound mixer - always visible */}
+        <div className="w-full max-w-sm">
+          <SoundMixer muted={muted} />
+        </div>
+      </div>
+
+      {/* Side panel */}
+      <div className="w-80 border-l p-4 overflow-y-auto bg-muted/20">
+        <SessionLog />
+      </div>
+
+      {/* Focus Mode overlay */}
+      <FocusMode
+        open={focusMode}
+        onClose={() => setFocusMode(false)}
+        timeRemaining={timeRemaining}
+        totalTime={totalTime}
+        mode={mode}
+        isRunning={isRunning}
+        taskTitle={linkedTask?.title}
+        theme={timerTheme}
+        onStart={start}
+        onPause={pause}
+        onReset={reset}
+        onSkip={skip}
+      />
+    </div>
+  )
+}
