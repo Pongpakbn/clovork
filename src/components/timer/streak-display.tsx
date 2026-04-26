@@ -9,8 +9,10 @@ interface StreakDisplayProps {
 }
 
 export function StreakDisplay({ className }: StreakDisplayProps) {
+  const utils = trpc.useUtils()
   const { data } = trpc.stats.getStreak.useQuery(undefined, {
-    refetchInterval: 60000, // refresh every minute
+    // Streak only changes on session complete — event-driven via invalidate() in use-timer
+    staleTime: Infinity,
   })
 
   const streak = data?.streak ?? 0

@@ -5,6 +5,7 @@ export type TimerTheme =
   | "forest"
   | "ocean"
   | "sunset"
+  | "seasonal"
 
 export interface ThemeColors {
   circle: string
@@ -57,4 +58,33 @@ export const timerThemes: Record<TimerTheme, ThemeColors> = {
     accent: "text-orange-400",
     label: "text-orange-400",
   },
+  seasonal: {
+    circle: "stroke-primary",
+    circleBg: "stroke-muted",
+    bgGradient: "from-background to-muted/30",
+    accent: "text-primary",
+    label: "text-primary",
+  },
+}
+
+// Returns the effective theme based on current date
+export function getSeasonalTheme(): Exclude<TimerTheme, "seasonal"> {
+  const month = new Date().getMonth() // 0-indexed
+  // Spring: Mar-May (2-4) → sakura
+  if (month >= 2 && month <= 4) return "sakura"
+  // Summer: Jun-Aug (5-7) → forest
+  if (month >= 5 && month <= 7) return "forest"
+  // Autumn: Sep-Nov (8-10) → sunset
+  if (month >= 8 && month <= 10) return "sunset"
+  // Winter: Dec-Feb (11, 0, 1) → midnight
+  return "midnight"
+}
+
+export const SEASON_LABELS: Record<Exclude<TimerTheme, "seasonal">, string> = {
+  default: "Default",
+  midnight: "Midnight (Winter)",
+  sakura: "Sakura (Spring)",
+  forest: "Forest (Summer)",
+  ocean: "Ocean",
+  sunset: "Sunset (Autumn)",
 }

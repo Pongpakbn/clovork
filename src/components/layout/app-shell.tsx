@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/components/providers"
 import { Sidebar } from "@/components/layout/sidebar"
+import { QuickCaptureButton } from "@/components/kanban/quick-capture"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
 
@@ -12,6 +13,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isAuthPage = pathname === "/login" || pathname === "/register"
 
+  // Wait for auth to resolve before rendering protected pages
+  // This prevents race condition where user is null briefly during query pending
   useEffect(() => {
     if (loading) return
 
@@ -20,8 +23,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     } else if (user && isAuthPage) {
       router.push("/board")
     }
-  }, [user, loading, pathname, router, isAuthPage])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, loading, isAuthPage])
 
+  // Keep showing loading while auth is being determined
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -30,12 +35,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     )
   }
 
+  // Don't render children until auth state is resolved
   if (!user && !isAuthPage) {
-    return null // Will redirect
+    return null
   }
 
   if (user && isAuthPage) {
-    return null // Will redirect
+    return null
   }
 
   return (
@@ -44,6 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1 overflow-auto">
         {children}
       </main>
+      <QuickCaptureButton />
     </div>
   )
 }

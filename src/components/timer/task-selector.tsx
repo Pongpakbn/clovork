@@ -19,16 +19,15 @@ interface TaskSelectorProps {
 }
 
 export function TaskSelector({ value, onChange, disabled }: TaskSelectorProps) {
-  const { data: tasks = [] } = trpc.tasks.list.useQuery()
+  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
+  const tasks = tasksData?.pages.flatMap(p => p.items) ?? []
   const { data: columns = [] } = trpc.columns.list.useQuery()
 
   const incompleteTasks = tasks.filter(
-    t => t.columnId !== "done" && (t.pomodorosCompleted ?? 0) < (t.pomodorosEstimate ?? 1)
+    (t) => t.columnId !== "done" && (t.pomodorosCompleted ?? 0) < (t.pomodorosEstimate ?? 1)
   )
 
-  const getColumnTitle = (columnId: string) => {
-    return columns.find(c => c.id === columnId)?.title ?? columnId
-  }
+  const getColumnTitle = (columnId: string) => columns.find(c => c.id === columnId)?.title ?? columnId
 
   return (
     <div className="w-full max-w-sm">

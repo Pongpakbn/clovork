@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { usePathname } from "next/navigation"
+import { triggerQuickCapture } from "@/components/kanban/quick-capture"
 
 interface ShortcutHandlers {
   onStart?: () => void
@@ -16,8 +17,6 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
   const pathname = usePathname()
 
   useEffect(() => {
-    const isTimerPage = pathname === "/timer"
-
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if typing in input/textarea
       if (
@@ -25,6 +24,20 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement
       ) {
+        // Still handle Ctrl+Shift+N in input fields
+        if (e.ctrlKey && e.shiftKey && e.key === "N") {
+          e.preventDefault()
+          triggerQuickCapture()
+        }
+        return
+      }
+
+      const isTimerPage = pathname === "/timer"
+
+      // Global shortcut: Ctrl+Shift+N for quick capture
+      if (e.ctrlKey && e.shiftKey && e.key === "N") {
+        e.preventDefault()
+        triggerQuickCapture()
         return
       }
 

@@ -67,7 +67,24 @@
       "Bash(grep -n .dark .next/static/chunks/*.css)",
       "Bash(grep -o .dark[^}]*} .next/static/chunks/*.css)",
       "Bash(find .next -name *.css)",
-      "Bash(curl -s http://localhost:3000/_next/static/chunks/%5Broot-of-the-server%5D__02nfq85._.css)"
+      "Bash(curl -s http://localhost:3000/_next/static/chunks/%5Broot-of-the-server%5D__02nfq85._.css)",
+      "Bash(node -e ' *)",
+      "WebSearch",
+      "WebFetch(domain:pixabay.com)",
+      "Bash(curl -sI \"https://cdn.pixabay.com/audio/2024/01/15/audio_67e36a3d61.mp3\")",
+      "WebFetch(domain:pomofocus.io)",
+      "WebFetch(domain:tide.moe)",
+      "WebFetch(domain:befocused.app)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:apps.apple.com)",
+      "WebFetch(domain:mental-momentum.ai)",
+      "WebFetch(domain:tide.co)",
+      "WebFetch(domain:www.joinforest.co)",
+      "WebFetch(domain:focuskeeper.app)",
+      "WebFetch(domain:tideapp.com)",
+      "WebFetch(domain:xclient.info)",
+      "Bash(npx next *)",
+      "Bash(node -e \"const { FetchCreateContextFnOptions } = require\\('@trpc/server/dist/adapters/fetch'\\); console.log\\(Object.keys\\(FetchCreateContextFnOptions\\)\\)\")"
     ]
   }
 }

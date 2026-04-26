@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef, useCallback } from "react"
 import { useTheme } from "next-themes"
 import { trpc } from "@/lib/trpc"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -10,10 +10,13 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { timerThemes, type TimerTheme } from "@/lib/themes"
+import { timerThemes, getSeasonalTheme, type TimerTheme } from "@/lib/themes"
+import { ALARM_SOUNDS, playAlarm, type AlarmType } from "@/lib/audio"
+import { Play } from "lucide-react"
 
 const TIMER_THEMES: { id: TimerTheme; name: string; preview: string }[] = [
   { id: "default", name: "Default", preview: "bg-primary" },
+  { id: "seasonal", name: "Seasonal", preview: "bg-gradient-to-r from-pink-400 via-orange-400 to-blue-400" },
   { id: "midnight", name: "Midnight", preview: "bg-violet-500" },
   { id: "sakura", name: "Sakura", preview: "bg-pink-400" },
   { id: "forest", name: "Forest", preview: "bg-green-500" },
@@ -33,6 +36,17 @@ export default function SettingsPage() {
     },
   })
 
+  const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+
+  const debouncedUpdate = useCallback((key: string, value: unknown) => {
+    if (debounceTimersRef.current[key]) {
+      clearTimeout(debounceTimersRef.current[key])
+    }
+    debounceTimersRef.current[key] = setTimeout(() => {
+      updateSettings.mutate({ [key]: value })
+    }, 500)
+  }, [])
+
   const [workDuration, setWorkDuration] = useState(25)
   const [shortBreak, setShortBreak] = useState(5)
   const [longBreak, setLongBreak] = useState(15)
@@ -41,9 +55,14 @@ export default function SettingsPage() {
   const [autoStartWork, setAutoStartWork] = useState(false)
   const [timerTheme, setTimerTheme] = useState<TimerTheme>("default")
   const [dailyGoal, setDailyGoal] = useState(8)
+  const [weeklyGoal, setWeeklyGoal] = useState(40)
+  const [alarmSound, setAlarmSound] = useState<AlarmType>("chime")
+  const settingsSyncedRef = useRef(false)
 
   useEffect(() => {
-    if (settings) {
+    if (settings && !settingsSyncedRef.current) {
+      settingsSyncedRef.current = true
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setWorkDuration(settings.workDuration ?? 25)
       setShortBreak(settings.shortBreakDuration ?? 5)
       setLongBreak(settings.longBreakDuration ?? 15)
@@ -52,6 +71,8 @@ export default function SettingsPage() {
       setAutoStartWork(settings.autoStartWork ?? false)
       setTimerTheme((settings.timerTheme ?? "default") as TimerTheme)
       setDailyGoal(settings.dailyPomodoroGoal ?? 8)
+      setWeeklyGoal(settings.weeklyPomodoroGoal ?? 40)
+      setAlarmSound((settings.alarmSound ?? "chime") as AlarmType)
     }
   }, [settings])
 
@@ -90,7 +111,7 @@ export default function SettingsPage() {
               value={[workDuration]}
               onValueChange={([v]) => {
                 setWorkDuration(v)
-                updateSettings.mutate({ workDuration: v })
+                debouncedUpdate("workDuration", v)
               }}
               min={5}
               max={60}
@@ -107,7 +128,7 @@ export default function SettingsPage() {
               value={[shortBreak]}
               onValueChange={([v]) => {
                 setShortBreak(v)
-                updateSettings.mutate({ shortBreakDuration: v })
+                debouncedUpdate("shortBreakDuration", v)
               }}
               min={1}
               max={15}
@@ -124,7 +145,7 @@ export default function SettingsPage() {
               value={[longBreak]}
               onValueChange={([v]) => {
                 setLongBreak(v)
-                updateSettings.mutate({ longBreakDuration: v })
+                debouncedUpdate("longBreakDuration", v)
               }}
               min={5}
               max={30}
@@ -141,7 +162,7 @@ export default function SettingsPage() {
               value={[sessionsBeforeLongBreak]}
               onValueChange={([v]) => {
                 setSessionsBeforeLongBreak(v)
-                updateSettings.mutate({ sessionsBeforeLongBreak: v })
+                debouncedUpdate("sessionsBeforeLongBreak", v)
               }}
               min={2}
               max={8}
@@ -158,10 +179,27 @@ export default function SettingsPage() {
               value={[dailyGoal]}
               onValueChange={([v]) => {
                 setDailyGoal(v)
-                updateSettings.mutate({ dailyPomodoroGoal: v })
+                debouncedUpdate("dailyPomodoroGoal", v)
               }}
               min={1}
               max={20}
+              step={1}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Weekly Pomodoro Goal</Label>
+              <span className="font-mono font-medium">{weeklyGoal} / week</span>
+            </div>
+            <Slider
+              value={[weeklyGoal]}
+              onValueChange={([v]) => {
+                setWeeklyGoal(v)
+                debouncedUpdate("weeklyPomodoroGoal", v)
+              }}
+              min={7}
+              max={100}
               step={1}
             />
           </div>
@@ -238,6 +276,36 @@ export default function SettingsPage() {
                 </button>
               )
             })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Completion Sound */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Completion Sound</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-5 gap-2">
+            {ALARM_SOUNDS.map(sound => (
+              <button
+                key={sound.id}
+                onClick={() => {
+                  setAlarmSound(sound.id)
+                  updateSettings.mutate({ alarmSound: sound.id })
+                  playAlarm(sound.id)
+                }}
+                className={cn(
+                  "flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-all text-center",
+                  alarmSound === sound.id
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50"
+                )}
+              >
+                <Play className="h-4 w-4" />
+                <span className="text-xs font-medium leading-tight">{sound.name}</span>
+              </button>
+            ))}
           </div>
         </CardContent>
       </Card>

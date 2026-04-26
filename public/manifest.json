@@ -1,0 +1,43 @@
+{
+  "name": "Poromodo",
+  "short_name": "Poromodo",
+  "description": "Pomodoro + Kanban productivity app",
+  "start_url": "/timer",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Start Timer",
+      "short_name": "Timer",
+      "description": "Open the Pomodoro timer",
+      "url": "/timer",
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Kanban Board",
+      "short_name": "Board",
+      "description": "Open the task board",
+      "url": "/board",
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Statistics",
+      "short_name": "Stats",
+      "description": "View your focus statistics",
+      "url": "/stats",
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
+    }
+  ]
+}

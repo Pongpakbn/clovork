@@ -1,6 +1,7 @@
-import { eq, gte, and } from "drizzle-orm"
+import { z } from "zod"
+import { eq, gte, and, lte } from "drizzle-orm"
 import { router, protectedProcedure } from "../context"
-import { dailyStats } from "@/server/db/schema"
+import { dailyStats, sessions } from "@/server/db/schema"
 
 export const statsRouter = router({
   getToday: protectedProcedure.query(async ({ ctx }) => {
@@ -49,37 +50,172 @@ export const statsRouter = router({
   }),
 
   getStreak: protectedProcedure.query(async ({ ctx }) => {
-    const days: { date: string; totalPomodoros: number }[] = []
-    for (let i = 59; i >= 0; i--) {
-      const d = new Date()
-      d.setDate(d.getDate() - i)
-      const dateStr = d.toISOString().split("T")[0]
-      const statId = `${ctx.user.id}_${dateStr}`
-      const stat = await ctx.db.select({
-        totalPomodoros: dailyStats.totalPomodoros,
-      }).from(dailyStats)
-        .where(and(eq(dailyStats.id, statId), eq(dailyStats.userId, ctx.user.id)))
-        .get()
-      days.push({ date: dateStr, totalPomodoros: stat?.totalPomodoros ?? 0 })
-    }
+    // Single query: fetch last 60 days of stats
+    const sixtyDaysAgo = new Date()
+    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 59)
+    sixtyDaysAgo.setHours(0, 0, 0, 0)
+    const sixtyDaysAgoStr = sixtyDaysAgo.toISOString().split("T")[0]
+
+    const rows = await ctx.db.select({
+      date: dailyStats.date,
+      totalPomodoros: dailyStats.totalPomodoros,
+    }).from(dailyStats)
+      .where(and(
+        eq(dailyStats.userId, ctx.user.id),
+        gte(dailyStats.date, sixtyDaysAgoStr)
+      ))
+      .orderBy(dailyStats.date)
+
+    // Build a set of dates with sessions for O(1) lookup
+    const sessionDates = new Set(rows.map(r => r.date))
+    const today = new Date().toISOString().split("T")[0]
+    const hasSessionsToday = sessionDates.has(today)
 
     let streak = 0
-    const today = new Date().toISOString().split("T")[0]
-    const hasSessionsToday = days.find(d => d.date === today)?.totalPomodoros ?? 0
-    const startIndex = hasSessionsToday > 0 ? days.length - 1 : days.length - 2
+    const currentDate = new Date()
 
-    for (let i = startIndex; i >= 0; i--) {
-      if (days[i] && days[i].totalPomodoros > 0) {
+    if (hasSessionsToday) {
+      streak = 1
+      currentDate.setDate(currentDate.getDate() - 1)
+    } else {
+      currentDate.setDate(currentDate.getDate() - 1)
+    }
+
+    // Loop only until we hit a day without sessions (max 60 iterations)
+    for (let i = 0; i < 60; i++) {
+      const dateStr = currentDate.toISOString().split("T")[0]
+      if (sessionDates.has(dateStr)) {
         streak++
+        currentDate.setDate(currentDate.getDate() - 1)
       } else {
         break
       }
     }
 
-    if (hasSessionsToday > 0) {
-      streak = Math.max(streak, 1)
-    }
+    return { streak, hasSessionsToday }
+  }),
 
-    return { streak, hasSessionsToday: hasSessionsToday > 0 }
+  getMonth: protectedProcedure
+    .input(z.object({ year: z.number().optional(), month: z.number().optional() }))
+    .query(async ({ ctx, input }) => {
+      const now = new Date()
+      const year = input.year ?? now.getFullYear()
+      const month = input.month ?? now.getMonth() // 0-indexed
+
+      const startDate = new Date(year, month, 1)
+      const lastDay = new Date(year, month + 1, 0)
+      const startDateStr = startDate.toISOString().split("T")[0]
+
+      const rows = await ctx.db.select().from(dailyStats)
+        .where(and(
+          eq(dailyStats.userId, ctx.user.id),
+          gte(dailyStats.date, startDateStr)
+        ))
+
+      const byDate = new Map(rows.map(r => [r.date, r]))
+
+      // Fill all days in the month
+      return Array.from({ length: lastDay.getDate() }, (_, i) => {
+        const d = new Date(year, month, i + 1)
+        const dateStr = d.toISOString().split("T")[0]
+        const found = byDate.get(dateStr)
+        return found ?? {
+          id: `${ctx.user.id}_${dateStr}`,
+          userId: ctx.user.id,
+          date: dateStr,
+          totalPomodoros: 0,
+          totalWorkMinutes: 0,
+        }
+      })
+    }),
+
+  getYear: protectedProcedure
+    .input(z.object({ year: z.number().optional() }))
+    .query(async ({ ctx, input }) => {
+      const now = new Date()
+      const year = input.year ?? now.getFullYear()
+
+      const startDate = `${year}-01-01`
+      const endDate = `${year}-12-31`
+
+      const rows = await ctx.db.select().from(dailyStats)
+        .where(and(
+          eq(dailyStats.userId, ctx.user.id),
+          gte(dailyStats.date, startDate),
+          lte(dailyStats.date, endDate)
+        ))
+
+      // Group by month
+      const byMonth: Record<number, { totalPomodoros: number; totalWorkMinutes: number }> = {}
+      for (let m = 0; m < 12; m++) {
+        byMonth[m] = { totalPomodoros: 0, totalWorkMinutes: 0 }
+      }
+
+      for (const row of rows) {
+        const month = new Date(row.date).getMonth()
+        byMonth[month].totalPomodoros += row.totalPomodoros
+        byMonth[month].totalWorkMinutes += row.totalWorkMinutes
+      }
+
+      return Object.entries(byMonth).map(([m, data]) => ({
+        month: parseInt(m),
+        year,
+        ...data,
+      }))
+    }),
+
+  getWeekReview: protectedProcedure.query(async ({ ctx }) => {
+    const today = new Date()
+    const weekAgo = new Date(today)
+    weekAgo.setDate(weekAgo.getDate() - 6)
+    weekAgo.setHours(0, 0, 0, 0)
+    const weekAgoStr = weekAgo.toISOString().split("T")[0]
+
+    const rows = await ctx.db.select().from(dailyStats)
+      .where(and(
+        eq(dailyStats.userId, ctx.user.id),
+        gte(dailyStats.date, weekAgoStr)
+      ))
+      .orderBy(dailyStats.date)
+
+    const totalPomodoros = rows.reduce((sum, r) => sum + r.totalPomodoros, 0)
+    const totalMinutes = rows.reduce((sum, r) => sum + r.totalWorkMinutes, 0)
+    const daysWithSessions = rows.filter(r => r.totalPomodoros > 0).length
+
+    // Best day
+    const bestDay = rows.length > 0
+      ? rows.reduce((best, r) => r.totalPomodoros > best.totalPomodoros ? r : best, rows[0])
+      : null
+
+    // Best hour from sessions
+    const sessionHourCounts: Record<number, number> = {}
+    const weekSessions = await ctx.db.select({ startedAt: sessions.startedAt, type: sessions.type })
+      .from(sessions)
+      .where(and(
+        eq(sessions.userId, ctx.user.id),
+        eq(sessions.completed, true),
+        gte(sessions.startedAt, weekAgo)
+      ))
+    for (const s of weekSessions) {
+      if (s.type === "work") {
+        const h = new Date(s.startedAt).getHours()
+        sessionHourCounts[h] = (sessionHourCounts[h] ?? 0) + 1
+      }
+    }
+    const peakHour = Object.entries(sessionHourCounts)
+      .sort((a, b) => b[1] - a[1])[0]
+    const peakHourLabel = peakHour
+      ? `${peakHour[0].padStart(2, "0")}:00 - ${(parseInt(peakHour[0]) + 1).toString().padStart(2, "0")}:00`
+      : null
+
+    return {
+      totalPomodoros,
+      totalMinutes,
+      daysWithSessions,
+      avgPerDay: daysWithSessions > 0 ? Math.round(totalPomodoros / daysWithSessions * 10) / 10 : 0,
+      bestDay: bestDay ? { date: bestDay.date, pomodoros: bestDay.totalPomodoros } : null,
+      peakHourLabel,
+      dailyBreakdown: rows,
+    }
   }),
 })

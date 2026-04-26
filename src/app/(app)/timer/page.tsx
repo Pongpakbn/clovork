@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useMemo } from "react"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { trpc } from "@/lib/trpc"
@@ -8,28 +9,46 @@ import { TimerDisplay } from "@/components/timer/timer-display"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { TaskSelector } from "@/components/timer/task-selector"
 import { SessionLog } from "@/components/timer/session-log"
+import { TemplateList } from "@/components/timer/template-list"
 import { SoundMixer } from "@/components/timer/sound-mixer"
 import { StreakDisplay } from "@/components/timer/streak-display"
 import { DailyGoal } from "@/components/timer/daily-goal"
 import { FocusMode } from "@/components/timer/focus-mode"
+import { BreathingExercise } from "@/components/timer/breathing-exercise"
+import { BreakSuggestions } from "@/components/timer/break-suggestions"
+import type { TimerMode } from "@/hooks/use-timer"
 import { Button } from "@/components/ui/button"
-import { Maximize2, Volume2, VolumeX } from "lucide-react"
-import { type TimerTheme } from "@/lib/themes"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Maximize2, Volume2, VolumeX, Wind } from "lucide-react"
+import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
 
 export default function TimerPage() {
   const [focusMode, setFocusMode] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [breathingOpen, setBreathingOpen] = useState(false)
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: Infinity,
   })
-  const { data: tasks = [] } = trpc.tasks.list.useQuery()
+  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
+  const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
   const timerTheme = (settings?.timerTheme ?? "default") as TimerTheme
+  const effectiveTheme = timerTheme === "seasonal" ? getSeasonalTheme() : timerTheme
+
+  const handleStartFromTemplate = (type: "work" | "short_break" | "long_break", durationMinutes: number) => {
+    setMode(type as TimerMode)
+    setDuration(durationMinutes * 60)
+  }
 
   const {
     timeRemaining,
+    elapsed,
     mode,
+    timerStyle,
+    setTimerStyle,
+    setMode,
+    setDuration,
     isRunning,
     linkedTaskId,
     setLinkedTaskId,
@@ -40,8 +59,9 @@ export default function TimerPage() {
   } = useTimer()
 
   const totalTime =
-    mode === "work" ? 25 * 60 :
-    mode === "short_break" ? 5 * 60 : 15 * 60
+    mode === "work" ? (settings?.workDuration ?? 25) * 60 :
+    mode === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60 :
+    (settings?.longBreakDuration ?? 15) * 60
 
   const linkedTask = tasks.find(t => t.id === linkedTaskId)
 
@@ -65,16 +85,27 @@ export default function TimerPage() {
           timeRemaining={timeRemaining}
           totalTime={totalTime}
           mode={mode}
-          theme={timerTheme}
+          isStopwatch={timerStyle === "stopwatch"}
+          elapsed={elapsed}
+          theme={effectiveTheme}
         />
 
         <TimerControls
           isRunning={isRunning}
+          isStopwatch={timerStyle === "stopwatch"}
           onStart={start}
           onPause={pause}
           onReset={reset}
           onSkip={skip}
+          onToggleStyle={() => setTimerStyle(s => s === "countdown" ? "stopwatch" : "countdown")}
         />
+
+        <TemplateList onStart={handleStartFromTemplate} />
+
+        {/* Break suggestions shown when on a break */}
+        {!isRunning && (mode === "short_break" || mode === "long_break") && (
+          <BreakSuggestions mode={mode} />
+        )}
 
         <div className="mt-2">
           <p className="text-sm text-muted-foreground mb-2 text-center">
@@ -89,6 +120,15 @@ export default function TimerPage() {
 
         {/* Action buttons row */}
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setBreathingOpen(true)}
+            className="gap-2"
+          >
+            <Wind className="h-4 w-4" />
+            Breathing
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -129,12 +169,24 @@ export default function TimerPage() {
         mode={mode}
         isRunning={isRunning}
         taskTitle={linkedTask?.title}
-        theme={timerTheme}
+        theme={effectiveTheme}
         onStart={start}
         onPause={pause}
         onReset={reset}
         onSkip={skip}
       />
+
+      {/* Breathing Exercise Dialog */}
+      <Dialog open={breathingOpen} onOpenChange={setBreathingOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-center">Breathing Exercise</DialogTitle>
+          </DialogHeader>
+          <div className="flex justify-center py-4">
+            <BreathingExercise onComplete={() => { setBreathingOpen(false); start() }} />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

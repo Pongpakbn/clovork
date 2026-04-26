@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { StreakDisplay } from "./streak-display"
@@ -16,10 +16,12 @@ interface FocusModeProps {
   isRunning: boolean
   taskTitle?: string | null
   theme?: string
+  isStopwatch?: boolean
   onStart: () => void
   onPause: () => void
   onReset: () => void
   onSkip: () => void
+  onToggleStyle?: () => void
 }
 
 const MOTIVATIONAL_MESSAGES = [
@@ -29,6 +31,10 @@ const MOTIVATIONAL_MESSAGES = [
   "Deep work in progress.",
   "Make it count! ✨",
 ]
+
+function pickMessage() {
+  return MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)]
+}
 
 export function FocusMode({
   open,
@@ -44,6 +50,8 @@ export function FocusMode({
   onReset,
   onSkip,
 }: FocusModeProps) {
+  const [message] = useState(() => pickMessage())
+
   useEffect(() => {
     if (!open) return
     const handleKey = (e: KeyboardEvent) => {
@@ -54,8 +62,6 @@ export function FocusMode({
   }, [open, onClose])
 
   if (!open) return null
-
-  const message = MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)]
 
   return (
     <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex flex-col items-center justify-center gap-8">
@@ -96,10 +102,12 @@ export function FocusMode({
       {/* Controls */}
       <TimerControls
         isRunning={isRunning}
+        isStopwatch={false}
         onStart={onStart}
         onPause={onPause}
         onReset={onReset}
         onSkip={onSkip}
+        onToggleStyle={() => {}}
       />
     </div>
   )

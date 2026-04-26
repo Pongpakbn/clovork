@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
@@ -60,7 +60,8 @@ export function TaskDialog({
   const [newTagName, setNewTagName] = useState("")
   const [showTagInput, setShowTagInput] = useState(false)
 
-  const { data: allTags = [] } = trpc.tags.list.useQuery()
+  const { data: allTagsData } = trpc.tags.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
+  const allTags = useMemo(() => allTagsData?.pages.flatMap(p => p.items) ?? [], [allTagsData])
   const { data: taskTags = [] } = trpc.tags.getForTask.useQuery(
     { taskId: taskId ?? "" },
     { enabled: !!taskId && mode === "edit" }
@@ -185,7 +186,6 @@ export function TaskDialog({
                     borderColor: tag.color,
                     borderWidth: 1,
                     borderStyle: "solid",
-                    ringColor: tag.color,
                   }}
                 >
                   {tag.name}

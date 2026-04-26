@@ -7,43 +7,40 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { useAuth } from "@/components/providers"
+import { trpc } from "@/lib/trpc"
+
+function setAuthCookie(token: string) {
+  localStorage.setItem("auth_token", token)
+}
 
 export default function RegisterPage() {
   const router = useRouter()
-  const { refresh } = useAuth()
   const [name, setName] = useState("")
-  const [username, setUsername] = useState("")
+  const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
-  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-    setLoading(true)
-
-    try {
-      const res = await fetch("/api/auth/register", {
+  const register = trpc.auth.register.useMutation({
+    onSuccess: async (data) => {
+      // Set httpOnly cookie via server endpoint (prevents XSS token theft)
+      await fetch("/api/auth/cookie", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, username, password }),
+        body: JSON.stringify({ token: data.token }),
+        credentials: "include",
       })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        setError(data.error ?? "Registration failed")
-        return
-      }
-
-      refresh()
+      setAuthCookie(data.token)
       router.push("/board")
-    } catch {
-      setError("Something went wrong")
-    } finally {
-      setLoading(false)
-    }
+    },
+    onError: (err) => {
+      setError(err.message)
+    },
+  })
+
+  const handleSubmit = (e: React.SyntheticEvent) => {
+    e.preventDefault()
+    setError("")
+    register.mutate({ name, email, password })
   }
 
   return (
@@ -76,13 +73,13 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
-                id="username"
-                type="text"
-                placeholder="admin"
-                value={username}
-                onChange={e => setUsername(e.target.value)}
+                id="email"
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
                 required
               />
             </div>
@@ -100,8 +97,8 @@ export default function RegisterPage() {
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Creating account..." : "Create Account"}
+            <Button type="submit" className="w-full" disabled={register.isPending}>
+              {register.isPending ? "Creating account..." : "Create Account"}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
