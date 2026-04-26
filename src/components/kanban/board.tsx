@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useEffect, useRef } from "react"
+import { useState, useCallback, useEffect, useRef, useMemo } from "react"
 import {
   DndContext,
   DragOverlay,
@@ -18,13 +18,36 @@ import { Column } from "./column"
 import { TaskCard } from "./task-card"
 import { TaskDialog } from "./task-dialog"
 
+type Task = {
+  id: string
+  title: string
+  description: string | null
+  columnId: string
+  position: number
+  pomodorosEstimate: number | null
+  pomodorosCompleted: number | null
+  dueDate: string | null
+  userId: string
+  createdAt: string
+  updatedAt: string
+}
+
 export function Board() {
   const utils = trpc.useUtils()
 
   // Ensure default columns exist on mount
   const ensureDefaults = trpc.columns.upsertDefault.useMutation()
   const { data: columns = [] } = trpc.columns.list.useQuery()
-  const { data: tasks = [] } = trpc.tasks.list.useQuery()
+  const { data: tasksData, fetchNextPage, hasNextPage } = trpc.tasks.list.useInfiniteQuery(
+    { limit: 200 },
+    { getNextPageParam: (lastPage) => lastPage.nextCursor }
+  )
+  const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
+
+  // Load more when tasks change
+  useEffect(() => {
+    if (hasNextPage) fetchNextPage()
+  }, [tasks.length, hasNextPage, fetchNextPage])
 
   const createTask = trpc.tasks.create.useMutation({
     onSuccess: () => utils.tasks.list.invalidate(),
@@ -40,10 +63,10 @@ export function Board() {
   })
   const setTaskTags = trpc.tags.setForTask.useMutation()
 
-  const [activeTask, setActiveTask] = useState<typeof tasks[0] | null>(null)
+  const [activeTask, setActiveTask] = useState<Task | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const dialogColumnIdRef = useRef("")
-  const [editingTask, setEditingTask] = useState<typeof tasks[0] | null>(null)
+  const [editingTask, setEditingTask] = useState<Task | null>(null)
 
   useEffect(() => {
     ensureDefaults.mutate(undefined, {
@@ -67,7 +90,7 @@ export function Board() {
     setDialogOpen(true)
   }, [])
 
-  const handleEditTask = useCallback((task: typeof tasks[0]) => {
+  const handleEditTask = useCallback((task: Task) => {
     setEditingTask(task)
     dialogColumnIdRef.current = task.columnId
     setDialogOpen(true)
@@ -141,7 +164,7 @@ export function Board() {
       let overTaskId: UniqueIdentifier | null = null
 
       if (over) {
-        const match = columns.find((c: typeof columns[0]) => c.id === over.id)
+        const match = columns.find((c) => c.id === over.id)
         if (match) {
           targetColumnId = match.id
         } else {
@@ -169,7 +192,7 @@ export function Board() {
       const overTask = overTaskId ? tasks.find(t => t.id === overTaskId) : tasks.find(t => t.id === over?.id)
       const isSameColumn = targetColumnId === activeTask.columnId
 
-      let newColumnId = targetColumnId
+      const newColumnId = targetColumnId
       let newPosition = activeTask.position
 
       if (!isSameColumn) {
@@ -179,15 +202,15 @@ export function Board() {
       } else if (overTask) {
         // Same column, dropped on another task → reorder
         const columnTasks = tasks
-          .filter(t => t.columnId === newColumnId)
-          .sort((a, b) => a.position - b.position)
+          .filter((t: Task) => t.columnId === newColumnId)
+          .sort((a: Task, b: Task) => a.position - b.position)
 
-        const oldIndex = columnTasks.findIndex(t => t.id === activeTask.id)
-        const newIndex = columnTasks.findIndex(t => t.id === overTask.id)
+        const oldIndex = columnTasks.findIndex((t: Task) => t.id === activeTask.id)
+        const newIndex = columnTasks.findIndex((t: Task) => t.id === overTask.id)
 
         if (oldIndex !== -1 && newIndex !== -1) {
           const reordered = arrayMove(columnTasks, oldIndex, newIndex)
-          newPosition = reordered.findIndex(t => t.id === activeTask.id)
+          newPosition = reordered.findIndex((t: Task) => t.id === activeTask.id)
         } else {
           newPosition = overTask.position
         }
@@ -204,10 +227,13 @@ export function Board() {
     [tasks, columns, moveTask]
   )
 
-  const tasksByColumn = columns.reduce<Record<string, typeof tasks>>((acc: Record<string, typeof tasks>, col: typeof columns[0]) => {
-    acc[col.id] = tasks.filter(t => t.columnId === col.id)
-    return acc
-  }, {})
+  const tasksByColumn = useMemo<Record<string, Task[]>>(() =>
+    columns.reduce<Record<string, Task[]>>((acc: Record<string, Task[]>, col) => {
+      acc[col.id] = tasks.filter(t => t.columnId === col.id)
+      return acc
+    }, {}),
+    [columns, tasks]
+  )
 
   return (
     <>
@@ -218,11 +244,11 @@ export function Board() {
         onDragEnd={handleDragEnd}
       >
         <SortableContext
-          items={tasks.map(t => t.id)}
+          items={tasks.map((t: Task) => t.id)}
           strategy={verticalListSortingStrategy}
         >
           <div className="flex gap-4 p-6 h-full overflow-x-auto">
-            {columns.map((column: typeof columns[0]) => (
+            {columns.map((column) => (
               <Column
                 key={column.id}
                 column={column}

@@ -1,9 +1,14 @@
 "use client"
+// NOTE: Token is stored in localStorage (not HttpOnly cookie).
+// Acceptable risk for a personal app with no XSS surface.
+// Not suitable for apps where XSS is a realistic threat vector.
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { ThemeProvider as NextThemesProvider } from "next-themes"
-import { TRPCProvider } from "@/lib/trpc"
+import { trpc } from "@/lib/trpc"
+import { createContext, useContext } from "react"
+
+const TOKEN_KEY = "auth_token"
 
 interface User {
   id: string
@@ -11,60 +16,55 @@ interface User {
   name: string | null
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(true)
-  const router = useRouter()
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const res = await fetch("/api/auth/me")
-        const data = await res.json()
-        setUser(data.user)
-      } catch {
-        setUser(null)
-      } finally {
-        setLoading(false)
-      }
-    }
-    checkAuth()
-  }, [])
-
-  const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" })
-    setUser(null)
-    router.push("/login")
-    router.refresh()
-  }
-
-  return (
-    <NextThemesProvider attribute="class" defaultTheme="system" enableSystem>
-      <TRPCProvider>
-        <AuthContext.Provider value={{ user, loading, logout, refresh: () => {
-          fetch("/api/auth/me").then(r => r.json()).then(d => setUser(d.user))
-        } }}>
-          {children}
-        </AuthContext.Provider>
-      </TRPCProvider>
-    </NextThemesProvider>
-  )
-}
-
-import { createContext, useContext } from "react"
-
 interface AuthContextValue {
   user: User | null
   loading: boolean
   logout: () => void
-  refresh: () => void
 }
 
 export const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
   logout: () => {},
-  refresh: () => {},
 })
 
 export const useAuth = () => useContext(AuthContext)
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const router = useRouter()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true)
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch((err) => {
+        console.warn("[SW] Registration failed:", err)
+      })
+    }
+  }, [])
+
+  const { data, isPending, isError } = trpc.auth.me.useQuery(undefined, {
+    retry: false,
+    enabled: mounted,
+  })
+
+  useEffect(() => {
+    if (isError) {
+      console.error("[auth] Failed to fetch user session")
+    }
+  }, [isError])
+
+  const logout = () => {
+    localStorage.removeItem(TOKEN_KEY)
+    router.push("/login")
+    router.refresh()
+  }
+
+  return (
+    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted, logout }}>
+      {children}
+    </AuthContext.Provider>
+  )
+}

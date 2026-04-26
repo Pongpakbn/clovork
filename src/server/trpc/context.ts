@@ -1,21 +1,25 @@
 import { initTRPC, TRPCError } from "@trpc/server"
+import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch"
 import { db } from "@/server/db"
 import { verifyToken } from "@/server/auth/jwt"
 
-export const createTRPCContext = async (opts: { headers: Headers }) => {
-  const cookieHeader = opts.headers.get("cookie") ?? ""
-  const token = cookieHeader
-    .split(";")
-    .map(c => c.trim())
-    .find(c => c.startsWith("token="))
-    ?.split("=")[1]
+export const createTRPCContext = async (opts: FetchCreateContextFnOptions) => {
+  const ip =
+    opts.req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    opts.req.headers.get("cf-connecting-ip") ??
+    "unknown"
+
+  const authHeader = opts.req.headers.get("authorization") ?? ""
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : ""
 
   const user = token ? verifyToken(token) : null
 
   return {
     db,
     user: user ? { id: user.userId } : null,
-    ...opts,
+    ip,
   }
 }
 

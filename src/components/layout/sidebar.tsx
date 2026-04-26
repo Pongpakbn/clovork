@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutGrid, Timer, Settings, BarChart3, LogOut, User } from "lucide-react"
+import { LayoutGrid, Timer, Settings, BarChart3, LogOut, User, Leaf } from "lucide-react"
 import { useAuth } from "@/components/providers"
 import { Button } from "@/components/ui/button"
 
@@ -11,6 +11,7 @@ const navItems = [
   { href: "/board", label: "Board", icon: LayoutGrid },
   { href: "/timer", label: "Timer", icon: Timer },
   { href: "/stats", label: "Stats", icon: BarChart3 },
+  { href: "/garden", label: "Garden", icon: Leaf },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 

@@ -1,14 +1,38 @@
 import { z } from "zod"
-import { eq, and } from "drizzle-orm"
+import { eq, and, asc, gt } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { router, protectedProcedure } from "../context"
 import { tasks } from "@/server/db/schema"
 import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/validators/task"
 
+const DEFAULT_LIMIT = 50
+const MAX_LIMIT = 200
+
 export const tasksRouter = router({
-  list: protectedProcedure.query(async ({ ctx }) => {
-    return ctx.db.select().from(tasks).where(eq(tasks.userId, ctx.user.id)).orderBy(tasks.position)
-  }),
+  list: protectedProcedure
+    .input(z.object({
+      cursor: z.string().optional(),
+      limit: z.number().min(1).max(MAX_LIMIT).optional(),
+    }).optional())
+    .query(async ({ ctx, input }) => {
+      const limit = input?.limit ?? DEFAULT_LIMIT
+      const cursor = input?.cursor
+
+      const rows = await ctx.db.select().from(tasks)
+        .where(
+          cursor
+            ? and(eq(tasks.userId, ctx.user.id), gt(tasks.position, parseFloat(cursor)))
+            : eq(tasks.userId, ctx.user.id)
+        )
+        .orderBy(asc(tasks.position))
+        .limit(limit + 1)
+
+      const hasMore = rows.length > limit
+      const items = hasMore ? rows.slice(0, -1) : rows
+      const nextCursor = hasMore ? String(items[items.length - 1]?.position) : undefined
+
+      return { items, nextCursor }
+    }),
 
   create: protectedProcedure
     .input(createTaskSchema)

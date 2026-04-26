@@ -1,4 +1,5 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch"
+import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch"
 import { appRouter } from "@/server/trpc/router"
 import { createTRPCContext } from "@/server/trpc/context"
 
@@ -7,7 +8,7 @@ const handler = (req: Request) =>
     endpoint: "/api/trpc",
     req,
     router: appRouter,
-    createContext: () => createTRPCContext({ headers: req.headers }),
+    createContext: (opts: FetchCreateContextFnOptions) => createTRPCContext(opts),
   })
 
 export { handler as GET, handler as POST }

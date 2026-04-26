@@ -1,15 +1,33 @@
 import { z } from "zod"
-import { eq, and } from "drizzle-orm"
+import { eq, and, asc, gt } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { router, protectedProcedure } from "../context"
 import { tags, taskTags } from "@/server/db/schema"
 
+const DEFAULT_LIMIT = 50
+const MAX_LIMIT = 200
+
 export const tagsRouter = router({
-  list: protectedProcedure.query(async ({ ctx }) => {
-    return ctx.db.select().from(tags)
-      .where(eq(tags.userId, ctx.user.id))
-      .orderBy(tags.name)
-  }),
+  list: protectedProcedure
+    .input(z.object({
+      cursor: z.string().optional(),
+      limit: z.number().min(1).max(MAX_LIMIT).optional(),
+    }).optional())
+    .query(async ({ ctx, input }) => {
+      const limit = input?.limit ?? DEFAULT_LIMIT
+      const cursor = input?.cursor
+
+      const rows = await ctx.db.select().from(tags)
+        .where(eq(tags.userId, ctx.user.id))
+        .orderBy(asc(tags.name))
+        .limit(limit + 1)
+
+      const hasMore = rows.length > limit
+      const items = hasMore ? rows.slice(0, -1) : rows
+      const nextCursor = hasMore ? items[items.length - 1]?.id : undefined
+
+      return { items, nextCursor }
+    }),
 
   create: protectedProcedure
     .input(z.object({

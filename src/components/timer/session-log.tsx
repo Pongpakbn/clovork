@@ -3,13 +3,16 @@
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { format } from "date-fns"
 import { Coffee, Brain, Clock } from "lucide-react"
 
 export function SessionLog() {
   const { data: sessions = [] } = trpc.sessions.listToday.useQuery()
-  const { data: tasks = [] } = trpc.tasks.list.useQuery()
+  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
+    { limit: 200 },
+    { getNextPageParam: (p) => p.nextCursor }
+  )
+  const tasks = tasksData?.pages.flatMap(p => p.items) ?? []
 
   const getTaskTitle = (taskId: string | null) => {
     if (!taskId) return null

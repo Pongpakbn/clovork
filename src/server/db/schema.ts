@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core"
+import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core"
 import { relations } from "drizzle-orm"
 
 export const users = sqliteTable("users", {
@@ -21,18 +21,25 @@ export const tasks = sqliteTable("tasks", {
   dueDate: text("due_date"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-})
+}, (table) => [
+  index("tasks_user_id_idx").on(table.userId),
+  index("tasks_column_id_idx").on(table.columnId),
+])
 
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
-  taskId: text("task_id").references(() => tasks.id),
+  taskId: text("task_id").references(() => tasks.id, { onDelete: "cascade" }),
   type: text("type", { enum: ["work", "short_break", "long_break"] }).notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
   startedAt: integer("started_at", { mode: "timestamp" }).notNull(),
   completedAt: integer("completed_at", { mode: "timestamp" }),
   completed: integer("completed", { mode: "boolean" }).default(false).notNull(),
-})
+}, (table) => [
+  index("sessions_user_id_idx").on(table.userId),
+  index("sessions_task_id_idx").on(table.taskId),
+  index("sessions_started_at_idx").on(table.startedAt),
+])
 
 export const settings = sqliteTable("settings", {
   id: text("id").primaryKey(),
@@ -45,7 +52,7 @@ export const settings = sqliteTable("settings", {
   autoStartWork: integer("auto_start_work", { mode: "boolean" }).default(false),
   theme: text("theme", { enum: ["light", "dark", "system"] }).default("system").notNull(),
   timerTheme: text("timer_theme", {
-    enum: ["default", "midnight", "sakura", "forest", "ocean", "sunset"]
+    enum: ["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"]
   }).default("default").notNull(),
   lofiEnabled: integer("lofi_enabled", { mode: "boolean" }).default(false),
   lofiVolume: integer("lofi_volume").default(50),
@@ -56,6 +63,8 @@ export const settings = sqliteTable("settings", {
   fireEnabled: integer("fire_enabled", { mode: "boolean" }).default(false),
   fireVolume: integer("fire_volume").default(50),
   dailyPomodoroGoal: integer("daily_pomodoro_goal").default(8),
+  weeklyPomodoroGoal: integer("weekly_pomodoro_goal").default(40),
+  alarmSound: text("alarm_sound").default("chime"),
 })
 
 export const columns = sqliteTable("columns", {
@@ -64,7 +73,9 @@ export const columns = sqliteTable("columns", {
   title: text("title").notNull(),
   position: integer("position").notNull(),
   color: text("color"),
-})
+}, (table) => [
+  index("columns_user_id_idx").on(table.userId),
+])
 
 export const dailyStats = sqliteTable("daily_stats", {
   id: text("id").primaryKey(),
@@ -72,7 +83,10 @@ export const dailyStats = sqliteTable("daily_stats", {
   date: text("date").notNull(),
   totalPomodoros: integer("total_pomodoros").default(0).notNull(),
   totalWorkMinutes: integer("total_work_minutes").default(0).notNull(),
-})
+}, (table) => [
+  index("daily_stats_user_id_idx").on(table.userId),
+  index("daily_stats_date_idx").on(table.date),
+])
 
 export const tags = sqliteTable("tags", {
   id: text("id").primaryKey(),
@@ -82,9 +96,42 @@ export const tags = sqliteTable("tags", {
 })
 
 export const taskTags = sqliteTable("task_tags", {
-  taskId: text("task_id").notNull().references(() => tasks.id),
-  tagId: text("tag_id").notNull().references(() => tags.id),
+  taskId: text("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
 })
+
+export const templates = sqliteTable("templates", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  type: text("type", { enum: ["work", "short_break", "long_break"] }).notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+}, (table) => [
+  index("templates_user_id_idx").on(table.userId),
+])
+
+export const plants = sqliteTable("plants", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  type: text("type", { enum: ["tree", "flower", "bush", "succulent"] }).notNull(),
+  plantedAt: integer("planted_at", { mode: "timestamp" }).notNull(),
+  wateredAt: integer("watered_at", { mode: "timestamp" }).notNull(),
+  stage: integer("stage").default(1).notNull(),
+  position: integer("position").notNull(),
+}, (table) => [
+  index("plants_user_id_idx").on(table.userId),
+])
+
+export const achievements = sqliteTable("achievements", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  badgeId: text("badge_id").notNull(),
+  unlockedAt: integer("unlocked_at", { mode: "timestamp" }).notNull(),
+}, (table) => [
+  index("achievements_user_id_idx").on(table.userId),
+])
 
 export const taskTagsRelations = relations(taskTags, ({ one }) => ({
   task: one(tasks, { fields: [taskTags.taskId], references: [tasks.id] }),
@@ -98,6 +145,9 @@ export const usersRelations = relations(users, ({ many }) => ({
   columns: many(columns),
   dailyStats: many(dailyStats),
   tags: many(tags),
+  templates: many(templates),
+  plants: many(plants),
+  achievements: many(achievements),
 }))
 
 export const tasksRelations = relations(tasks, ({ one, many }) => ({
@@ -126,4 +176,17 @@ export const columnsRelations = relations(columns, ({ one }) => ({
 
 export const dailyStatsRelations = relations(dailyStats, ({ one }) => ({
   user: one(users, { fields: [dailyStats.userId], references: [users.id] }),
+}))
+
+export const templatesRelations = relations(templates, ({ one }) => ({
+  user: one(users, { fields: [templates.userId], references: [users.id] }),
+  task: one(tasks, { fields: [templates.taskId], references: [tasks.id] }),
+}))
+
+export const plantsRelations = relations(plants, ({ one }) => ({
+  user: one(users, { fields: [plants.userId], references: [users.id] }),
+}))
+
+export const achievementsRelations = relations(achievements, ({ one }) => ({
+  user: one(users, { fields: [achievements.userId], references: [users.id] }),
 }))

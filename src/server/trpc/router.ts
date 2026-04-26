@@ -6,6 +6,9 @@ import { settingsRouter } from "./routers/settings"
 import { columnsRouter } from "./routers/columns"
 import { statsRouter } from "./routers/stats"
 import { tagsRouter } from "./routers/tags"
+import { templatesRouter } from "./routers/templates"
+import { gardenRouter } from "./routers/garden"
+import { achievementsRouter } from "./routers/achievements"
 
 export const appRouter = router({
   auth: authRouter,
@@ -15,6 +18,9 @@ export const appRouter = router({
   columns: columnsRouter,
   stats: statsRouter,
   tags: tagsRouter,
+  templates: templatesRouter,
+  garden: gardenRouter,
+  achievements: achievementsRouter,
 })
 
 export type AppRouter = typeof appRouter

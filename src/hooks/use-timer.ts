@@ -1,13 +1,36 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
+import { playAlarm, type AlarmType } from "@/lib/audio"
 
-type TimerMode = "work" | "short_break" | "long_break"
+export type TimerMode = "work" | "short_break" | "long_break"
+type TimerStyle = "countdown" | "stopwatch"
 
 interface UseTimerOptions {
   onComplete?: () => void
+}
+
+const COMPLETED_SESSIONS_KEY = "poromodo_completed_sessions"
+
+function loadCompletedSessions(): number {
+  if (typeof window === "undefined") return 0
+  try {
+    const stored = localStorage.getItem(COMPLETED_SESSIONS_KEY)
+    return stored ? parseInt(stored, 10) : 0
+  } catch {
+    return 0
+  }
+}
+
+function saveCompletedSessions(count: number) {
+  if (typeof window === "undefined") return
+  try {
+    localStorage.setItem(COMPLETED_SESSIONS_KEY, String(count))
+  } catch {
+    // storage full or unavailable — non-critical
+  }
 }
 
 function sendNotification(title: string, body: string) {
@@ -29,17 +52,28 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
 
   const startSession = trpc.sessions.start.useMutation()
   const completeSession = trpc.sessions.complete.useMutation()
+  const checkAchievements = trpc.achievements.check.useMutation()
+  const { data: streakData } = trpc.stats.getStreak.useQuery()
 
   const [mode, setMode] = useState<TimerMode>("work")
+  const [timerStyle, setTimerStyle] = useState<TimerStyle>("countdown")
   const [timeRemaining, setTimeRemaining] = useState(25 * 60)
+  // Override duration set by template (overrides settings-derived duration while set)
+  const [durationOverride, setDurationOverride] = useState<number | null>(null)
+  const [elapsed, setElapsed] = useState(0)
   const [isRunning, setIsRunning] = useState(false)
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [linkedTaskId, setLinkedTaskId] = useState<string | null>(null)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const completedSessionsRef = useRef(0)
+  const completedSessionsRef = useRef(loadCompletedSessions())
+  const settingsSyncedRef = useRef(false)
+  const prevStreakRef = useRef(0)
+  // Set to true when auto-start should fire after next mode change
+  const pendingAutoStartRef = useRef(false)
 
   const getDuration = useCallback(
     (m: TimerMode) => {
+      if (durationOverride !== null) return durationOverride
       if (!settings) return 25 * 60
       switch (m) {
         case "work":
@@ -50,15 +84,25 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
           return (settings.longBreakDuration ?? 15) * 60
       }
     },
-    [settings]
+    [settings, durationOverride]
   )
 
-  // Reset timer when mode or settings change
-  useEffect(() => {
-    if (!isRunning) {
+  // Sync timer with settings only on first load (not on every settings re-fetch)
+  useLayoutEffect(() => {
+    if (settings && !settingsSyncedRef.current) {
+      settingsSyncedRef.current = true
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimeRemaining(getDuration(mode))
     }
-  }, [mode, settings, getDuration, isRunning])
+  }, [settings, getDuration, mode])
+
+  // Update display when mode changes while stopped
+  useLayoutEffect(() => {
+    if (!isRunning) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTimeRemaining(getDuration(mode))
+    }
+  }, [mode, isRunning, getDuration])
 
   const clearTimer = useCallback(() => {
     if (intervalRef.current) {
@@ -68,6 +112,12 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   }, [])
 
   const completingRef = useRef(false)
+  const streakDataRef = useRef(streakData)
+
+  // Keep streakData ref in sync
+  useEffect(() => {
+    streakDataRef.current = streakData
+  }, [streakData])
 
   const handleComplete = useCallback(async () => {
     if (completingRef.current) return
@@ -75,14 +125,34 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     clearTimer()
     setIsRunning(false)
 
+    // Play alarm sound
+    const alarmType = (settings?.alarmSound as AlarmType) ?? "chime"
+    playAlarm(alarmType).catch(() => {})
+
+    let earnedBadges: { id: string; name: string; icon: string }[] = []
+
     if (currentSessionId) {
       try {
         await completeSession.mutateAsync({ id: currentSessionId })
         utils.tasks.list.invalidate()
         utils.sessions.listToday.invalidate()
         utils.stats.getToday.invalidate()
+        utils.stats.getStreak.invalidate()
+        utils.garden.list.invalidate()
+
+        // Check for newly unlocked achievements
+        if (mode === "work") {
+          try {
+            earnedBadges = await checkAchievements.mutateAsync()
+            for (const badge of earnedBadges) {
+              toast.success(`${badge.icon} Achievement Unlocked: ${badge.name}!`, {
+                description: badge.name,
+              })
+            }
+          } catch {}
+        }
       } catch {
-        // silent fail
+        toast.error("Failed to save session — your session may not be recorded")
       }
     }
 
@@ -90,7 +160,28 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
 
     if (mode === "work") {
       completedSessionsRef.current += 1
-      toast.success(`Work session complete! (${duration} min)`)
+      saveCompletedSessions(completedSessionsRef.current)
+      toast.success(`Work session complete! (${duration} min)`, {
+        description: earnedBadges.length > 0
+          ? `${earnedBadges.length} new achievement${earnedBadges.length > 1 ? "s" : ""} unlocked!`
+          : undefined,
+      })
+      toast("🌱 A new plant has been added to your garden!", {
+        duration: 3000,
+      })
+
+      // Streak milestone toasts
+      const currentStreak = streakDataRef.current?.streak ?? 0
+      if (currentStreak >= 3 && currentStreak !== prevStreakRef.current) {
+        toast.success(`🔥 ${currentStreak}-day streak! Keep it up!`, { duration: 5000 })
+      }
+      if (currentStreak === 7 && prevStreakRef.current < 7) {
+        toast.success("⭐ One full week! You're a Week Warrior!", { duration: 5000 })
+      }
+      if (currentStreak === 30 && prevStreakRef.current < 30) {
+        toast.success("🏆 One month of focus! Incredible!", { duration: 5000 })
+      }
+      prevStreakRef.current = currentStreak
       sendNotification("Work session complete!", `Great job! Time for a ${settings?.sessionsBeforeLongBreak && completedSessionsRef.current % settings.sessionsBeforeLongBreak === 0 ? "long" : "short"} break.`)
       const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
       const nextMode: TimerMode =
@@ -99,12 +190,26 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
           : "short_break"
       setMode(nextMode)
       setTimeRemaining(getDuration(nextMode))
+      setElapsed(0)
+      // Clear template override so next session uses settings
+      setDurationOverride(null)
       onComplete?.()
+      // Auto-start break if enabled
+      if (settings?.autoStartBreaks) {
+        pendingAutoStartRef.current = true
+      }
     } else {
       toast.success(`Break complete! Time to work.`)
       sendNotification("Break complete!", "Time to focus again!")
       setMode("work")
       setTimeRemaining(getDuration("work"))
+      setElapsed(0)
+      // Clear template override so next session uses settings
+      setDurationOverride(null)
+      // Auto-start work if enabled
+      if (settings?.autoStartWork) {
+        pendingAutoStartRef.current = true
+      }
     }
 
     setCurrentSessionId(null)
@@ -129,20 +234,24 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   useEffect(() => {
     if (isRunning) {
       intervalRef.current = setInterval(() => {
-        setTimeRemaining(prev => {
-          if (prev <= 1) {
-            handleComplete()
-            return 0
-          }
-          return prev - 1
-        })
+        if (timerStyle === "countdown") {
+          setTimeRemaining(prev => {
+            if (prev <= 1) {
+              handleComplete()
+              return 0
+            }
+            return prev - 1
+          })
+        } else {
+          setElapsed(prev => prev + 1)
+        }
       }, 1000)
     } else {
       clearTimer()
     }
 
     return clearTimer
-  }, [isRunning, clearTimer, handleComplete])
+  }, [isRunning, clearTimer, handleComplete, timerStyle])
 
   const start = useCallback(async () => {
     if (isRunning) return
@@ -172,6 +281,13 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     setIsRunning(true)
   }, [isRunning, getDuration, mode, linkedTaskId, startSession])
 
+  // Fire pending auto-start after mode transition
+  useEffect(() => {
+    if (isRunning && pendingAutoStartRef.current) {
+      pendingAutoStartRef.current = false
+    }
+  }, [isRunning])
+
   const pause = useCallback(() => {
     setIsRunning(false)
   }, [])
@@ -181,6 +297,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     setIsRunning(false)
     setCurrentSessionId(null)
     setTimeRemaining(getDuration(mode))
+    setElapsed(0)
   }, [clearTimer, getDuration, mode])
 
   const skip = useCallback(() => {
@@ -203,7 +320,12 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
 
   return {
     timeRemaining,
+    elapsed,
     mode,
+    timerStyle,
+    setTimerStyle,
+    setMode,
+    setDuration: setDurationOverride,
     isRunning,
     linkedTaskId,
     setLinkedTaskId,

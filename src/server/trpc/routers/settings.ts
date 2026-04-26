@@ -32,6 +32,8 @@ export const settingsRouter = router({
         fireEnabled: false,
         fireVolume: 50,
         dailyPomodoroGoal: 8,
+        weeklyPomodoroGoal: 40,
+        alarmSound: "chime",
       }
       await ctx.db.insert(settings).values(defaults)
       return defaults

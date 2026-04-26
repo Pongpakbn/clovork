@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { trpc } from "@/lib/trpc"
 import { playSound, stopSound, setVolume as setWebVolume, stopAll } from "@/lib/audio"
 import { Slider } from "@/components/ui/slider"
@@ -10,11 +10,15 @@ interface SoundMixerProps {
   muted: boolean
 }
 
-const WEB_SOUNDS = ["rain", "cafe", "fire"] as const
-type WebSoundKey = typeof WEB_SOUNDS[number]
+const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
+type SoundKey = typeof SOUNDS[number]
 
-// Lofi uses HTML Audio stream
-const LOFI_URL = "https://streams.ilovemusic.de/iloveradio17.mp3"
+const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
+  rain:  { icon: "🌧️", label: "Rain" },
+  cafe:  { icon: "☕", label: "Cafe" },
+  fire:  { icon: "🔥", label: "Fireplace" },
+  lofi:  { icon: "🎵", label: "Lofi Music" },
+}
 
 export function SoundMixer({ muted }: SoundMixerProps) {
   const utils = trpc.useUtils()
@@ -23,111 +27,87 @@ export function SoundMixer({ muted }: SoundMixerProps) {
     onSuccess: () => utils.settings.get.invalidate(),
   })
 
-  const lofiRef = useRef<HTMLAudioElement | null>(null)
-  const [lofiEnabled, setLofiEnabled] = useState(false)
-  const [lofiVolume, setLofiVolume] = useState(50)
-  const [webEnabled, setWebEnabled] = useState<Record<WebSoundKey, boolean>>({
+  const [enabled, setEnabled] = useState<Record<SoundKey, boolean>>({
     rain: false,
     cafe: false,
     fire: false,
+    lofi: false,
   })
-  const [webVolumes, setWebVolumes] = useState<Record<WebSoundKey, number>>({
+  const [volumes, setVolumes] = useState<Record<SoundKey, number>>({
     rain: 50,
     cafe: 50,
     fire: 50,
+    lofi: 50,
   })
 
-  // Sync with settings
+  const settingsSyncedRef = useRef(false)
+
+  // Sync enabled state from settings only on first load
   useEffect(() => {
-    if (!settings) return
-    setLofiEnabled(settings.lofiEnabled ?? false)
-    setLofiVolume(settings.lofiVolume ?? 50)
-    setWebEnabled({
+    if (!settings || settingsSyncedRef.current) return
+    settingsSyncedRef.current = true
+    setEnabled({
       rain: settings.rainEnabled ?? false,
       cafe: settings.cafeEnabled ?? false,
       fire: settings.fireEnabled ?? false,
-    })
-    setWebVolumes({
-      rain: settings.rainVolume ?? 50,
-      cafe: settings.cafeVolume ?? 50,
-      fire: settings.fireVolume ?? 50,
+      lofi: settings.lofiEnabled ?? false,
     })
   }, [settings])
 
-  // Setup Lofi audio
-  useEffect(() => {
-    if (!lofiRef.current) {
-      lofiRef.current = new Audio(LOFI_URL)
-      lofiRef.current.loop = true
-      lofiRef.current.volume = 0
-    }
-  }, [])
+  const volumeSyncedRef = useRef(false)
 
-  // Handle lofi play/stop
   useEffect(() => {
-    const audio = lofiRef.current
-    if (!audio) return
-    if (muted || !lofiEnabled) {
-      audio.pause()
-    } else {
-      audio.volume = lofiVolume / 100
-      audio.play().catch(() => {})
-    }
-  }, [lofiEnabled, muted, lofiVolume])
+    if (!settings || volumeSyncedRef.current) return
+    volumeSyncedRef.current = true
+    setVolumes({
+      rain: settings.rainVolume ?? 50,
+      cafe: settings.cafeVolume ?? 50,
+      fire: settings.fireVolume ?? 50,
+      lofi: settings.lofiVolume ?? 50,
+    })
+  }, [settings])
 
-  // Handle web sounds
-  useEffect(() => {
-    WEB_SOUNDS.forEach(key => {
-      if (muted || !webEnabled[key]) {
+  // Stable play/stop handler — functions are module-level stable references
+  const applySounds = useCallback(() => {
+    SOUNDS.forEach(key => {
+      if (muted || !enabled[key]) {
         stopSound(key)
       } else {
-        playSound(key, webVolumes[key] / 100)
+        playSound(key, volumes[key] / 100)
       }
     })
-  }, [webEnabled, muted])
+  }, [enabled, muted, volumes])
 
-  // Handle web volume
-  useEffect(() => {
-    WEB_SOUNDS.forEach(key => {
-      if (webEnabled[key] && !muted) {
-        setWebVolume(key, webVolumes[key] / 100)
+  // Stable volume update handler
+  const applyVolumes = useCallback(() => {
+    SOUNDS.forEach(key => {
+      if (enabled[key] && !muted) {
+        setWebVolume(key, volumes[key] / 100)
       }
     })
-  }, [webVolumes, webEnabled, muted])
+  }, [enabled, muted, volumes])
+
+  useEffect(() => { applySounds() }, [applySounds])
+  useEffect(() => { applyVolumes() }, [applyVolumes])
 
   // Cleanup on unmount
   useEffect(() => {
-    return () => {
-      stopAll()
-      lofiRef.current?.pause()
-    }
+    return () => stopAll()
   }, [])
 
-  const toggleLofi = () => {
-    const next = !lofiEnabled
-    setLofiEnabled(next)
-    updateSettings.mutate({ lofiEnabled: next, lofiVolume })
+  const toggle = (key: SoundKey) => {
+    const next = { ...enabled, [key]: !enabled[key] }
+    setEnabled(next)
+    updateSettings.mutate({ [`${key}Enabled`]: next[key], [`${key}Volume`]: volumes[key] } as Parameters<typeof updateSettings.mutate>[0])
   }
 
-  const toggleWeb = (key: WebSoundKey) => {
-    const next = { ...webEnabled, [key]: !webEnabled[key] }
-    setWebEnabled(next)
-    updateSettings.mutate({ [`${key}Enabled`]: next[key], [`${key}Volume`]: webVolumes[key] } as Parameters<typeof updateSettings.mutate>[0])
-  }
-
-  const handleLofiVolume = (v: number[]) => {
-    setLofiVolume(v[0])
-    if (lofiRef.current) lofiRef.current.volume = v[0] / 100
-    updateSettings.mutate({ lofiVolume: v[0] })
-  }
-
-  const handleWebVolume = (key: WebSoundKey, v: number[]) => {
-    setWebVolumes(prev => ({ ...prev, [key]: v[0] }))
-    if (webEnabled[key] && !muted) setWebVolume(key, v[0] / 100)
+  const handleVolume = (key: SoundKey, v: number[]) => {
+    setVolumes(prev => ({ ...prev, [key]: v[0] }))
+    if (enabled[key] && !muted) setWebVolume(key, v[0] / 100)
     updateSettings.mutate({ [`${key}Volume`]: v[0] } as Parameters<typeof updateSettings.mutate>[0])
   }
 
-  const allEnabled = lofiEnabled || Object.values(webEnabled).some(Boolean)
+  const allEnabled = SOUNDS.some(key => enabled[key])
 
   return (
     <div className="bg-card border rounded-xl p-4 shadow-sm space-y-3">
@@ -137,97 +117,29 @@ export function SoundMixer({ muted }: SoundMixerProps) {
         {!muted && allEnabled && <Badge>Playing</Badge>}
       </div>
 
-      {/* Lofi */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={toggleLofi}
-            className={`flex items-center gap-2 text-sm transition-opacity ${
-              lofiEnabled && !muted ? "opacity-100" : "opacity-50"
-            }`}
-          >
-            <span>🎵</span>
-            <span className="font-medium">Lofi Music</span>
-          </button>
-          <span className="text-xs text-muted-foreground font-mono">{lofiVolume}%</span>
+      {SOUNDS.map(key => (
+        <div key={key} className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => toggle(key)}
+              className={`flex items-center gap-2 text-sm transition-opacity ${
+                enabled[key] && !muted ? "opacity-100" : "opacity-50"
+              }`}
+            >
+              <span>{SOUND_META[key].icon}</span>
+              <span className="font-medium">{SOUND_META[key].label}</span>
+            </button>
+            <span className="text-xs text-muted-foreground font-mono">{volumes[key]}%</span>
+          </div>
+          <Slider
+            value={[volumes[key]]}
+            onValueChange={v => handleVolume(key, v)}
+            max={100}
+            step={5}
+            disabled={muted}
+          />
         </div>
-        <Slider
-          value={[lofiVolume]}
-          onValueChange={handleLofiVolume}
-          max={100}
-          step={5}
-          disabled={muted}
-        />
-      </div>
-
-      {/* Rain */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => toggleWeb("rain")}
-            className={`flex items-center gap-2 text-sm transition-opacity ${
-              webEnabled.rain && !muted ? "opacity-100" : "opacity-50"
-            }`}
-          >
-            <span>🌧️</span>
-            <span className="font-medium">Rain</span>
-          </button>
-          <span className="text-xs text-muted-foreground font-mono">{webVolumes.rain}%</span>
-        </div>
-        <Slider
-          value={[webVolumes.rain]}
-          onValueChange={v => handleWebVolume("rain", v)}
-          max={100}
-          step={5}
-          disabled={muted}
-        />
-      </div>
-
-      {/* Cafe */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => toggleWeb("cafe")}
-            className={`flex items-center gap-2 text-sm transition-opacity ${
-              webEnabled.cafe && !muted ? "opacity-100" : "opacity-50"
-            }`}
-          >
-            <span>☕</span>
-            <span className="font-medium">Cafe</span>
-          </button>
-          <span className="text-xs text-muted-foreground font-mono">{webVolumes.cafe}%</span>
-        </div>
-        <Slider
-          value={[webVolumes.cafe]}
-          onValueChange={v => handleWebVolume("cafe", v)}
-          max={100}
-          step={5}
-          disabled={muted}
-        />
-      </div>
-
-      {/* Fire */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => toggleWeb("fire")}
-            className={`flex items-center gap-2 text-sm transition-opacity ${
-              webEnabled.fire && !muted ? "opacity-100" : "opacity-50"
-            }`}
-          >
-            <span>🔥</span>
-            <span className="font-medium">Fireplace</span>
-          </button>
-          <span className="text-xs text-muted-foreground font-mono">{webVolumes.fire}%</span>
-        </div>
-        <Slider
-          value={[webVolumes.fire]}
-          onValueChange={v => handleWebVolume("fire", v)}
-          max={100}
-          step={5}
-          disabled={muted}
-        />
-      </div>
+      ))}
     </div>
   )
 }

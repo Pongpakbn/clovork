@@ -8,7 +8,7 @@ export const updateSettingsSchema = z.object({
   autoStartBreaks: z.boolean().optional(),
   autoStartWork: z.boolean().optional(),
   theme: z.enum(["light", "dark", "system"]).optional(),
-  timerTheme: z.enum(["default", "midnight", "sakura", "forest", "ocean", "sunset"]).optional(),
+  timerTheme: z.enum(["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"]).optional(),
   lofiEnabled: z.boolean().optional(),
   lofiVolume: z.number().min(0).max(100).optional(),
   rainEnabled: z.boolean().optional(),
@@ -18,4 +18,6 @@ export const updateSettingsSchema = z.object({
   fireEnabled: z.boolean().optional(),
   fireVolume: z.number().min(0).max(100).optional(),
   dailyPomodoroGoal: z.number().min(1).max(20).optional(),
+  weeklyPomodoroGoal: z.number().min(1).max(200).optional(),
+  alarmSound: z.enum(["chime", "bell", "ding", "gong", "whistle"]).optional(),
 })

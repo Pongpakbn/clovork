@@ -2,25 +2,39 @@
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { Play, Pause, RotateCcw, SkipForward } from "lucide-react"
+import { Play, Pause, RotateCcw, SkipForward, Timer, Clock } from "lucide-react"
 
 interface TimerControlsProps {
   isRunning: boolean
+  isStopwatch: boolean
   onStart: () => void
   onPause: () => void
   onReset: () => void
   onSkip: () => void
+  onToggleStyle: () => void
 }
 
 export function TimerControls({
   isRunning,
+  isStopwatch,
   onStart,
   onPause,
   onReset,
   onSkip,
+  onToggleStyle,
 }: TimerControlsProps) {
   return (
     <div className="flex items-center gap-3">
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={onToggleStyle}
+        className="h-12 w-12 rounded-full"
+        title={isStopwatch ? "Switch to Timer" : "Switch to Stopwatch"}
+      >
+        {isStopwatch ? <Timer className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
+      </Button>
+
       <Button
         variant="outline"
         size="icon"
