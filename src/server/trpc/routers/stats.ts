@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { eq, gte, and, lte } from "drizzle-orm"
+import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { dailyStats, sessions } from "@/server/db/schema"
 
@@ -101,6 +102,9 @@ export const statsRouter = router({
       const now = new Date()
       const year = input.year ?? now.getFullYear()
       const month = input.month ?? now.getMonth() // 0-indexed
+      if (month < 0 || month > 11) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Month must be 0-11" })
+      }
 
       const startDate = new Date(year, month, 1)
       const lastDay = new Date(year, month + 1, 0)

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { format } from "date-fns"
 import { Coffee, Brain, Clock } from "lucide-react"
+import { useMemo } from "react"
 
 export function SessionLog() {
   const { data: sessions = [] } = trpc.sessions.listToday.useQuery()
@@ -12,7 +13,7 @@ export function SessionLog() {
     { limit: 200 },
     { getNextPageParam: (p) => p.nextCursor }
   )
-  const tasks = tasksData?.pages.flatMap(p => p.items) ?? []
+  const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
   const getTaskTitle = (taskId: string | null) => {
     if (!taskId) return null

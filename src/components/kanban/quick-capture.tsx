@@ -74,7 +74,7 @@ export function QuickCaptureButton({ onOpenChange, forceOpen }: QuickCaptureButt
       return
     }
 
-    // Get position of last task in the column
+    // Get position of last task in the column (insert at end)
     const lastPosition = 0
 
     createTask.mutate({

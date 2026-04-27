@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { nanoid } from "nanoid"
 import { eq, and } from "drizzle-orm"
+import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { templates, tasks } from "@/server/db/schema"
 
@@ -24,7 +25,7 @@ export const templatesRouter = router({
           .where(eq(tasks.id, input.taskId))
           .get()
         if (!task || task.userId !== ctx.user.id) {
-          throw new Error("Invalid task")
+          throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" })
         }
       }
       return ctx.db.insert(templates).values({

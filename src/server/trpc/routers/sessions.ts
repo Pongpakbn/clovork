@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { nanoid } from "nanoid"
 import { eq, and, gte, lte, sql } from "drizzle-orm"
+import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { sessions, tasks, dailyStats, plants } from "@/server/db/schema"
 import { startSessionSchema, completeSessionSchema } from "@/lib/validators/session"
@@ -12,6 +13,14 @@ export const sessionsRouter = router({
   start: protectedProcedure
     .input(startSessionSchema)
     .mutation(async ({ ctx, input }) => {
+      if (input.taskId) {
+        const task = await ctx.db.select().from(tasks)
+          .where(and(eq(tasks.id, input.taskId), eq(tasks.userId, ctx.user.id)))
+          .get()
+        if (!task) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" })
+        }
+      }
       return ctx.db.insert(sessions).values({
         id: nanoid(),
         userId: ctx.user.id,
@@ -147,12 +156,12 @@ export const sessionsRouter = router({
 
       if (input?.from) {
         fromDate = new Date(input.from)
-        if (isNaN(fromDate.getTime())) throw new Error("Invalid 'from' date")
+        if (isNaN(fromDate.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid 'from' date" })
         conditions.push(gte(sessions.startedAt, fromDate))
       }
       if (input?.to) {
         toDate = new Date(input.to)
-        if (isNaN(toDate.getTime())) throw new Error("Invalid 'to' date")
+        if (isNaN(toDate.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid 'to' date" })
         toDate.setHours(23, 59, 59, 999)
         conditions.push(lte(sessions.startedAt, toDate))
       }

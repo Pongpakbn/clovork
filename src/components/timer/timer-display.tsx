@@ -77,7 +77,7 @@ export function TimerDisplay({
             fill="none"
             strokeWidth="8"
             strokeLinecap="round"
-            className={cn("transition-all duration-1000", getArcColor())}
+            className={cn(getArcColor())}
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={strokeDashoffset}
           />

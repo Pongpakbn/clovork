@@ -1,6 +1,7 @@
 "use client"
 
 import { useDroppable } from "@dnd-kit/core"
+import { useMemo } from "react"
 import { cn } from "@/lib/utils"
 import { TaskCard } from "./task-card"
 
@@ -30,7 +31,7 @@ interface ColumnProps {
 export function Column({ column, tasks, onAddTask }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id })
 
-  const sortedTasks = [...tasks].sort((a, b) => a.position - b.position)
+  const sortedTasks = useMemo(() => [...tasks].sort((a, b) => a.position - b.position), [tasks])
 
   return (
     <div className="flex flex-col w-72 shrink-0">

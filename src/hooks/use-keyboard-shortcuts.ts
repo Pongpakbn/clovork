@@ -46,8 +46,7 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
       switch (e.code) {
         case "Space":
           e.preventDefault()
-          if (handlers.onStart) handlers.onStart()
-          if (handlers.onPause) handlers.onPause()
+          handlers.onStart?.()
           break
         case "KeyR":
           e.preventDefault()

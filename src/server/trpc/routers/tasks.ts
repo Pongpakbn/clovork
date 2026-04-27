@@ -1,8 +1,9 @@
 import { z } from "zod"
 import { eq, and, asc, gt } from "drizzle-orm"
 import { nanoid } from "nanoid"
+import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
-import { tasks } from "@/server/db/schema"
+import { tasks, columns } from "@/server/db/schema"
 import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/validators/task"
 
 const DEFAULT_LIMIT = 50
@@ -37,6 +38,12 @@ export const tasksRouter = router({
   create: protectedProcedure
     .input(createTaskSchema)
     .mutation(async ({ ctx, input }) => {
+      const column = await ctx.db.select().from(columns)
+        .where(and(eq(columns.id, input.columnId), eq(columns.userId, ctx.user.id)))
+        .get()
+      if (!column) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Column not found" })
+      }
       const now = new Date()
       return ctx.db.insert(tasks).values({
         id: nanoid(),
