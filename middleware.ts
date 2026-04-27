@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
+import { verifyToken } from "@/server/auth/jwt"
 
 const PROTECTED_PATHS = ["/timer", "/board", "/stats", "/settings", "/garden"]
 const AUTH_PATHS = ["/login", "/register"]
@@ -8,7 +9,8 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   const token = request.cookies.get("auth_token")?.value
-  const isAuthenticated = !!token
+  const payload = token ? verifyToken(token) : null
+  const isAuthenticated = !!payload
 
   const isProtected = PROTECTED_PATHS.some(p => pathname.startsWith(p))
   const isAuthPath = AUTH_PATHS.some(p => pathname.startsWith(p))

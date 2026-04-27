@@ -14,7 +14,7 @@ export const authRouter = router({
     .input(z.object({
       name: z.string().min(1),
       email: z.string().email(),
-      password: z.string().min(6),
+      password: z.string().min(8),
     }))
     .mutation(async ({ input }) => {
       const existing = await db.select()
@@ -23,7 +23,10 @@ export const authRouter = router({
         .get()
 
       if (existing) {
-        throw new Error("Email already registered")
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Registration failed. Please try again.",
+        })
       }
 
       const userId = nanoid()

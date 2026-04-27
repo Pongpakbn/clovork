@@ -44,10 +44,11 @@ export function Board() {
   )
   const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
-  // Load more when tasks change
+  // Load more when hasNextPage changes (not tasks.length to avoid cascading refetches)
   useEffect(() => {
     if (hasNextPage) fetchNextPage()
-  }, [tasks.length, hasNextPage, fetchNextPage])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasNextPage])
 
   const createTask = trpc.tasks.create.useMutation({
     onSuccess: () => utils.tasks.list.invalidate(),

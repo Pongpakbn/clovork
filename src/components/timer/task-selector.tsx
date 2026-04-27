@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo } from "react"
 import { cn } from "@/lib/utils"
 import { trpc } from "@/lib/trpc"
 import {
@@ -23,8 +23,11 @@ export function TaskSelector({ value, onChange, disabled }: TaskSelectorProps) {
   const tasks = tasksData?.pages.flatMap(p => p.items) ?? []
   const { data: columns = [] } = trpc.columns.list.useQuery()
 
-  const incompleteTasks = tasks.filter(
-    (t) => t.columnId !== "done" && (t.pomodorosCompleted ?? 0) < (t.pomodorosEstimate ?? 1)
+  const incompleteTasks = useMemo(() =>
+    tasks.filter(
+      (t) => t.columnId !== "done" && (t.pomodorosCompleted ?? 0) < (t.pomodorosEstimate ?? 1)
+    ),
+    [tasks]
   )
 
   const getColumnTitle = (columnId: string) => columns.find(c => c.id === columnId)?.title ?? columnId
@@ -51,7 +54,7 @@ export function TaskSelector({ value, onChange, disabled }: TaskSelectorProps) {
           {incompleteTasks.map(task => (
             <SelectItem key={task.id} value={task.id}>
               <div className="flex items-center gap-2">
-                <span className="truncate max-w-[150px]">{task.title}</span>
+                <span className="truncate max-w-37">{task.title}</span>
                 <Badge variant="secondary" className="text-xs shrink-0">
                   {task.pomodorosCompleted ?? 0}/{task.pomodorosEstimate ?? 1}
                 </Badge>
