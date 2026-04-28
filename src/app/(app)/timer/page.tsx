@@ -6,6 +6,7 @@ import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { trpc } from "@/lib/trpc"
 import { TimerDisplay } from "@/components/timer/timer-display"
+import { FlipCountdown } from "@/components/timer/flip-countdown"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { TaskSelector } from "@/components/timer/task-selector"
 import { SessionLog } from "@/components/timer/session-log"
@@ -19,13 +20,14 @@ import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import type { TimerMode } from "@/hooks/use-timer"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Maximize2, Volume2, VolumeX, Wind } from "lucide-react"
+import { Maximize2, Volume2, VolumeX, Wind, FlipHorizontal } from "lucide-react"
 import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
 
 export default function TimerPage() {
   const [focusMode, setFocusMode] = useState(false)
   const [muted, setMuted] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
+  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">("circle")
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: Infinity,
@@ -81,14 +83,36 @@ export default function TimerPage() {
         <StreakDisplay />
         <DailyGoal />
 
-        <TimerDisplay
-          timeRemaining={timeRemaining}
-          totalTime={totalTime}
-          mode={mode}
-          isStopwatch={timerStyle === "stopwatch"}
-          elapsed={elapsed}
-          theme={effectiveTheme}
-        />
+        {/* Timer display toggle */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setDisplayStyle(s => s === "circle" ? "flip" : "circle")}
+          className="gap-2"
+        >
+          <FlipHorizontal className="h-4 w-4" />
+          {displayStyle === "circle" ? "Flip" : "Circle"} Style
+        </Button>
+
+        {displayStyle === "circle" ? (
+          <TimerDisplay
+            timeRemaining={timeRemaining}
+            totalTime={totalTime}
+            mode={mode}
+            isStopwatch={timerStyle === "stopwatch"}
+            elapsed={elapsed}
+            theme={effectiveTheme}
+          />
+        ) : (
+          <FlipCountdown
+            timeRemaining={timeRemaining}
+            totalTime={totalTime}
+            mode={mode}
+            isStopwatch={timerStyle === "stopwatch"}
+            elapsed={elapsed}
+            theme={effectiveTheme}
+          />
+        )}
 
         <TimerControls
           isRunning={isRunning}
