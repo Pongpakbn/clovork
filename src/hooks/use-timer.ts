@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
@@ -69,7 +69,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   const settingsSyncedRef = useRef(false)
   const prevStreakRef = useRef(0)
   // Set to true when auto-start should fire after next mode change
-  const pendingAutoStartRef = useRef(false)
+  const [pendingAutoStart, setPendingAutoStart] = useState(false)
 
   const getDuration = useCallback(
     (m: TimerMode) => {
@@ -88,7 +88,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   )
 
   // Sync timer with settings only on first load (not on every settings re-fetch)
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (settings && !settingsSyncedRef.current) {
       settingsSyncedRef.current = true
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -97,7 +97,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   }, [settings, getDuration, mode])
 
   // Update display when mode changes while stopped
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!isRunning) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimeRemaining(getDuration(mode))
@@ -196,7 +196,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
       onComplete?.()
       // Auto-start break if enabled
       if (settings?.autoStartBreaks) {
-        pendingAutoStartRef.current = true
+        setPendingAutoStart(true)
       }
     } else {
       toast.success(`Break complete! Time to work.`)
@@ -208,7 +208,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
       setDurationOverride(null)
       // Auto-start work if enabled
       if (settings?.autoStartWork) {
-        pendingAutoStartRef.current = true
+        setPendingAutoStart(true)
       }
     }
 
@@ -281,12 +281,13 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     setIsRunning(true)
   }, [isRunning, getDuration, mode, linkedTaskId, startSession])
 
-  // Fire pending auto-start after mode transition
+  // Trigger auto-start when pending flag is set and timer is stopped
   useEffect(() => {
-    if (isRunning && pendingAutoStartRef.current) {
-      pendingAutoStartRef.current = false
+    if (pendingAutoStart && !isRunning) {
+      setPendingAutoStart(false)
+      start()
     }
-  }, [isRunning])
+  }, [pendingAutoStart, isRunning, start])
 
   const pause = useCallback(() => {
     setIsRunning(false)

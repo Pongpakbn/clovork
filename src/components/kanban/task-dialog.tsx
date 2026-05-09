@@ -97,6 +97,7 @@ export function TaskDialog({
     try {
       await onSubmit({ ...values, tagIds: selectedTags })
       form.reset()
+      setSelectedTags([])
       onOpenChange(false)
     } catch {
       toast.error("Failed to save task")

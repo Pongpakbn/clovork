@@ -5,15 +5,11 @@ import { useMemo } from "react"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { trpc } from "@/lib/trpc"
-<<<<<<< HEAD
-import { FlipTimer } from "@/components/timer/flip-timer"
-=======
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipCountdown } from "@/components/timer/flip-countdown"
->>>>>>> a599d2c12a630e165aa3248ef8872458deda8a6c
 import { TimerControls } from "@/components/timer/timer-controls"
 import { TaskSelector } from "@/components/timer/task-selector"
-import { SessionLog } from "@/components/timer/session-log"
+import { SessionBadge } from "@/components/timer/session-badge"
 import { TemplateList } from "@/components/timer/template-list"
 import { SoundMixer } from "@/components/timer/sound-mixer"
 import { StreakDisplay } from "@/components/timer/streak-display"
@@ -80,23 +76,13 @@ export default function TimerPage() {
   })
 
   return (
-    <div className="flex h-full">
+    <div className="relative h-full">
       {/* Main timer area */}
-      <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8">
+      <div className="flex flex-col items-center justify-center gap-6 p-8 h-full">
         {/* Streak */}
         <StreakDisplay />
         <DailyGoal />
 
-<<<<<<< HEAD
-        <FlipTimer
-          timeRemaining={timeRemaining}
-          totalTime={totalTime}
-          mode={mode}
-          isStopwatch={timerStyle === "stopwatch"}
-          elapsed={elapsed}
-          theme={effectiveTheme}
-        />
-=======
         {/* Timer display toggle */}
         <Button
           variant="ghost"
@@ -127,7 +113,7 @@ export default function TimerPage() {
             theme={effectiveTheme}
           />
         )}
->>>>>>> a599d2c12a630e165aa3248ef8872458deda8a6c
+
 
         <TimerControls
           isRunning={isRunning}
@@ -194,10 +180,8 @@ export default function TimerPage() {
         </div>
       </div>
 
-      {/* Side panel */}
-      <div className="w-80 border-l p-4 overflow-y-auto bg-muted/20">
-        <SessionLog />
-      </div>
+      {/* Session log badge - top right corner */}
+      <SessionBadge />
 
       {/* Focus Mode overlay */}
       <FocusMode
@@ -207,6 +191,7 @@ export default function TimerPage() {
         totalTime={totalTime}
         mode={mode}
         isRunning={isRunning}
+        isStopwatch={timerStyle === "stopwatch"}
         taskTitle={linkedTask?.title}
         theme={effectiveTheme}
         onStart={start}

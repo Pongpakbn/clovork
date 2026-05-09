@@ -41,6 +41,7 @@ export function SoundMixer({ muted }: SoundMixerProps) {
   })
 
   const settingsSyncedRef = useRef(false)
+  const volumeTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
   // Sync enabled state from settings only on first load
   useEffect(() => {
@@ -104,7 +105,10 @@ export function SoundMixer({ muted }: SoundMixerProps) {
   const handleVolume = (key: SoundKey, v: number[]) => {
     setVolumes(prev => ({ ...prev, [key]: v[0] }))
     if (enabled[key] && !muted) setWebVolume(key, v[0] / 100)
-    updateSettings.mutate({ [`${key}Volume`]: v[0] } as Parameters<typeof updateSettings.mutate>[0])
+    if (volumeTimerRef.current[key]) clearTimeout(volumeTimerRef.current[key])
+    volumeTimerRef.current[key] = setTimeout(() => {
+      updateSettings.mutate({ [`${key}Volume`]: v[0] } as Parameters<typeof updateSettings.mutate>[0])
+    }, 500)
   }
 
   const allEnabled = SOUNDS.some(key => enabled[key])
