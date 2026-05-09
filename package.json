@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@leenguyen/react-flip-clock-countdown": "^1.7.2",
     "@libsql/client": "^0.14.0",
+    "@pqina/flip": "^1.8.4",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
     "@radix-ui/react-label": "^2.1.8",
