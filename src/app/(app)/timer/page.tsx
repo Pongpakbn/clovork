@@ -20,7 +20,7 @@ import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import type { TimerMode } from "@/hooks/use-timer"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Maximize2, Volume2, VolumeX, Wind, FlipHorizontal } from "lucide-react"
+import { Maximize2, Volume2, VolumeX, Wind, FlipHorizontal, Zap } from "lucide-react"
 import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
 
 export default function TimerPage() {
@@ -32,6 +32,10 @@ export default function TimerPage() {
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: Infinity,
   })
+  const utils = trpc.useUtils()
+  const updateSettings = trpc.settings.update.useMutation({
+    onSuccess: () => utils.settings.get.invalidate(),
+  })
   const { data: tasksData } = trpc.tasks.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
   const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
@@ -42,6 +46,16 @@ export default function TimerPage() {
     setMode(type as TimerMode)
     setDuration(durationMinutes * 60)
   }
+
+  const PRESETS = [
+    { label: "25/5", work: 25, short: 5, long: 15 },
+    { label: "50/10", work: 50, short: 10, long: 30 },
+    { label: "90/20", work: 90, short: 20, long: 30 },
+  ] as const
+
+  const activePreset = settings
+    ? PRESETS.find(p => settings.workDuration === p.work && settings.shortBreakDuration === p.short && settings.longBreakDuration === p.long)
+    : null
 
   const {
     timeRemaining,
@@ -82,6 +96,29 @@ export default function TimerPage() {
         {/* Streak */}
         <StreakDisplay />
         <DailyGoal />
+
+        {/* Quick presets */}
+        <div className="flex items-center gap-2">
+          <Zap className="h-4 w-4 text-muted-foreground" />
+          {PRESETS.map(p => (
+            <Button
+              key={p.label}
+              variant={activePreset?.label === p.label ? "default" : "outline"}
+              size="sm"
+              className="gap-1 text-xs"
+              disabled={isRunning}
+              onClick={() => {
+                updateSettings.mutate({
+                  workDuration: p.work,
+                  shortBreakDuration: p.short,
+                  longBreakDuration: p.long,
+                })
+              }}
+            >
+              {p.label}
+            </Button>
+          ))}
+        </div>
 
         {/* Timer display toggle */}
         <Button
