@@ -3,9 +3,10 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutGrid, Timer, Settings, BarChart3, LogOut, User, Leaf } from "lucide-react"
+import { LayoutGrid, Timer, Settings, BarChart3, LogOut, Leaf, Download, Sun, Moon, Monitor } from "lucide-react"
 import { useAuth } from "@/components/providers"
-import { Button } from "@/components/ui/button"
+import { useTheme } from "next-themes"
+import { useState, useEffect } from "react"
 
 const navItems = [
   { href: "/board", label: "Board", icon: LayoutGrid },
@@ -15,19 +16,86 @@ const navItems = [
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
+function InstallButton() {
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [hidden, setHidden] = useState(false)
+  const [showHint, setShowHint] = useState(false)
+
+  useEffect(() => {
+    if (window.matchMedia("(display-mode: standalone)").matches) {
+      setHidden(true)
+      return
+    }
+    const handler = (e: Event) => {
+      e.preventDefault()
+      setDeferredPrompt(e as BeforeInstallPromptEvent)
+    }
+    window.addEventListener("beforeinstallprompt", handler)
+    return () => window.removeEventListener("beforeinstallprompt", handler)
+  }, [])
+
+  if (hidden) return null
+
+  const handleInstall = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt()
+      const { outcome } = await deferredPrompt.userChoice
+      if (outcome === "accepted") setHidden(true)
+      setDeferredPrompt(null)
+    } else {
+      setShowHint(true)
+    }
+  }
+
+  return (
+    <div className="relative">
+      <button
+        onClick={handleInstall}
+        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+      >
+        <Download className="h-4 w-4" />
+        <span className="hidden sm:inline">Install</span>
+      </button>
+      {showHint && (
+        <div className="absolute top-full right-0 mt-2 w-56 p-3 rounded-lg bg-card border shadow-lg text-xs text-muted-foreground z-50">
+          <p className="font-medium text-foreground mb-1">Install Poromodo</p>
+          <p>Click the <strong>install icon</strong> in the browser address bar, or go to <strong>menu (⋮) → Install app</strong></p>
+          <button
+            onClick={() => setShowHint(false)}
+            className="mt-2 text-primary hover:underline"
+          >
+            Got it
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>
+}
+
 export function Sidebar() {
   const pathname = usePathname()
   const { user, logout } = useAuth()
+  const { theme, setTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => setMounted(true), [])
+
+  const cycleTheme = () => {
+    setTheme(theme === "dark" ? "light" : "dark")
+  }
 
   return (
-    <aside className="w-16 hover:w-64 transition-all duration-200 border-r bg-card flex flex-col py-4 group overflow-hidden">
-      <div className="px-3 mb-6">
-        <h1 className="text-xl font-bold text-primary truncate opacity-0 group-hover:opacity-100 transition-opacity">
-          Poromodo
-        </h1>
+    <header className="h-14 border-b bg-card flex items-center px-4 shrink-0">
+      <div className="flex items-center gap-3">
+        <h1 className="text-lg font-bold text-primary">Poromodo</h1>
       </div>
 
-      <nav className="flex flex-col gap-1 px-2 flex-1">
+      <nav className="flex items-center gap-1 mx-auto">
         {navItems.map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href
           return (
@@ -35,42 +103,39 @@ export function Sidebar() {
               key={href}
               href={href}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
                 isActive
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               )}
             >
-              <Icon className="h-5 w-5 shrink-0" />
-              <span className="truncate opacity-0 group-hover:opacity-100 transition-opacity">
-                {label}
-              </span>
+              <Icon className="h-4 w-4" />
+              <span>{label}</span>
             </Link>
           )
         })}
       </nav>
 
-      {/* User section */}
-      <div className="px-3 border-t pt-4 mt-2">
-        <div className="flex items-center gap-3 mb-3 opacity-0 group-hover:opacity-100 transition-opacity">
-          <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-            <User className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium truncate">{user?.name ?? user?.email}</p>
-            <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-          </div>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
+      <div className="flex items-center gap-2">
+        <InstallButton />
+        {mounted && (
+          <button
+            onClick={cycleTheme}
+            className="flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            title={theme === "dark" ? "Switch to light" : "Switch to dark"}
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        )}
+        <span className="text-sm text-muted-foreground hidden sm:inline">{user?.name ?? user?.email}</span>
+        <button
           onClick={logout}
-          className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+          className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
         >
-          <LogOut className="h-4 w-4 shrink-0" />
-          <span className="truncate">Logout</span>
-        </Button>
+          <LogOut className="h-4 w-4" />
+          <span className="hidden sm:inline">Logout</span>
+        </button>
       </div>
-    </aside>
+    </header>
   )
 }

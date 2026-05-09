@@ -24,7 +24,7 @@ export function CalendarView({ year, month }: CalendarViewProps) {
   const monthEnd = endOfMonth(monthStart)
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
 
-  const startDayOfWeek = getDay(monthStart) // 0=Sun
+  const startDayOfWeek = getDay(monthStart)
   const dataByDate = new Map(monthData.map(d => [d.date, d]))
 
   const getLevel = (count: number) => {
@@ -36,12 +36,13 @@ export function CalendarView({ year, month }: CalendarViewProps) {
 
   const levelColors = [
     "bg-muted/30",
-    "bg-green-200 dark:bg-green-900",
+    "bg-green-200 dark:bg-green-900/60",
     "bg-green-400 dark:bg-green-700",
     "bg-green-600 dark:bg-green-500",
   ]
 
   const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+  const totalPomodoros = monthData.reduce((sum, d) => sum + (d.totalPomodoros ?? 0), 0)
 
   return (
     <Card>
@@ -49,9 +50,9 @@ export function CalendarView({ year, month }: CalendarViewProps) {
         <CardTitle className="text-sm">{format(monthStart, "MMMM yyyy")}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-7 gap-1 text-center">
+        <div className="grid grid-cols-7 gap-1.5">
           {weekDays.map(d => (
-            <div key={d} className="text-xs text-muted-foreground font-medium py-1">{d}</div>
+            <div key={d} className="text-xs text-muted-foreground font-medium text-center py-1">{d}</div>
           ))}
           {/* Empty cells before month start */}
           {Array.from({ length: startDayOfWeek }).map((_, i) => (
@@ -67,14 +68,17 @@ export function CalendarView({ year, month }: CalendarViewProps) {
             return (
               <div
                 key={dateStr}
-                className="flex flex-col items-center gap-0.5 py-1"
+                className="flex flex-col items-center gap-1"
               >
-                <span className={`text-xs ${isToday ? "font-bold" : "text-muted-foreground"}`}>
+                <span className={cn(
+                  "text-xs leading-none",
+                  isToday ? "font-bold text-primary" : "text-muted-foreground"
+                )}>
                   {format(day, "d")}
                 </span>
                 <div
                   className={cn(
-                    "w-5 h-5 rounded-sm transition-all",
+                    "w-8 h-8 rounded-md transition-all",
                     levelColors[level],
                     isToday && "ring-2 ring-primary"
                   )}
@@ -84,6 +88,9 @@ export function CalendarView({ year, month }: CalendarViewProps) {
             )
           })}
         </div>
+        <p className="text-xs text-muted-foreground mt-4 text-center">
+          {totalPomodoros} pomodoro{totalPomodoros !== 1 ? "s" : ""} this month
+        </p>
       </CardContent>
     </Card>
   )

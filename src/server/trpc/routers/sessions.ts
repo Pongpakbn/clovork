@@ -3,11 +3,10 @@ import { nanoid } from "nanoid"
 import { eq, and, gte, lte, sql } from "drizzle-orm"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
-import { sessions, tasks, dailyStats, plants } from "@/server/db/schema"
+import { sessions, tasks, dailyStats } from "@/server/db/schema"
 import { startSessionSchema, completeSessionSchema } from "@/lib/validators/session"
 import { checkAndUnlockAchievements } from "./achievements"
-
-const PLANT_TYPES = ["tree", "flower", "bush", "succulent"] as const
+import { plantSeed } from "@/server/lib/plants"
 
 export const sessionsRouter = router({
   start: protectedProcedure
@@ -75,23 +74,7 @@ export const sessionsRouter = router({
             })
           }
 
-          const existingPlants = await tx.select({ position: plants.position }).from(plants)
-            .where(eq(plants.userId, ctx.user.id))
-          const usedPositions = new Set(existingPlants.map(p => p.position))
-          let position = 0
-          for (let i = 0; i < 12; i++) {
-            if (!usedPositions.has(i)) { position = i; break }
-          }
-          const type = PLANT_TYPES[Math.floor(Math.random() * PLANT_TYPES.length)]
-          await tx.insert(plants).values({
-            id: nanoid(),
-            userId: ctx.user.id,
-            type,
-            plantedAt: now,
-            wateredAt: now,
-            stage: 1,
-            position,
-          })
+          await plantSeed(tx, ctx.user.id)
         })
 
         await checkAndUnlockAchievements(ctx.db, ctx.user.id)

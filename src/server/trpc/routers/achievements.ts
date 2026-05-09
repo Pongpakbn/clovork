@@ -2,6 +2,9 @@ import { nanoid } from "nanoid"
 import { eq, and, gte } from "drizzle-orm"
 import { router, protectedProcedure } from "../context"
 import { achievements, dailyStats, sessions, templates, plants } from "@/server/db/schema"
+import { db } from "@/server/db"
+
+type DbInstance = typeof db
 
 export const BADGES = [
   { id: "first_pomodoro",    name: "First Step",       description: "Complete your first pomodoro",        icon: "🌱" },
@@ -22,7 +25,7 @@ export const BADGES = [
 // Shared badge-computation logic — usable from other routers
 // ---------------------------------------------------------------------------
 
-export async function checkAndUnlockAchievements(db: any, userId: string) {
+export async function checkAndUnlockAchievements(db: DbInstance, userId: string) {
   const sixtyDaysAgo = new Date()
   sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 59)
   sixtyDaysAgo.setHours(0, 0, 0, 0)
@@ -65,6 +68,26 @@ export async function checkAndUnlockAchievements(db: any, userId: string) {
   if (!unlocked.has("template_master")     && templateRows.length >= 5)    toUnlock.push("template_master")
   if (!unlocked.has("garden_grower")       && plantRows.length >= 10)       toUnlock.push("garden_grower")
   if (!unlocked.has("garden_bloom")        && plantRows.filter((p: any) => p.stage >= 4).length >= 3) toUnlock.push("garden_bloom")
+
+  // Early bird: completed a work session before 9am
+  if (!unlocked.has("early_bird")) {
+    const morningSession = allSessions.find((s: any) => {
+      if (s.type !== "work" || !s.completedAt) return false
+      const hour = new Date(s.completedAt).getHours()
+      return hour < 9
+    })
+    if (morningSession) toUnlock.push("early_bird")
+  }
+
+  // Night owl: completed a work session after 10pm
+  if (!unlocked.has("night_owl")) {
+    const nightSession = allSessions.find((s: any) => {
+      if (s.type !== "work" || !s.completedAt) return false
+      const hour = new Date(s.completedAt).getHours()
+      return hour >= 22
+    })
+    if (nightSession) toUnlock.push("night_owl")
+  }
 
   if (toUnlock.length === 0) return toUnlock
 

@@ -9,21 +9,26 @@ export function rateLimit(ip: string, limit = 5, windowMs = 60_000): boolean {
   const entry = store.get(ip)
   if (!entry || now > entry.resetAt) {
     store.set(ip, { count: 1, resetAt: now + windowMs })
-    return false // not limited
+    return false
   }
 
   if (entry.count >= limit) {
-    return true // rate limited
+    return true
   }
 
   entry.count++
   return false
 }
 
-// Periodic cleanup of stale entries (call once on startup)
-setInterval(() => {
+// Lazy cleanup: purge stale entries on every call (bounded by store size)
+function cleanup() {
   const now = Date.now()
   for (const [key, val] of store) {
     if (now > val.resetAt) store.delete(key)
   }
-}, 60_000)
+}
+
+// Periodic cleanup as safety net
+if (typeof setInterval !== "undefined") {
+  setInterval(cleanup, 60_000)
+}

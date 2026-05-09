@@ -23,11 +23,16 @@ export function TaskSelector({ value, onChange, disabled }: TaskSelectorProps) {
   const tasks = tasksData?.pages.flatMap(p => p.items) ?? []
   const { data: columns = [] } = trpc.columns.list.useQuery()
 
+  const doneColumnIds = useMemo(() =>
+    new Set(columns.filter(c => c.title.toLowerCase() === "done").map(c => c.id)),
+    [columns]
+  )
+
   const incompleteTasks = useMemo(() =>
     tasks.filter(
-      (t) => t.columnId !== "done" && (t.pomodorosCompleted ?? 0) < (t.pomodorosEstimate ?? 1)
+      (t) => !doneColumnIds.has(t.columnId) && (t.pomodorosCompleted ?? 0) < (t.pomodorosEstimate ?? 1)
     ),
-    [tasks]
+    [tasks, doneColumnIds]
   )
 
   const getColumnTitle = (columnId: string) => columns.find(c => c.id === columnId)?.title ?? columnId

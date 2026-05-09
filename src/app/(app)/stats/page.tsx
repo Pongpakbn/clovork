@@ -276,33 +276,7 @@ export default function StatsPage() {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <Card>
-            <CardContent className="p-6">
-              <div className="grid grid-cols-7 gap-1 text-center">
-                {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(d => (
-                  <div key={d} className="text-xs text-muted-foreground font-medium py-1">{d}</div>
-                ))}
-                {Array.from({ length: new Date(displayMonth.getFullYear(), displayMonth.getMonth(), 1).getDay() }).map((_, i) => (
-                  <div key={`e-${i}`} />
-                ))}
-                {monthData.map(day => {
-                  const count = day.totalPomodoros ?? 0
-                  const level = count === 0 ? 0 : count <= 2 ? 1 : count <= 5 ? 2 : 3
-                  const colors = ["bg-muted/30", "bg-green-200 dark:bg-green-900", "bg-green-400 dark:bg-green-700", "bg-green-600 dark:bg-green-500"]
-                  const dayNum = parseInt(day.date.split("-")[2])
-                  const isToday = day.date === format(now, "yyyy-MM-dd")
-
-                  return (
-                    <div key={day.date} className="flex flex-col items-center gap-0.5 py-1">
-                      <span className={`text-xs ${isToday ? "font-bold" : "text-muted-foreground"}`}>{dayNum}</span>
-                      <div className={`w-5 h-5 rounded-sm ${colors[level]} ${isToday ? "ring-2 ring-primary" : ""}`} title={`${count} pomodoros`} />
-                    </div>
-                  )
-                })}
-              </div>
-              <p className="text-xs text-muted-foreground mt-3 text-center">{monthTotal} pomodoros this month</p>
-            </CardContent>
-          </Card>
+          <CalendarView year={displayMonth.getFullYear()} month={displayMonth.getMonth()} />
         </div>
       )}
 

@@ -43,6 +43,7 @@ export function FocusMode({
   totalTime,
   mode,
   isRunning,
+  isStopwatch = false,
   taskTitle,
   theme = "default",
   onStart,
@@ -88,6 +89,8 @@ export function FocusMode({
         timeRemaining={timeRemaining}
         totalTime={totalTime}
         mode={mode}
+        isStopwatch={isStopwatch}
+        elapsed={0}
         theme={theme as "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset"}
       />
 

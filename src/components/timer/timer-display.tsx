@@ -49,7 +49,6 @@ export function TimerDisplay({
 
   const strokeDashoffset = CIRCUMFERENCE * (1 - progress)
 
-  // Build the dynamic arc color class based on mode + theme
   const getArcColor = () => {
     if (mode === "work") return themeColors.circle
     if (mode === "short_break") return "stroke-green-400"
@@ -57,7 +56,7 @@ export function TimerDisplay({
   }
 
   return (
-    <div className={cn("flex flex-col items-center gap-4 bg-linear-to-b p-8 rounded-3xl", themeColors.bgGradient)}>
+    <div className={cn("flex flex-col items-center gap-4 bg-linear-to-b p-8 rounded-3xl shadow-lg", themeColors.bgGradient)}>
       <div className="relative">
         <svg className="w-72 h-72 -rotate-90" viewBox="0 0 260 260">
           {/* Background track */}
@@ -88,11 +87,15 @@ export function TimerDisplay({
             {isStopwatch ? stopwatchLabel[mode] : modeLabels[mode]}
           </span>
           <span
-            className={cn("text-6xl font-bold font-mono tabular-nums mt-1 text-foreground")}
+            className={cn("text-6xl font-bold font-mono tabular-nums mt-1", themeColors.accent)}
             aria-live="polite"
             aria-label={`${displayMinutes} minutes ${displaySeconds} seconds remaining`}
           >
             {String(displayMinutes).padStart(2, "0")}:{String(displaySeconds).padStart(2, "0")}
+          </span>
+          {/* Time label */}
+          <span className={cn("text-xs mt-1", themeColors.label)}>
+            {isStopwatch ? "elapsed" : "remaining"}
           </span>
         </div>
       </div>

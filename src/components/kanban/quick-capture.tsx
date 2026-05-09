@@ -20,6 +20,8 @@ export function QuickCaptureButton({ onOpenChange, forceOpen }: QuickCaptureButt
   const inputRef = useRef<HTMLInputElement>(null)
 
   const { data: columns = [] } = trpc.columns.list.useQuery()
+  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
+  const tasks = tasksData?.pages.flatMap(p => p.items) ?? []
   const createTask = trpc.tasks.create.useMutation({
     onSuccess: () => {
       setTitle("")
@@ -74,8 +76,10 @@ export function QuickCaptureButton({ onOpenChange, forceOpen }: QuickCaptureButt
       return
     }
 
-    // Get position of last task in the column (insert at end)
-    const lastPosition = 0
+    const columnTasks = tasks.filter(t => t.columnId === inboxColumn.id)
+    const lastPosition = columnTasks.length > 0
+      ? Math.max(...columnTasks.map(t => t.position)) + 1
+      : 0
 
     createTask.mutate({
       title: title.trim(),

@@ -21,7 +21,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Poromodo",
-  description: "Pomodoro + Kanban productivity app",
+  description: "Gamified Pomodoro timer with task management, virtual garden, and productivity statistics",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -29,12 +29,13 @@ export const metadata: Metadata = {
     title: "Poromodo",
   },
   icons: {
-    icon: "/icon.svg",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
     apple: "/icon.svg",
   },
   other: {
     "mobile-web-app-capable": "yes",
-    "theme-color": "#09090b",
   },
 }
 
@@ -45,6 +46,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable} h-screen overflow-hidden font-sans antialiased`}>
         <NextThemesProvider attribute="class" defaultTheme="system" enableSystem>
           <TRPCProvider>

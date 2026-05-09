@@ -14,6 +14,16 @@ interface FlipCountdownProps {
   theme?: TimerTheme
 }
 
+const THEME_ACCENT_MAP: Record<string, { bg: string; digit: string; label: string; separator: string }> = {
+  default:  { bg: "#1a1a2e", digit: "#2a2a3a", label: "#a0a0b0", separator: "#ffffff40" },
+  midnight: { bg: "#0f0a1e", digit: "#1e1035", label: "#c4b5fd", separator: "#8b5cf640" },
+  sakura:   { bg: "#fce7f3", digit: "#fbcfe8", label: "#ec4899", separator: "#f472b640" },
+  forest:   { bg: "#052e16", digit: "#14532d", label: "#86efac", separator: "#22c55e40" },
+  ocean:    { bg: "#082f49", digit: "#0c4a6e", label: "#7dd3fc", separator: "#38bdf840" },
+  sunset:   { bg: "#431407", digit: "#7c2d12", label: "#fdba74", separator: "#f9731640" },
+  seasonal: { bg: "#1a1a2e", digit: "#2a2a3a", label: "#a0a0b0", separator: "#ffffff40" },
+}
+
 export function FlipCountdown({
   timeRemaining,
   totalTime,
@@ -23,10 +33,13 @@ export function FlipCountdown({
   theme = "default",
 }: FlipCountdownProps) {
   const themeColors = timerThemes[theme]
+  const accent = THEME_ACCENT_MAP[theme] ?? THEME_ACCENT_MAP.default
 
-  // Convert seconds to target date for the countdown
   const targetSeconds = isStopwatch ? elapsed : timeRemaining
   const targetDate = Date.now() + targetSeconds * 1000
+
+  const isDark = !["sakura"].includes(theme)
+  const digitTextColor = isDark ? "#ffffff" : "#1a1a2e"
 
   const modeLabels: Record<string, string> = {
     work: "Focus",
@@ -40,30 +53,30 @@ export function FlipCountdown({
         {modeLabels[mode]}
       </span>
 
-      <div className="p-4 rounded-2xl" style={{ background: "#1a1a1a" }}>
+      <div className="p-4 rounded-2xl" style={{ background: accent.bg }}>
         <FlipClockCountdown
           to={targetDate}
-          renderMap={[false, true, true, true]}
+          renderMap={[false, false, true, true]}
           showLabels={true}
           showSeparators={true}
           duration={0.5}
           digitBlockStyle={{
             width: 56,
             height: 80,
-            backgroundColor: "#2a2a2a",
+            backgroundColor: accent.digit,
             borderRadius: 8,
-            color: "#ffffff",
+            color: digitTextColor,
             fontSize: 48,
             fontWeight: 700,
           }}
           labelStyle={{
             fontSize: 12,
-            color: "rgba(255, 255, 255, 0.7)",
+            color: accent.label,
             textTransform: "uppercase",
             marginTop: 8,
           }}
           separatorStyle={{
-            color: "rgba(255, 255, 255, 0.4)",
+            color: accent.separator,
             size: 10,
           }}
           dividerStyle={{
