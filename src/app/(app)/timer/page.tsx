@@ -5,7 +5,7 @@ import { useMemo } from "react"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { trpc } from "@/lib/trpc"
-import { TimerDisplay } from "@/components/timer/timer-display"
+import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { TaskSelector } from "@/components/timer/task-selector"
 import { SessionLog } from "@/components/timer/session-log"
@@ -81,7 +81,7 @@ export default function TimerPage() {
         <StreakDisplay />
         <DailyGoal />
 
-        <TimerDisplay
+        <FlipTimer
           timeRemaining={timeRemaining}
           totalTime={totalTime}
           mode={mode}

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { TimerDisplay } from "@/components/timer/timer-display"
+import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { StreakDisplay } from "./streak-display"
 import { Button } from "@/components/ui/button"
@@ -84,7 +84,7 @@ export function FocusMode({
       )}
 
       {/* Timer */}
-      <TimerDisplay
+      <FlipTimer
         timeRemaining={timeRemaining}
         totalTime={totalTime}
         mode={mode}
