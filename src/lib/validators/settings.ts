@@ -20,4 +20,6 @@ export const updateSettingsSchema = z.object({
   dailyPomodoroGoal: z.number().min(1).max(20).optional(),
   weeklyPomodoroGoal: z.number().min(1).max(200).optional(),
   alarmSound: z.enum(["chime", "bell", "ding", "gong", "whistle"]).optional(),
+  backgroundId: z.string().optional(),
+  customBackgroundUrl: z.string().nullable().optional(),
 })

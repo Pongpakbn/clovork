@@ -41,7 +41,8 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
         return
       }
 
-      if (!isTimerPage) return
+      // Timer shortcuts work everywhere since TimerDashboard is always rendered
+      // But skip if a sheet dialog is open (e.g. task dialog in board)
 
       switch (e.code) {
         case "Space":

@@ -212,6 +212,31 @@ export const statsRouter = router({
       ? `${peakHour[0].padStart(2, "0")}:00 - ${(parseInt(peakHour[0]) + 1).toString().padStart(2, "0")}:00`
       : null
 
+    // Previous week comparison
+    const prevWeekEnd = new Date(weekAgo)
+    prevWeekEnd.setDate(prevWeekEnd.getDate() - 1)
+    const prevWeekStart = new Date(prevWeekEnd)
+    prevWeekStart.setDate(prevWeekStart.getDate() - 6)
+    const prevWeekStartStr = prevWeekStart.toISOString().split("T")[0]
+    const prevWeekEndStr = prevWeekEnd.toISOString().split("T")[0]
+
+    const prevRows = await ctx.db.select().from(dailyStats)
+      .where(and(
+        eq(dailyStats.userId, ctx.user.id),
+        gte(dailyStats.date, prevWeekStartStr),
+        lte(dailyStats.date, prevWeekEndStr)
+      ))
+    const prevTotalPomodoros = prevRows.reduce((sum, r) => sum + r.totalPomodoros, 0)
+    const prevTotalMinutes = prevRows.reduce((sum, r) => sum + r.totalWorkMinutes, 0)
+    const prevDaysWithSessions = prevRows.filter(r => r.totalPomodoros > 0).length
+
+    const pomodoroChange = prevTotalPomodoros > 0
+      ? Math.round(((totalPomodoros - prevTotalPomodoros) / prevTotalPomodoros) * 100)
+      : totalPomodoros > 0 ? 100 : 0
+    const minutesChange = prevTotalMinutes > 0
+      ? Math.round(((totalMinutes - prevTotalMinutes) / prevTotalMinutes) * 100)
+      : totalMinutes > 0 ? 100 : 0
+
     return {
       totalPomodoros,
       totalMinutes,
@@ -220,6 +245,13 @@ export const statsRouter = router({
       bestDay: bestDay ? { date: bestDay.date, pomodoros: bestDay.totalPomodoros } : null,
       peakHourLabel,
       dailyBreakdown: rows,
+      comparison: {
+        pomodoroChange,
+        minutesChange,
+        prevPomodoros: prevTotalPomodoros,
+        prevMinutes: prevTotalMinutes,
+        prevDaysActive: prevDaysWithSessions,
+      },
     }
   }),
 })

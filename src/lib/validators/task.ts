@@ -7,6 +7,7 @@ export const createTaskSchema = z.object({
   position: z.number(),
   pomodorosEstimate: z.number().min(1).default(1),
   dueDate: z.string().optional().nullable(),
+  recurrence: z.enum(["none", "daily", "weekly"]).default("none"),
 })
 
 export const updateTaskSchema = z.object({
@@ -18,6 +19,7 @@ export const updateTaskSchema = z.object({
   pomodorosEstimate: z.number().min(1).optional(),
   pomodorosCompleted: z.number().min(0).optional(),
   dueDate: z.string().optional().nullable(),
+  recurrence: z.enum(["none", "daily", "weekly"]).optional(),
 })
 
 export const moveTaskSchema = z.object({

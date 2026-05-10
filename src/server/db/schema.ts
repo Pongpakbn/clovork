@@ -19,6 +19,7 @@ export const tasks = sqliteTable("tasks", {
   pomodorosEstimate: integer("pomodoros_estimate").default(1),
   pomodorosCompleted: integer("pomodoros_completed").default(0),
   dueDate: text("due_date"),
+  recurrence: text("recurrence", { enum: ["none", "daily", "weekly"] }).default("none"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 }, (table) => [
@@ -65,6 +66,8 @@ export const settings = sqliteTable("settings", {
   dailyPomodoroGoal: integer("daily_pomodoro_goal").default(8),
   weeklyPomodoroGoal: integer("weekly_pomodoro_goal").default(40),
   alarmSound: text("alarm_sound").default("chime"),
+  backgroundId: text("background_id").default("cozy-room"),
+  customBackgroundUrl: text("custom_background_url"),
 })
 
 export const columns = sqliteTable("columns", {

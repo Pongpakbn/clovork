@@ -27,6 +27,7 @@ type Task = {
   pomodorosEstimate: number | null
   pomodorosCompleted: number | null
   dueDate: string | null
+  recurrence: string | null
   userId: string
   createdAt: string
   updatedAt: string
@@ -98,7 +99,7 @@ export function Board() {
   }, [])
 
   const handleCreateTask = useCallback(
-    async (values: { title: string; description?: string; pomodorosEstimate: number; tagIds?: string[] }) => {
+    async (values: { title: string; description?: string; pomodorosEstimate: number; recurrence?: string; tagIds?: string[] }) => {
       const columnId = dialogColumnIdRef.current
       const columnTasks = tasks.filter(t => t.columnId === columnId)
       const maxPosition = columnTasks.length > 0
@@ -111,6 +112,7 @@ export function Board() {
         columnId,
         position: maxPosition + 1,
         pomodorosEstimate: values.pomodorosEstimate,
+        recurrence: (values.recurrence as "none" | "daily" | "weekly") ?? "none",
       })
 
       if (result[0] && values.tagIds?.length) {
@@ -121,7 +123,7 @@ export function Board() {
   )
 
   const handleUpdateTask = useCallback(
-    async (values: { title: string; description?: string; pomodorosEstimate: number; dueDate?: string | null; tagIds?: string[] }) => {
+    async (values: { title: string; description?: string; pomodorosEstimate: number; dueDate?: string | null; recurrence?: string; tagIds?: string[] }) => {
       if (!editingTask) return
       await updateTask.mutateAsync({
         id: editingTask.id,
@@ -129,6 +131,7 @@ export function Board() {
         description: values.description,
         pomodorosEstimate: values.pomodorosEstimate,
         dueDate: values.dueDate || null,
+        recurrence: (values.recurrence as "none" | "daily" | "weekly") ?? undefined,
       })
       if (values.tagIds) {
         await setTaskTags.mutateAsync({ taskId: editingTask.id, tagIds: values.tagIds })
@@ -248,7 +251,7 @@ export function Board() {
           items={tasks.map((t: Task) => t.id)}
           strategy={verticalListSortingStrategy}
         >
-          <div className="flex gap-4 p-6 h-full overflow-x-auto">
+          <div className="flex gap-4 p-6 h-full overflow-x-auto justify-center items-start">
             {columns.map((column) => (
               <Column
                 key={column.id}
@@ -278,6 +281,7 @@ export function Board() {
                 description: editingTask.description ?? undefined,
                 pomodorosEstimate: editingTask.pomodorosEstimate ?? 1,
                 dueDate: editingTask.dueDate ?? undefined,
+                recurrence: (editingTask.recurrence ?? "none") as "none" | "daily" | "weekly",
               }
             : undefined
         }

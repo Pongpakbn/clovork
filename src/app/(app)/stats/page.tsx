@@ -7,7 +7,7 @@ import { BadgeGrid } from "@/components/achievements/badge-grid"
 import { CalendarView } from "@/components/stats/calendar-view"
 import { WeeklyReview } from "@/components/stats/weekly-review"
 import { format } from "date-fns"
-import { Flame, Clock, Target, Trophy, Download, ChevronLeft, ChevronRight } from "lucide-react"
+import { Flame, Clock, Target, Download, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 
@@ -47,215 +47,116 @@ export default function StatsPage() {
   })
 
   const weekTotal = week.reduce((acc, day) => acc + (day.totalPomodoros ?? 0), 0)
-  const weekMinutes = week.reduce((acc, day) => acc + (day.totalWorkMinutes ?? 0), 0)
   const monthTotal = monthData.reduce((acc, d) => acc + (d.totalPomodoros ?? 0), 0)
   const yearTotal = yearData.reduce((acc, d) => acc + (d.totalPomodoros ?? 0), 0)
   const maxPomodoros = Math.max(...week.map(d => d.totalPomodoros ?? 0), 1)
-  const maxMonth = Math.max(...monthData.map(d => d.totalPomodoros ?? 0), 1)
-  const dayLabels = week.map(d => format(new Date(d.date), "EEE"))
 
-  const monthlyPomodoroByDay = new Map(monthData.map(d => [d.date, d.totalPomodoros ?? 0]))
-
-  // Weekly goal
   const weeklyGoal = settings?.weeklyPomodoroGoal ?? 40
   const weeklyProgress = weeklyGoal > 0 ? Math.min((weekTotal / weeklyGoal) * 100, 100) : 0
-
-  // Monthly forecast
-  const daysInMonth = new Date(displayMonth.getFullYear(), displayMonth.getMonth() + 1, 0).getDate()
-  const todayDayOfMonth = new Date().getDate()
-  const daysPassed = Math.max(todayDayOfMonth, 1)
-  const paceRate = daysPassed > 0 ? monthTotal / daysPassed : 0
-  const monthlyForecast = Math.round(paceRate * daysInMonth)
   const dailyGoal = settings?.dailyPomodoroGoal ?? 8
-  const daysLeft = daysInMonth - todayDayOfMonth
-  const onTrackForMonthly = monthTotal >= (todayDayOfMonth * dailyGoal)
 
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6">
+    <div className="space-y-4">
+      {/* Export + Tab switcher */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Statistics</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Track your productivity over time
-          </p>
+        <div className="flex gap-1 bg-muted rounded-lg p-1">
+          {([["week", "7 Days"], ["month", "Month"], ["year", "Year"]] as const).map(([t, label]) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+                tab === t ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <Button
           variant="outline"
           size="sm"
-          className="gap-2"
+          className="text-xs h-7 gap-1"
           onClick={() => exportCSV.mutate()}
           disabled={exportCSV.isPending}
         >
-          <Download className="h-4 w-4" />
-          Export CSV
+          <Download className="h-3 w-3" />
+          CSV
         </Button>
       </div>
 
-      {/* Tab switcher */}
-      <div className="flex gap-1 bg-muted rounded-xl p-1 w-fit">
-        {([["week", "Last 7 Days"], ["month", "Month"], ["year", "Year"]] as const).map(([t, label]) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
-              tab === t ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Weekly Review */}
-      <WeeklyReview />
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 gap-3">
         <Card className={streakData?.streak ? "border-orange-200 dark:border-orange-900" : ""}>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2 text-muted-foreground mb-2">
-              <Flame className={streakData?.streak ? "h-4 w-4 text-orange-500 fill-orange-500" : "h-4 w-4 text-muted-foreground"} />
-              <span className="text-xs font-medium">Current Streak</span>
+          <CardContent className="pt-3">
+            <div className="flex items-center gap-2 text-muted-foreground mb-1">
+              <Flame className={streakData?.streak ? "h-3.5 w-3.5 text-orange-500 fill-orange-500" : "h-3.5 w-3.5"} />
+              <span className="text-xs">Streak</span>
             </div>
-            <p className="text-3xl font-bold">{streakData?.streak ?? 0}</p>
-            <p className="text-xs text-muted-foreground">
-              {streakData?.streak === 1 ? "day" : "days"}
-            </p>
+            <p className="text-2xl font-bold">{streakData?.streak ?? 0} <span className="text-xs font-normal text-muted-foreground">days</span></p>
           </CardContent>
         </Card>
-
         <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2 text-muted-foreground mb-2">
-              <Flame className="h-4 w-4 text-orange-500" />
-              <span className="text-xs font-medium">Today</span>
+          <CardContent className="pt-3">
+            <div className="flex items-center gap-2 text-muted-foreground mb-1">
+              <Flame className="h-3.5 w-3.5 text-orange-500" />
+              <span className="text-xs">Today</span>
             </div>
-            <p className="text-3xl font-bold">{today?.totalPomodoros ?? 0}</p>
-            <p className="text-xs text-muted-foreground">
-              {(today?.totalWorkMinutes ?? 0) > 0
-                ? `${today?.totalWorkMinutes} min focused`
-                : "No sessions yet"}
-            </p>
+            <p className="text-2xl font-bold">{today?.totalPomodoros ?? 0} <span className="text-xs font-normal text-muted-foreground">{today?.totalWorkMinutes ?? 0} min</span></p>
           </CardContent>
         </Card>
-
         <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2 text-muted-foreground mb-2">
-              <Target className="h-4 w-4 text-blue-500" />
-              <span className="text-xs font-medium">{tab === "week" ? "This Week" : tab === "month" ? "This Month" : "This Year"}</span>
+          <CardContent className="pt-3">
+            <div className="flex items-center gap-2 text-muted-foreground mb-1">
+              <Target className="h-3.5 w-3.5 text-blue-500" />
+              <span className="text-xs">{tab === "week" ? "Week" : tab === "month" ? "Month" : "Year"}</span>
             </div>
-            <p className="text-3xl font-bold">
-              {tab === "week" ? weekTotal : tab === "month" ? monthTotal : yearTotal}
-            </p>
-            <p className="text-xs text-muted-foreground">sessions</p>
+            <p className="text-2xl font-bold">{tab === "week" ? weekTotal : tab === "month" ? monthTotal : yearTotal}</p>
           </CardContent>
         </Card>
-
         <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2 text-muted-foreground mb-2">
-              <Clock className="h-4 w-4 text-green-500" />
-              <span className="text-xs font-medium">Avg / Day</span>
+          <CardContent className="pt-3">
+            <div className="flex items-center gap-2 text-muted-foreground mb-1">
+              <Clock className="h-3.5 w-3.5 text-green-500" />
+              <span className="text-xs">Avg/Day</span>
             </div>
-            <p className="text-3xl font-bold">
-              {weekTotal > 0 ? (weekTotal / 7).toFixed(1) : "0"}
-            </p>
-            <p className="text-xs text-muted-foreground">sessions / day</p>
+            <p className="text-2xl font-bold">{weekTotal > 0 ? (weekTotal / 7).toFixed(1) : "0"}</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Weekly Goal Progress */}
+      {/* Weekly goal */}
       <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-sm">Weekly Goal</CardTitle>
-            <span className="text-xs font-mono text-muted-foreground">
-              {weekTotal} / {weeklyGoal}
-            </span>
+        <CardContent className="pt-3 pb-3 space-y-2">
+          <div className="flex justify-between text-xs">
+            <span className="text-muted-foreground">Weekly Goal</span>
+            <span className="font-mono">{weekTotal}/{weeklyGoal}</span>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-green-500 transition-all duration-500"
-              style={{ width: `${weeklyProgress}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>{Math.round(weeklyProgress)}% complete</span>
-            <span>{Math.max(0, weeklyGoal - weekTotal)} pomodoros left to reach goal</span>
+          <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+            <div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${weeklyProgress}%` }} />
           </div>
         </CardContent>
       </Card>
 
-      {/* Month forecast */}
-      {tab !== "year" && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Monthly Pace</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-4">
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground mb-1">This month so far</p>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold">{monthTotal}</span>
-                  <span className="text-sm text-muted-foreground">pomodoros</span>
-                </div>
-              </div>
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground mb-1">Pace forecast</p>
-                <div className="flex items-baseline gap-1">
-                  <span className={`text-2xl font-bold ${monthlyForecast >= dailyGoal * daysInMonth ? "text-green-500" : "text-muted-foreground"}`}>
-                    ~{monthlyForecast}
-                  </span>
-                  <span className="text-sm text-muted-foreground">est. monthly</span>
-                </div>
-              </div>
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground mb-1">Status</p>
-                <div className={`flex items-center gap-1 ${onTrackForMonthly ? "text-green-500" : "text-yellow-500"}`}>
-                  <span className="text-2xl font-bold">{onTrackForMonthly ? "On track" : "Behind"}</span>
-                </div>
-                <p className="text-xs text-muted-foreground">{daysLeft} days remaining</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Week Chart */}
+      {/* Week chart */}
       {tab === "week" && (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Last 7 Days</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-end gap-2 h-48">
+          <CardContent className="pt-4">
+            <div className="flex items-end gap-2 h-32">
               {week.map((day, i) => {
-                const height = maxPomodoros > 0
-                  ? ((day.totalPomodoros ?? 0) / maxPomodoros) * 100
-                  : 0
+                const height = maxPomodoros > 0 ? ((day.totalPomodoros ?? 0) / maxPomodoros) * 100 : 0
                 const isToday = i === week.length - 1
-
                 return (
                   <div key={day.id} className="flex-1 flex flex-col items-center gap-1">
-                    <div className="w-full flex flex-col items-center justify-end h-36">
+                    <div className="w-full flex flex-col items-center justify-end h-24">
                       <div
-                        className={`w-full max-w-12 rounded-t-md transition-all ${
-                          isToday ? "bg-primary" : "bg-muted-foreground/20"
-                        }`}
+                        className={`w-full max-w-10 rounded-t transition-all ${isToday ? "bg-primary" : "bg-muted-foreground/20"}`}
                         style={{ height: `${Math.max(height, 4)}%` }}
                       />
                     </div>
-                    <span className={`text-xs ${isToday ? "font-bold" : "text-muted-foreground"}`}>
-                      {dayLabels[i]}
+                    <span className={`text-[10px] ${isToday ? "font-bold" : "text-muted-foreground"}`}>
+                      {format(new Date(day.date), "EEE")}
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      {day.totalPomodoros ?? 0}
-                    </span>
+                    <span className="text-[10px] text-muted-foreground">{day.totalPomodoros ?? 0}</span>
                   </div>
                 )
               })}
@@ -264,9 +165,9 @@ export default function StatsPage() {
         </Card>
       )}
 
-      {/* Month View */}
+      {/* Month view */}
       {tab === "month" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Button variant="ghost" size="sm" onClick={() => setMonthOffset(o => o + 1)}>
               <ChevronLeft className="h-4 w-4" />
@@ -280,9 +181,9 @@ export default function StatsPage() {
         </div>
       )}
 
-      {/* Year View */}
+      {/* Year view */}
       {tab === "year" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Button variant="ghost" size="sm" onClick={() => setYearOffset(o => o + 1)}>
               <ChevronLeft className="h-4 w-4" />
@@ -293,58 +194,29 @@ export default function StatsPage() {
             </Button>
           </div>
           <Card>
-            <CardContent className="p-6">
-              <div className="grid grid-cols-4 gap-3">
+            <CardContent className="p-4">
+              <div className="grid grid-cols-4 gap-2">
                 {yearData.map(m => {
-                  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+                  const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
                   const level = m.totalPomodoros === 0 ? 0 : m.totalPomodoros <= 20 ? 1 : m.totalPomodoros <= 60 ? 2 : 3
                   const colors = ["bg-muted/30", "bg-green-200 dark:bg-green-900", "bg-green-400 dark:bg-green-700", "bg-green-600 dark:bg-green-500"]
                   return (
-                    <div key={m.month} className="flex flex-col items-center gap-1 p-3 rounded-xl bg-muted/20">
-                      <span className="text-xs font-medium">{monthNames[m.month]}</span>
-                      <div className={`w-full h-8 rounded-md ${colors[level]}`} title={`${m.totalPomodoros} pomodoros`} />
-                      <span className="text-xs text-muted-foreground">{m.totalPomodoros}</span>
+                    <div key={m.month} className="flex flex-col items-center gap-1 p-2 rounded-lg bg-muted/20">
+                      <span className="text-[10px] font-medium">{monthNames[m.month]}</span>
+                      <div className={`w-full h-6 rounded ${colors[level]}`} title={`${m.totalPomodoros} pomodoros`} />
+                      <span className="text-[10px] text-muted-foreground">{m.totalPomodoros}</span>
                     </div>
                   )
                 })}
               </div>
-              <p className="text-xs text-muted-foreground mt-4 text-center">{yearTotal} pomodoros in {displayYear}</p>
+              <p className="text-[10px] text-muted-foreground mt-3 text-center">{yearTotal} pomodoros in {displayYear}</p>
             </CardContent>
           </Card>
         </div>
       )}
 
-      {/* Daily breakdown */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Daily Breakdown</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {week.slice().reverse().map(day => (
-              <div
-                key={day.id}
-                className="flex items-center justify-between py-2 border-b last:border-0"
-              >
-                <div>
-                  <p className="font-medium text-sm">
-                    {format(new Date(day.date), "EEEE, MMM d")}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {(day.totalWorkMinutes ?? 0) > 0
-                      ? `${day.totalWorkMinutes} minutes of focused work`
-                      : "No sessions"}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="text-xl font-bold">{day.totalPomodoros ?? 0}</span>
-                  <p className="text-xs text-muted-foreground">sessions</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      {/* Weekly review */}
+      <WeeklyReview />
 
       {/* Achievements */}
       <BadgeGrid />

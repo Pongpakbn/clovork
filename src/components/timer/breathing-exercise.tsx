@@ -86,7 +86,7 @@ export function BreathingExercise({
               setCycle(1)
               playAlarm("gong").catch(() => {})
               toast.success("Breathing exercise complete! Feel refreshed.")
-              onCompleteRef.current?.()
+              setTimeout(() => onCompleteRef.current?.(), 0)
             } else {
               setCycle(c => c + 1)
               runPhase(0, cycleNum + 1)
