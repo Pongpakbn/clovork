@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { StreakDisplay } from "./streak-display"
+import { AnimatedBackground } from "./animated-background"
 import { Button } from "@/components/ui/button"
-import { X } from "lucide-react"
+import { X, Volume2, VolumeX } from "lucide-react"
 
 interface FocusModeProps {
   open: boolean
@@ -17,11 +19,16 @@ interface FocusModeProps {
   taskTitle?: string | null
   theme?: string
   isStopwatch?: boolean
+  backgroundId?: string | null
+  customBackgroundUrl?: string | null
+  elapsed?: number
   onStart: () => void
   onPause: () => void
   onReset: () => void
   onSkip: () => void
   onToggleStyle?: () => void
+  muted?: boolean
+  onToggleMute?: () => void
 }
 
 const MOTIVATIONAL_MESSAGES = [
@@ -46,10 +53,16 @@ export function FocusMode({
   isStopwatch = false,
   taskTitle,
   theme = "default",
+  backgroundId,
+  customBackgroundUrl,
+  elapsed = 0,
   onStart,
   onPause,
   onReset,
   onSkip,
+  onToggleStyle,
+  muted = false,
+  onToggleMute,
 }: FocusModeProps) {
   const [message] = useState(() => pickMessage())
 
@@ -64,8 +77,13 @@ export function FocusMode({
 
   if (!open) return null
 
-  return (
-    <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex flex-col items-center justify-center gap-8">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-zinc-900">
+      {/* Animated background */}
+      <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
+
+      {/* Content layer */}
+      <div className="relative z-10 flex flex-col items-center justify-center gap-8">
       {/* Close button */}
       <Button
         variant="ghost"
@@ -90,7 +108,7 @@ export function FocusMode({
         totalTime={totalTime}
         mode={mode}
         isStopwatch={isStopwatch}
-        elapsed={0}
+        elapsed={elapsed}
         theme={theme as "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset"}
       />
 
@@ -105,13 +123,26 @@ export function FocusMode({
       {/* Controls */}
       <TimerControls
         isRunning={isRunning}
-        isStopwatch={false}
+        isStopwatch={isStopwatch}
         onStart={onStart}
         onPause={onPause}
         onReset={onReset}
         onSkip={onSkip}
-        onToggleStyle={() => {}}
+        onToggleStyle={onToggleStyle ?? (() => {})}
       />
-    </div>
+
+      {/* Mute button */}
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onToggleMute}
+        className="gap-2 text-muted-foreground"
+      >
+        {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        {muted ? "Unmute" : "Mute"}
+      </Button>
+      </div>
+    </div>,
+    document.body
   )
 }

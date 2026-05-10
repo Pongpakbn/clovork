@@ -14,6 +14,8 @@ export async function plantSeed(database: DbLike, userId: string) {
   const existing = await database.select({ position: plants.position }).from(plants)
     .where(eq(plants.userId, userId))
 
+  if (existing.length >= GRID_SIZE) return null
+
   const usedPositions = new Set(existing.map(p => p.position))
   let position = 0
   for (let i = 0; i < GRID_SIZE; i++) {

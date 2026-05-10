@@ -5,7 +5,7 @@ import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { GripVertical, Clock } from "lucide-react"
+import { GripVertical, Clock, Repeat } from "lucide-react"
 
 interface TaskCardProps {
   task: {
@@ -15,6 +15,7 @@ interface TaskCardProps {
     pomodorosEstimate: number | null
     pomodorosCompleted: number | null
     dueDate: string | null
+    recurrence?: string | null
   }
   isOverlay?: boolean
 }
@@ -88,6 +89,12 @@ export function TaskCard({ task, isOverlay }: TaskCardProps) {
               <Badge variant="secondary" className="text-xs px-1.5 py-0">
                 {task.pomodorosCompleted ?? 0}/{task.pomodorosEstimate}
               </Badge>
+              {task.recurrence && task.recurrence !== "none" && (
+                <Badge variant="outline" className="text-xs px-1.5 py-0 gap-0.5">
+                  <Repeat className="h-2.5 w-2.5" />
+                  {task.recurrence === "daily" ? "Daily" : "Weekly"}
+                </Badge>
+              )}
             </div>
           )}
           {task.dueDate && (

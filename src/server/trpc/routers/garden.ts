@@ -24,6 +24,13 @@ export const gardenRouter = router({
 
       if (!plant || plant.stage >= 4) return null
 
+      // Only water once per day
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      const wateredDate = new Date(plant.wateredAt)
+      wateredDate.setHours(0, 0, 0, 0)
+      if (wateredDate.getTime() === today.getTime()) return null
+
       const newStage = Math.min(plant.stage + 1, 4)
 
       return ctx.db.update(plants)

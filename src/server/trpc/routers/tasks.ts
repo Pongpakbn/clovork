@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { eq, and, asc, gt } from "drizzle-orm"
+import { eq, and, asc, gt, ne, gte, lte, between, sql } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
@@ -8,6 +8,22 @@ import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/valida
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
+
+function isSameDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
+function isSameWeek(a: Date, b: Date) {
+  const startOfWeek = (d: Date) => {
+    const day = d.getDay()
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1)
+    const s = new Date(d)
+    s.setDate(diff)
+    s.setHours(0, 0, 0, 0)
+    return s
+  }
+  return startOfWeek(a).getTime() === startOfWeek(b).getTime()
+}
 
 export const tasksRouter = router({
   list: protectedProcedure
@@ -55,6 +71,7 @@ export const tasksRouter = router({
         pomodorosEstimate: input.pomodorosEstimate ?? 1,
         pomodorosCompleted: 0,
         dueDate: input.dueDate ?? null,
+        recurrence: input.recurrence ?? "none",
         createdAt: now,
         updatedAt: now,
       }).returning()
@@ -84,5 +101,59 @@ export const tasksRouter = router({
         .set({ columnId: input.columnId, position: input.position, updatedAt: new Date() })
         .where(and(eq(tasks.id, input.id), eq(tasks.userId, ctx.user.id)))
         .returning()
+    }),
+
+  processRecurring: protectedProcedure.mutation(async ({ ctx }) => {
+    const now = new Date()
+    const recurring = await ctx.db.select().from(tasks)
+      .where(and(
+        eq(tasks.userId, ctx.user.id),
+        ne(tasks.recurrence, "none"),
+      ))
+
+    const updated: string[] = []
+    for (const task of recurring) {
+      const updatedAt = new Date(task.updatedAt)
+      const needsReset = task.recurrence === "daily"
+        ? !isSameDay(updatedAt, now)
+        : task.recurrence === "weekly"
+          ? !isSameWeek(updatedAt, now)
+          : false
+
+      if (needsReset) {
+        const userColumns = await ctx.db.select().from(columns)
+          .where(eq(columns.userId, ctx.user.id))
+          .orderBy(asc(columns.position))
+          .limit(1)
+        const firstColumn = userColumns[0]
+
+        if (firstColumn) {
+          await ctx.db.update(tasks)
+            .set({
+              pomodorosCompleted: 0,
+              columnId: firstColumn.id,
+              updatedAt: now,
+            })
+            .where(eq(tasks.id, task.id))
+          updated.push(task.id)
+        }
+      }
+    }
+    return { processed: updated.length }
+  }),
+
+  getByDateRange: protectedProcedure
+    .input(z.object({
+      startDate: z.string(),
+      endDate: z.string(),
+    }))
+    .query(async ({ ctx, input }) => {
+      return ctx.db.select().from(tasks)
+        .where(and(
+          eq(tasks.userId, ctx.user.id),
+          gte(tasks.dueDate, input.startDate),
+          lte(tasks.dueDate, input.endDate),
+        ))
+        .orderBy(asc(tasks.dueDate), asc(tasks.position))
     }),
 })

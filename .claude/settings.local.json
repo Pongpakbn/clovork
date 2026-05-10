@@ -84,7 +84,8 @@
       "WebFetch(domain:tideapp.com)",
       "WebFetch(domain:xclient.info)",
       "Bash(npx next *)",
-      "Bash(node -e \"const { FetchCreateContextFnOptions } = require\\('@trpc/server/dist/adapters/fetch'\\); console.log\\(Object.keys\\(FetchCreateContextFnOptions\\)\\)\")"
+      "Bash(node -e \"const { FetchCreateContextFnOptions } = require\\('@trpc/server/dist/adapters/fetch'\\); console.log\\(Object.keys\\(FetchCreateContextFnOptions\\)\\)\")",
+      "Bash(node -e *)"
     ]
   }
 }

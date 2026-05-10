@@ -2,8 +2,23 @@
 
 import { trpc } from "@/lib/trpc"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trophy, Clock, Target, TrendingUp, Star, Zap } from "lucide-react"
+import { Trophy, Clock, Target, TrendingUp, TrendingDown, Star, Zap, Lightbulb, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react"
 import { format } from "date-fns"
+
+function InsightCard({ icon: Icon, color, text }: { icon: React.ElementType; color: string; text: string }) {
+  return (
+    <div className={`flex items-start gap-2 text-sm rounded-lg p-2.5 ${color}`}>
+      <Icon className="h-4 w-4 mt-0.5 shrink-0" />
+      <span>{text}</span>
+    </div>
+  )
+}
+
+function ChangeIndicator({ value }: { value: number }) {
+  if (value > 0) return <span className="flex items-center gap-0.5 text-green-600 dark:text-green-400 text-xs font-medium"><ArrowUpRight className="h-3 w-3" />{value}%</span>
+  if (value < 0) return <span className="flex items-center gap-0.5 text-red-600 dark:text-red-400 text-xs font-medium"><ArrowDownRight className="h-3 w-3" />{Math.abs(value)}%</span>
+  return <span className="flex items-center gap-0.5 text-muted-foreground text-xs font-medium"><Minus className="h-3 w-3" />0%</span>
+}
 
 export function WeeklyReview() {
   const { data: review, isLoading } = trpc.stats.getWeekReview.useQuery()
@@ -33,6 +48,7 @@ export function WeeklyReview() {
     bestDay,
     peakHourLabel,
     dailyBreakdown,
+    comparison,
   } = review
 
   const focusHours = Math.floor(totalMinutes / 60)
@@ -42,25 +58,101 @@ export function WeeklyReview() {
     ? format(new Date(bestDay.date + "T12:00:00"), "EEEE")
     : null
 
+  // Generate actionable insights
+  const insights: { icon: React.ElementType; color: string; text: string }[] = []
+
+  if (totalPomodoros > 0) {
+    if (comparison.pomodoroChange > 0) {
+      insights.push({
+        icon: TrendingUp,
+        color: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300",
+        text: `You're up ${comparison.pomodoroChange}% from last week (${comparison.prevPomodoros} pomodoros). Keep the momentum going!`,
+      })
+    } else if (comparison.pomodoroChange < -10) {
+      insights.push({
+        icon: TrendingDown,
+        color: "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300",
+        text: `Down ${Math.abs(comparison.pomodoroChange)}% from last week. Try scheduling specific focus blocks this week.`,
+      })
+    }
+
+    if (daysWithSessions < 5 && daysWithSessions > 0) {
+      insights.push({
+        icon: Lightbulb,
+        color: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300",
+        text: `You focused on ${daysWithSessions} of 7 days. Aim for at least 5 active days to build a strong habit.`,
+      })
+    }
+
+    if (daysWithSessions >= 6) {
+      insights.push({
+        icon: Star,
+        color: "bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300",
+        text: `${daysWithSessions} active days this week — excellent consistency! You're building a solid routine.`,
+      })
+    }
+
+    if (bestDayLabel && bestDay && bestDay.pomodoros > avgPerDay * 1.5) {
+      insights.push({
+        icon: Target,
+        color: "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300",
+        text: `${bestDayLabel} was your strongest day. Schedule your hardest tasks on ${bestDayLabel}s.`,
+      })
+    }
+
+    if (peakHourLabel) {
+      insights.push({
+        icon: Zap,
+        color: "bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300",
+        text: `Your peak focus window is ${peakHourLabel}. Protect this time from meetings and distractions.`,
+      })
+    }
+
+    if (avgPerDay >= 8) {
+      insights.push({
+        icon: Trophy,
+        color: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300",
+        text: `Averaging ${avgPerDay} pomodoros per active day — you're on fire! Consider raising your daily goal.`,
+      })
+    } else if (avgPerDay > 0 && avgPerDay < 4) {
+      insights.push({
+        icon: Lightbulb,
+        color: "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300",
+        text: `Try starting with just 4 pomodoros tomorrow. Small consistent steps beat occasional big days.`,
+      })
+    }
+
+    if (insights.length === 0) {
+      insights.push({
+        icon: TrendingUp,
+        color: "bg-muted/50 text-muted-foreground",
+        text: `You averaged ${avgPerDay} pomodoros per active day. Try to increase by 1 next week!`,
+      })
+    }
+  }
+
   return (
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm">This Week</CardTitle>
           <span className="text-xs text-muted-foreground">
-            {format(new Date(), "MMM d")} – {format(new Date(Date.now() - 6 * 86400000), "MMM d")}
+            {format(new Date(Date.now() - 6 * 86400000), "MMM d")} – {format(new Date(), "MMM d")}
           </span>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Summary row */}
+        {/* Summary row with comparison */}
         <div className="grid grid-cols-2 gap-3">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-lg bg-primary/10">
               <Target className="h-4 w-4 text-primary" />
             </div>
             <div>
-              <p className="text-xl font-bold">{totalPomodoros}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-xl font-bold">{totalPomodoros}</p>
+                <ChangeIndicator value={comparison.pomodoroChange} />
+              </div>
               <p className="text-xs text-muted-foreground">pomodoros</p>
             </div>
           </div>
@@ -69,39 +161,24 @@ export function WeeklyReview() {
               <Clock className="h-4 w-4 text-green-600 dark:text-green-400" />
             </div>
             <div>
-              <p className="text-xl font-bold">{focusHours}h {focusMins}m</p>
+              <div className="flex items-center gap-2">
+                <p className="text-xl font-bold">{focusHours}h {focusMins}m</p>
+                <ChangeIndicator value={comparison.minutesChange} />
+              </div>
               <p className="text-xs text-muted-foreground">focused</p>
             </div>
           </div>
         </div>
 
-        {/* Insights */}
-        {totalPomodoros > 0 && (
-          <div className="space-y-2">
-            {bestDay && (
-              <div className="flex items-center gap-2 text-sm bg-yellow-50 dark:bg-yellow-900/20 rounded-lg p-2">
-                <Trophy className="h-4 w-4 text-yellow-600" />
-                <span>
-                  Best day: <strong>{bestDayLabel}</strong> ({bestDay.pomodoros} pomodoros)
-                </span>
-              </div>
-            )}
-            {peakHourLabel && (
-              <div className="flex items-center gap-2 text-sm bg-blue-50 dark:bg-blue-900/20 rounded-lg p-2">
-                <Zap className="h-4 w-4 text-blue-600" />
-                <span>
-                  Peak focus: <strong>{peakHourLabel}</strong>
-                </span>
-              </div>
-            )}
-            {avgPerDay > 0 && (
-              <div className="flex items-center gap-2 text-sm bg-muted/50 rounded-lg p-2">
-                <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                <span>
-                  Avg <strong>{avgPerDay}</strong> pomodoros / active day · {daysWithSessions} active days
-                </span>
-              </div>
-            )}
+        {/* Actionable Insights */}
+        {totalPomodoros > 0 && insights.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+              <Lightbulb className="h-3 w-3" /> Insights
+            </p>
+            {insights.slice(0, 3).map((insight, i) => (
+              <InsightCard key={i} icon={insight.icon} color={insight.color} text={insight.text} />
+            ))}
           </div>
         )}
 

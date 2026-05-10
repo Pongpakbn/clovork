@@ -9,6 +9,7 @@ import { tagsRouter } from "./routers/tags"
 import { templatesRouter } from "./routers/templates"
 import { gardenRouter } from "./routers/garden"
 import { achievementsRouter } from "./routers/achievements"
+import { dataRouter } from "./routers/data"
 
 export const appRouter = router({
   auth: authRouter,
@@ -21,6 +22,7 @@ export const appRouter = router({
   templates: templatesRouter,
   garden: gardenRouter,
   achievements: achievementsRouter,
+  data: dataRouter,
 })
 
 export type AppRouter = typeof appRouter

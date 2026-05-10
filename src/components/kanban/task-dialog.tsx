@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/lib/utils"
@@ -25,16 +26,17 @@ const taskFormSchema = z.object({
   description: z.string().optional(),
   pomodorosEstimate: z.number().min(1).max(10),
   dueDate: z.string().optional().nullable(),
+  recurrence: z.enum(["none", "daily", "weekly"]).default("none"),
   tagIds: z.array(z.string()).optional(),
 })
 
-type TaskFormValues = z.infer<typeof taskFormSchema>
+type TaskFormValues = z.input<typeof taskFormSchema>
 
 interface TaskDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: (values: TaskFormValues) => Promise<void>
-  initialValues?: Partial<TaskFormValues> & { tagIds?: string[] }
+  initialValues?: Partial<TaskFormValues> & { tagIds?: string[]; recurrence?: "none" | "daily" | "weekly" }
   mode?: "create" | "edit"
   onDelete?: () => void
   taskId?: string | null
@@ -59,6 +61,7 @@ export function TaskDialog({
   const [selectedTags, setSelectedTags] = useState<string[]>(initialValues?.tagIds ?? [])
   const [newTagName, setNewTagName] = useState("")
   const [showTagInput, setShowTagInput] = useState(false)
+  const [recurrence, setRecurrence] = useState<"none" | "daily" | "weekly">(initialValues?.recurrence ?? "none")
 
   const { data: allTagsData } = trpc.tags.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
   const allTags = useMemo(() => allTagsData?.pages.flatMap(p => p.items) ?? [], [allTagsData])
@@ -89,6 +92,7 @@ export function TaskDialog({
       description: initialValues?.description ?? "",
       pomodorosEstimate: initialValues?.pomodorosEstimate ?? 1,
       dueDate: initialValues?.dueDate ?? "",
+      recurrence: (initialValues?.recurrence as "none" | "daily" | "weekly") ?? "none",
     },
   })
 
@@ -165,6 +169,25 @@ export function TaskDialog({
               type="date"
               {...form.register("dueDate")}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Repeat</Label>
+            <Select value={recurrence} onValueChange={(v: "none" | "daily" | "weekly") => { setRecurrence(v); form.setValue("recurrence", v) }}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No repeat</SelectItem>
+                <SelectItem value="daily">Daily</SelectItem>
+                <SelectItem value="weekly">Weekly</SelectItem>
+              </SelectContent>
+            </Select>
+            {recurrence !== "none" && (
+              <p className="text-xs text-muted-foreground">
+                {recurrence === "daily" ? "Resets to first column every day" : "Resets to first column every week"}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

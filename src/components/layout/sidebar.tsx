@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutGrid, Timer, Settings, BarChart3, LogOut, Leaf, Download, Sun, Moon, Monitor } from "lucide-react"
+import { LayoutGrid, Timer, Settings, BarChart3, LogOut, Leaf, Download, Sun, Moon, Monitor, CalendarDays } from "lucide-react"
 import { useAuth } from "@/components/providers"
 import { useTheme } from "next-themes"
 import { useState, useEffect } from "react"
@@ -11,6 +11,7 @@ import { useState, useEffect } from "react"
 const navItems = [
   { href: "/board", label: "Board", icon: LayoutGrid },
   { href: "/timer", label: "Timer", icon: Timer },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/garden", label: "Garden", icon: Leaf },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -90,7 +91,7 @@ export function Sidebar() {
   }
 
   return (
-    <header className="h-14 border-b bg-card flex items-center px-4 shrink-0">
+    <header className="h-14 border-b border-white/10 bg-card/80 backdrop-blur-xl flex items-center px-4 shrink-0">
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-bold text-primary">Poromodo</h1>
       </div>

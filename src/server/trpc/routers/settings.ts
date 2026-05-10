@@ -34,6 +34,8 @@ export const settingsRouter = router({
         dailyPomodoroGoal: 8,
         weeklyPomodoroGoal: 40,
         alarmSound: "chime",
+        backgroundId: "cozy-room",
+        customBackgroundUrl: null,
       }
       await ctx.db.insert(settings).values(defaults)
       return defaults
