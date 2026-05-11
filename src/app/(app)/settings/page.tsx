@@ -176,21 +176,60 @@ export default function SettingsPage() {
                     <span className="text-xs truncate w-full text-center">{bg.name}</span>
                   </button>
                 ))}
+                {/* Custom / Upload option */}
+                <button
+                  onClick={() => s.setBackgroundId("custom")}
+                  className={cn(
+                    "relative flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all overflow-hidden",
+                    s.backgroundId === "custom" ? "border-primary" : "border-border hover:border-primary/50"
+                  )}
+                >
+                  <div className="w-full aspect-video rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">
+                    {s.isUploading ? "Uploading..." : "Custom"}
+                  </div>
+                  <span className="text-xs truncate w-full text-center">Custom</span>
+                </button>
               </div>
               {s.backgroundId === "custom" && (
                 <>
                   <Separator />
-                  <div className="space-y-2">
-                    <Label className="text-xs">Image URL</Label>
-                    <div className="flex gap-2">
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label className="text-xs">Upload Image or Video</Label>
                       <input
-                        type="url"
-                        value={s.customUrlInput}
-                        onChange={e => s.setCustomUrlInput(e.target.value)}
-                        placeholder="https://..."
-                        className="flex-1 px-2 py-1.5 rounded-lg border bg-background text-xs"
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*,video/mp4,video/webm"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          if (file) s.uploadFile(file)
+                          e.target.value = ""
+                        }}
                       />
-                      <Button size="sm" className="text-xs h-8" onClick={s.saveCustomBackground}>Save</Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-8 gap-1.5 w-full"
+                        disabled={s.isUploading}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        {s.isUploading ? "Uploading..." : "Choose File"}
+                      </Button>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs">Or paste URL</Label>
+                      <div className="flex gap-2">
+                        <input
+                          type="url"
+                          value={s.customUrlInput}
+                          onChange={e => s.setCustomUrlInput(e.target.value)}
+                          placeholder="https://..."
+                          className="flex-1 px-2 py-1.5 rounded-lg border bg-background text-xs"
+                        />
+                        <Button size="sm" className="text-xs h-8" onClick={s.saveCustomBackground}>Save</Button>
+                      </div>
                     </div>
                   </div>
                 </>

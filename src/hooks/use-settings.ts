@@ -101,6 +101,30 @@ export function useSettings() {
     reader.readAsText(file)
   }
 
+  const [isUploading, setIsUploading] = useState(false)
+
+  const uploadFile = async (file: File) => {
+    setIsUploading(true)
+    try {
+      const form = new FormData()
+      form.append("file", file)
+      const res = await fetch("/api/upload", { method: "POST", body: form })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error ?? "Upload failed")
+      }
+      const { url } = await res.json()
+      setCustomBackgroundUrl(url)
+      setCustomUrlInput(url)
+      updateSettings.mutate({ backgroundId: "custom", customBackgroundUrl: url })
+      toast.success("Background uploaded")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed")
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
   return {
     // Timer
     durationSliders,
@@ -129,5 +153,9 @@ export function useSettings() {
     exportAll,
     importAll,
     importFile,
+
+    // Upload
+    isUploading,
+    uploadFile,
   }
 }
