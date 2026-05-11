@@ -38,12 +38,12 @@ export function Greeting() {
       className="select-none"
     >
       <div className="flex flex-col">
-        <span className="text-4xl font-extralight tracking-tighter text-foreground/80 tabular-nums drop-shadow-2xl">
+        <span className="text-7xl font-extralight tracking-tighter text-foreground/80 tabular-nums drop-shadow-2xl">
           {time}
         </span>
-        <div className="flex items-center gap-3 mt-1">
-          <div className="h-px w-6 bg-primary/30" />
-          <p className="text-[10px] text-foreground/50 font-light tracking-widest uppercase">
+        <div className="flex items-center gap-3 mt-2">
+          <div className="h-px w-8 bg-primary/30" />
+          <p className="text-sm text-foreground/50 font-light tracking-widest uppercase">
             {greeting}{user?.name ? `, ${user.name}` : ""}
           </p>
         </div>
