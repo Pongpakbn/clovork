@@ -84,6 +84,10 @@ export const BUILT_IN_BACKGROUNDS: BackgroundOption[] = [
   },
 ]
 
+function isVideoUrl(url: string): boolean {
+  return /\.(mp4|webm)(\?|$)/i.test(url)
+}
+
 interface AnimatedBackgroundProps {
   backgroundId: string | null | undefined
   customUrl?: string | null
@@ -94,67 +98,74 @@ interface AnimatedBackgroundProps {
 export function AnimatedBackground({ backgroundId, customUrl, isRunning, className }: AnimatedBackgroundProps) {
   const isNone = !backgroundId || backgroundId === "none"
   const isCustom = backgroundId === "custom"
-  const imageUrl = isCustom ? customUrl : BUILT_IN_BACKGROUNDS.find(b => b.id === backgroundId)?.url
+  const mediaUrl = isCustom ? customUrl : BUILT_IN_BACKGROUNDS.find(b => b.id === backgroundId)?.url
 
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
   const [prevUrl, setPrevUrl] = useState<string | null>(null)
-  const imgRef = useRef<HTMLImageElement | null>(null)
 
   useEffect(() => {
-    if (!imageUrl) {
+    if (!mediaUrl) {
       setLoadedUrl(null)
       return
     }
 
-    // Same URL — already loaded, skip preloading
-    if (imageUrl === loadedUrl) return
+    if (mediaUrl === loadedUrl) return
 
-    const img = new Image()
-    imgRef.current = img
-    img.onload = () => {
+    if (isVideoUrl(mediaUrl)) {
+      // For videos, set directly — preload via the <video> element itself
       setPrevUrl(loadedUrl)
-      setLoadedUrl(imageUrl)
+      setLoadedUrl(mediaUrl)
+    } else {
+      // For images, preload with new Image()
+      const img = new Image()
+      img.onload = () => {
+        setPrevUrl(loadedUrl)
+        setLoadedUrl(mediaUrl)
+      }
+      img.onerror = () => {
+        setLoadedUrl(null)
+      }
+      img.src = mediaUrl
     }
-    img.onerror = () => {
-      setLoadedUrl(null)
-    }
-    img.src = imageUrl
+  }, [mediaUrl])
 
-    return () => {
-      imgRef.current = null
-    }
-  }, [imageUrl])
-
-  if (isNone || !imageUrl) return null
+  if (isNone || !mediaUrl) return null
 
   const targetOpacity = isRunning ? 0.35 : 0.75
 
+  const renderLayer = (url: string, opacity: number) => {
+    if (isVideoUrl(url)) {
+      return (
+        <video
+          key={url}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+          style={{ opacity }}
+        >
+          <source src={url} />
+        </video>
+      )
+    }
+    return (
+      <div
+        className="absolute inset-0 transition-opacity duration-700"
+        style={{
+          opacity,
+          backgroundImage: `url(${url})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      />
+    )
+  }
+
   return (
     <div className={`absolute inset-0 ${className ?? ""}`}>
-      {/* Previous background (crossfade out) */}
-      {prevUrl && prevUrl !== loadedUrl && (
-        <div
-          className="absolute inset-0 transition-opacity duration-700"
-          style={{
-            opacity: 0,
-            backgroundImage: `url(${prevUrl})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        />
-      )}
-      {/* Current background (crossfade in) */}
-      {loadedUrl && (
-        <div
-          className="absolute inset-0 transition-opacity duration-700"
-          style={{
-            opacity: targetOpacity,
-            backgroundImage: `url(${loadedUrl})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        />
-      )}
+      {prevUrl && prevUrl !== loadedUrl && renderLayer(prevUrl, 0)}
+      {loadedUrl && renderLayer(loadedUrl, targetOpacity)}
       <div className="absolute inset-0 bg-black/30" />
     </div>
   )

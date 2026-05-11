@@ -4,15 +4,16 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react"
 import {
   DndContext,
   DragOverlay,
-  rectIntersection,
+  closestCorners,
   PointerSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core"
-import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { arrayMove } from "@dnd-kit/sortable"
 import { trpc } from "@/lib/trpc"
 import { Column } from "./column"
 import { TaskCard } from "./task-card"
@@ -33,10 +34,33 @@ type Task = {
   updatedAt: string
 }
 
+function buildInitialItemsMap(
+  columns: { id: string }[],
+  tasksByColumn: Record<string, Task[]>
+): Record<string, string[]> {
+  const result: Record<string, string[]> = {}
+  for (const col of columns) {
+    result[col.id] = (tasksByColumn[col.id] ?? [])
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map(t => t.id)
+  }
+  return result
+}
+
+function findColumnOfTask(
+  taskId: UniqueIdentifier,
+  itemsMap: Record<string, string[]>
+): string | null {
+  for (const [colId, ids] of Object.entries(itemsMap)) {
+    if (ids.includes(taskId as string)) return colId
+  }
+  return null
+}
+
 export function Board() {
   const utils = trpc.useUtils()
 
-  // Ensure default columns exist on mount
   const ensureDefaults = trpc.columns.upsertDefault.useMutation()
   const { data: columns = [] } = trpc.columns.list.useQuery()
   const { data: tasksData, fetchNextPage, hasNextPage } = trpc.tasks.list.useInfiniteQuery(
@@ -45,7 +69,6 @@ export function Board() {
   )
   const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
-  // Load more when hasNextPage changes (not tasks.length to avoid cascading refetches)
   useEffect(() => {
     if (hasNextPage) fetchNextPage()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,6 +89,7 @@ export function Board() {
   const setTaskTags = trpc.tags.setForTask.useMutation()
 
   const [activeTask, setActiveTask] = useState<Task | null>(null)
+  const [itemsMap, setItemsMap] = useState<Record<string, string[]> | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const dialogColumnIdRef = useRef("")
   const [editingTask, setEditingTask] = useState<Task | null>(null)
@@ -83,8 +107,20 @@ export function Board() {
     })
   )
 
-  // rectIntersection checks if the draggable overlaps any droppable by bounding rect
-  // This works for both columns (with or without tasks) and individual tasks
+  const tasksByColumn = useMemo<Record<string, Task[]>>(() =>
+    columns.reduce<Record<string, Task[]>>((acc, col) => {
+      acc[col.id] = tasks.filter(t => t.columnId === col.id)
+      return acc
+    }, {}),
+    [columns, tasks]
+  )
+
+  const serverItemsMap = useMemo<Record<string, string[]>>(() =>
+    buildInitialItemsMap(columns, tasksByColumn),
+    [columns, tasksByColumn]
+  )
+
+  const effectiveItemsMap = itemsMap ?? serverItemsMap
 
   const handleAddTask = useCallback((columnId: string) => {
     setEditingTask(null)
@@ -151,8 +187,66 @@ export function Board() {
     (event: DragStartEvent) => {
       const task = tasks.find(t => t.id === event.active.id)
       setActiveTask(task ?? null)
+      setItemsMap(null)
     },
     [tasks]
+  )
+
+  const handleDragOver = useCallback(
+    (event: DragOverEvent) => {
+      const { active, over } = event
+      if (!over) return
+
+      const activeId = active.id as string
+      const overId = over.id as string
+
+      setItemsMap(prev => {
+        const map = prev ?? serverItemsMap
+
+        let activeColumnId = findColumnOfTask(activeId, map)
+        let overColumnId = findColumnOfTask(overId, map)
+
+        // over.id could be a column droppable, not a task
+        if (!overColumnId) {
+          if (columns.some(c => c.id === overId)) {
+            overColumnId = overId
+          }
+        }
+
+        if (!activeColumnId || !overColumnId) return prev
+        if (activeColumnId === overColumnId && activeId === overId) return prev
+
+        const updated = { ...map, [activeColumnId]: [...map[activeColumnId]] }
+
+        if (activeColumnId === overColumnId) {
+          // Reorder within same column
+          const colItems = updated[activeColumnId]
+          const oldIdx = colItems.indexOf(activeId)
+          const newIdx = colItems.indexOf(overId)
+          if (oldIdx === -1 || newIdx === -1) return prev
+          updated[activeColumnId] = arrayMove(colItems, oldIdx, newIdx)
+        } else {
+          // Cross-column move
+          updated[overColumnId] = [...map[overColumnId]]
+          const sourceItems = updated[activeColumnId]
+          const destItems = updated[overColumnId]
+
+          const sourceIdx = sourceItems.indexOf(activeId)
+          if (sourceIdx === -1) return prev
+          sourceItems.splice(sourceIdx, 1)
+
+          const destIdx = destItems.indexOf(overId)
+          if (destIdx !== -1) {
+            destItems.splice(destIdx, 0, activeId)
+          } else {
+            destItems.push(activeId)
+          }
+        }
+
+        return updated
+      })
+    },
+    [columns, serverItemsMap]
   )
 
   const handleDragEnd = useCallback(
@@ -160,108 +254,67 @@ export function Board() {
       const { active, over } = event
       setActiveTask(null)
 
-      const activeTask = tasks.find(t => t.id === active.id)
-      if (!activeTask) return
+      if (!over) {
+        setItemsMap(null)
+        return
+      }
 
-      // Find target column - either from over.id (column) or from task's columnId
+      const activeId = active.id as string
+      const task = tasks.find(t => t.id === activeId)
+      if (!task) {
+        setItemsMap(null)
+        return
+      }
+
+      const finalMap = itemsMap ?? serverItemsMap
+
       let targetColumnId: string | null = null
-      let overTaskId: UniqueIdentifier | null = null
+      let newPosition = 0
 
-      if (over) {
-        const match = columns.find((c) => c.id === over.id)
-        if (match) {
-          targetColumnId = match.id
-        } else {
-          const task = tasks.find(t => t.id === over.id)
-          if (task) {
-            targetColumnId = task.columnId
-            overTaskId = over.id
-          }
+      for (const [colId, ids] of Object.entries(finalMap)) {
+        const idx = ids.indexOf(activeId)
+        if (idx !== -1) {
+          targetColumnId = colId
+          newPosition = idx
+          break
         }
       }
 
-      // Final fallback: use pointer position to find column
-      if (!targetColumnId) {
-        const pointerCoords = (event as typeof event & { activatorEvent?: PointerEvent }).activatorEvent
-          ? (event as typeof event & { pointerCoordinates?: { x: number; y: number } }).pointerCoordinates
-          : undefined
-        if (pointerCoords) {
-          const el = document.elementFromPoint(pointerCoords.x, pointerCoords.y)
-          targetColumnId = el?.closest("[data-column-id]")?.getAttribute("data-column-id") ?? null
-        }
-      }
+      setItemsMap(null)
 
       if (!targetColumnId) return
 
-      const overTask = overTaskId ? tasks.find(t => t.id === overTaskId) : tasks.find(t => t.id === over?.id)
-      const isSameColumn = targetColumnId === activeTask.columnId
-
-      const newColumnId = targetColumnId
-      let newPosition = activeTask.position
-
-      if (!isSameColumn) {
-        // Moving to different column → put at end
-        const columnTasks = tasks.filter(t => t.columnId === newColumnId && t.id !== activeTask.id)
-        newPosition = columnTasks.length > 0 ? Math.max(...columnTasks.map(t => t.position)) + 1 : 0
-      } else if (overTask) {
-        // Same column, dropped on another task → reorder
-        const columnTasks = tasks
-          .filter((t: Task) => t.columnId === newColumnId)
-          .sort((a: Task, b: Task) => a.position - b.position)
-
-        const oldIndex = columnTasks.findIndex((t: Task) => t.id === activeTask.id)
-        const newIndex = columnTasks.findIndex((t: Task) => t.id === overTask.id)
-
-        if (oldIndex !== -1 && newIndex !== -1) {
-          const reordered = arrayMove(columnTasks, oldIndex, newIndex)
-          newPosition = reordered.findIndex((t: Task) => t.id === activeTask.id)
-        } else {
-          newPosition = overTask.position
-        }
-      }
-
-      if (newColumnId !== activeTask.columnId || Math.abs(newPosition - activeTask.position) > 0.01) {
+      if (targetColumnId !== task.columnId || newPosition !== task.position) {
         moveTask.mutate({
-          id: activeTask.id,
-          columnId: newColumnId,
+          id: task.id,
+          columnId: targetColumnId,
           position: newPosition,
         })
       }
     },
-    [tasks, columns, moveTask]
-  )
-
-  const tasksByColumn = useMemo<Record<string, Task[]>>(() =>
-    columns.reduce<Record<string, Task[]>>((acc: Record<string, Task[]>, col) => {
-      acc[col.id] = tasks.filter(t => t.columnId === col.id)
-      return acc
-    }, {}),
-    [columns, tasks]
+    [tasks, itemsMap, serverItemsMap, moveTask]
   )
 
   return (
     <>
       <DndContext
         sensors={sensors}
-        collisionDetection={rectIntersection}
+        collisionDetection={closestCorners}
         onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
       >
-        <SortableContext
-          items={tasks.map((t: Task) => t.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          <div className="flex gap-4 p-6 h-full overflow-x-auto justify-center items-start">
-            {columns.map((column) => (
-              <Column
-                key={column.id}
-                column={column}
-                tasks={tasksByColumn[column.id] ?? []}
-                onAddTask={handleAddTask}
-              />
-            ))}
-          </div>
-        </SortableContext>
+        <div className="flex gap-4 p-6 h-full overflow-x-auto justify-center items-start">
+          {columns.map((column) => (
+            <Column
+              key={column.id}
+              column={column}
+              tasks={tasksByColumn[column.id] ?? []}
+              sortedTaskIds={effectiveItemsMap[column.id] ?? []}
+              onAddTask={handleAddTask}
+            />
+          ))}
+        </div>
 
         <DragOverlay>
           {activeTask ? (

@@ -1,7 +1,7 @@
 "use client"
 
 import { useDroppable } from "@dnd-kit/core"
-import { useMemo } from "react"
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { cn } from "@/lib/utils"
 import { TaskCard } from "./task-card"
 
@@ -25,13 +25,12 @@ interface Task {
 interface ColumnProps {
   column: Column
   tasks: Task[]
+  sortedTaskIds: string[]
   onAddTask: (columnId: string) => void
 }
 
-export function Column({ column, tasks, onAddTask }: ColumnProps) {
+export function Column({ column, tasks, sortedTaskIds, onAddTask }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id })
-
-  const sortedTasks = useMemo(() => [...tasks].sort((a, b) => a.position - b.position), [tasks])
 
   return (
     <div className="flex flex-col w-72 shrink-0">
@@ -57,11 +56,15 @@ export function Column({ column, tasks, onAddTask }: ColumnProps) {
           isOver ? "bg-primary/5 ring-1 ring-primary/20" : "bg-muted/40"
         )}
       >
-        <div className="flex flex-col gap-2">
-          {sortedTasks.map(task => (
-            <TaskCard key={task.id} task={task} />
-          ))}
-        </div>
+        <SortableContext items={sortedTaskIds} strategy={verticalListSortingStrategy}>
+          <div className="flex flex-col gap-2">
+            {sortedTaskIds.map(taskId => {
+              const task = tasks.find(t => t.id === taskId)
+              if (!task) return null
+              return <TaskCard key={task.id} task={task} />
+            })}
+          </div>
+        </SortableContext>
 
         <button
           onClick={() => onAddTask(column.id)}
