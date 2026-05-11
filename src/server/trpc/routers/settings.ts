@@ -3,6 +3,7 @@ import { nanoid } from "nanoid"
 import { router, protectedProcedure } from "../context"
 import { settings } from "@/server/db/schema"
 import { updateSettingsSchema } from "@/lib/validators/settings"
+import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
 
 export const settingsRouter = router({
   get: protectedProcedure.query(async ({ ctx }) => {
@@ -10,37 +11,17 @@ export const settingsRouter = router({
       .where(eq(settings.userId, ctx.user.id))
       .get()
 
-    if (!existing) {
-      // Create defaults if not exist
-      const defaults = {
-        id: nanoid(),
-        userId: ctx.user.id,
-        workDuration: 25,
-        shortBreakDuration: 5,
-        longBreakDuration: 15,
-        sessionsBeforeLongBreak: 4,
-        autoStartBreaks: false,
-        autoStartWork: false,
-        theme: "system" as const,
-        timerTheme: "default" as const,
-        lofiEnabled: false,
-        lofiVolume: 50,
-        rainEnabled: false,
-        rainVolume: 50,
-        cafeEnabled: false,
-        cafeVolume: 50,
-        fireEnabled: false,
-        fireVolume: 50,
-        dailyPomodoroGoal: 8,
-        weeklyPomodoroGoal: 40,
-        alarmSound: "chime",
-        backgroundId: "cozy-room",
-        customBackgroundUrl: null,
-      }
-      await ctx.db.insert(settings).values(defaults)
-      return defaults
+    if (existing) return existing
+
+    const defaults = {
+      id: nanoid(),
+      userId: ctx.user.id,
+      ...DEFAULT_SETTINGS,
     }
-    return existing
+    await ctx.db.insert(settings).values(defaults).onConflictDoNothing()
+    return (await ctx.db.select().from(settings)
+      .where(eq(settings.userId, ctx.user.id))
+      .get()) ?? defaults
   }),
 
   update: protectedProcedure

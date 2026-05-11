@@ -39,9 +39,23 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
     return client
   })
 
-  // Read token from localStorage after hydration to avoid mismatch
-  useEffect(() => {
+  const updateToken = () => {
     tokenRef.current = localStorage.getItem("auth_token") ?? ""
+  }
+
+  // Read token from localStorage after hydration and keep it in sync
+  useEffect(() => {
+    updateToken()
+    window.addEventListener("storage", updateToken)
+    const originalSetItem = localStorage.setItem.bind(localStorage)
+    localStorage.setItem = (key: string, value: string) => {
+      originalSetItem(key, value)
+      if (key === "auth_token") updateToken()
+    }
+    return () => {
+      window.removeEventListener("storage", updateToken)
+      localStorage.setItem = originalSetItem
+    }
   }, [])
 
   return (

@@ -1,6 +1,7 @@
 "use client"
 
 import { trpc } from "@/lib/trpc"
+import { cn } from "@/lib/utils"
 
 export function DailyGoal() {
   const { data: stats } = trpc.stats.getToday.useQuery()
@@ -12,20 +13,19 @@ export function DailyGoal() {
   const isComplete = todayPomodoros >= goal
 
   return (
-    <div className="flex flex-col items-center gap-1">
-      <div className="flex items-center gap-2 text-sm">
-        <span className="text-muted-foreground">
-          Today: <span className={isComplete ? "text-green-500 font-semibold" : "font-medium"}>
-            {todayPomodoros}/{goal}
-          </span> pomodoros
+    <div className="space-y-1.5">
+      <div className="flex items-baseline gap-1.5">
+        <span className={cn("text-2xl font-bold", isComplete && "text-green-500")}>
+          {todayPomodoros}
         </span>
-        {isComplete && <span className="text-green-500 text-xs">✓ Done!</span>}
+        <span className="text-xs text-muted-foreground">/ {goal}</span>
       </div>
-      <div className="w-48 h-2 bg-muted rounded-full overflow-hidden">
+      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all duration-500 ${
+          className={cn(
+            "h-full rounded-full transition-all duration-500",
             isComplete ? "bg-green-500" : "bg-primary"
-          }`}
+          )}
           style={{ width: `${progress}%` }}
         />
       </div>

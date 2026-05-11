@@ -61,23 +61,23 @@ export function FlipCountdown({
           showSeparators={true}
           duration={0.5}
           digitBlockStyle={{
-            width: 56,
-            height: 80,
+            width: 80,
+            height: 110,
             backgroundColor: accent.digit,
-            borderRadius: 8,
+            borderRadius: 12,
             color: digitTextColor,
-            fontSize: 48,
+            fontSize: 68,
             fontWeight: 700,
           }}
           labelStyle={{
-            fontSize: 12,
+            fontSize: 14,
             color: accent.label,
             textTransform: "uppercase",
             marginTop: 8,
           }}
           separatorStyle={{
             color: accent.separator,
-            size: 10,
+            size: 14,
           }}
           dividerStyle={{
             color: "transparent",

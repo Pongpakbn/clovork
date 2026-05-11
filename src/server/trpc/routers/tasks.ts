@@ -111,23 +111,23 @@ export const tasksRouter = router({
         ne(tasks.recurrence, "none"),
       ))
 
+    const userColumns = await ctx.db.select().from(columns)
+      .where(eq(columns.userId, ctx.user.id))
+      .orderBy(asc(columns.position))
+      .limit(1)
+    const firstColumn = userColumns[0]
+
     const updated: string[] = []
-    for (const task of recurring) {
-      const updatedAt = new Date(task.updatedAt)
-      const needsReset = task.recurrence === "daily"
-        ? !isSameDay(updatedAt, now)
-        : task.recurrence === "weekly"
-          ? !isSameWeek(updatedAt, now)
-          : false
+    if (firstColumn) {
+      for (const task of recurring) {
+        const updatedAt = new Date(task.updatedAt)
+        const needsReset = task.recurrence === "daily"
+          ? !isSameDay(updatedAt, now)
+          : task.recurrence === "weekly"
+            ? !isSameWeek(updatedAt, now)
+            : false
 
-      if (needsReset) {
-        const userColumns = await ctx.db.select().from(columns)
-          .where(eq(columns.userId, ctx.user.id))
-          .orderBy(asc(columns.position))
-          .limit(1)
-        const firstColumn = userColumns[0]
-
-        if (firstColumn) {
+        if (needsReset) {
           await ctx.db.update(tasks)
             .set({
               pomodorosCompleted: 0,

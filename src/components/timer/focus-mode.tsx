@@ -78,9 +78,11 @@ export function FocusMode({
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-zinc-900">
-      {/* Animated background */}
-      <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-black/90 backdrop-blur-3xl">
+      {/* Immersive background - subtle when in focus mode */}
+      <div className="absolute inset-0 opacity-40">
+        <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
+      </div>
 
       {/* Content layer */}
       <div className="relative z-10 flex flex-col items-center justify-center gap-8">

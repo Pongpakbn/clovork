@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/providers"
+import { motion, AnimatePresence } from "framer-motion"
 
 export function Greeting() {
   const { user } = useAuth()
@@ -31,13 +32,22 @@ export function Greeting() {
   }, [])
 
   return (
-    <div className="absolute top-6 left-6 z-20 select-none">
-      <p className="text-5xl font-extralight tracking-tight text-foreground/70 tabular-nums drop-shadow-sm">
-        {time}
-      </p>
-      <p className="text-sm text-foreground/40 mt-1 font-light">
-        {greeting}{user?.name ? `, ${user.name}` : ""}
-      </p>
-    </div>
+    <motion.div 
+      initial={{ opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="select-none"
+    >
+      <div className="flex flex-col">
+        <span className="text-4xl font-extralight tracking-tighter text-foreground/80 tabular-nums drop-shadow-2xl">
+          {time}
+        </span>
+        <div className="flex items-center gap-3 mt-1">
+          <div className="h-px w-6 bg-primary/30" />
+          <p className="text-[10px] text-foreground/50 font-light tracking-widest uppercase">
+            {greeting}{user?.name ? `, ${user.name}` : ""}
+          </p>
+        </div>
+      </div>
+    </motion.div>
   )
 }

@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils"
 import { timerThemes, type TimerTheme } from "@/lib/themes"
 
-const TIMER_RADIUS = 120
+const TIMER_RADIUS = 175
 const CIRCUMFERENCE = 2 * Math.PI * TIMER_RADIUS
 
 interface TimerDisplayProps {
@@ -56,13 +56,13 @@ export function TimerDisplay({
   }
 
   return (
-    <div className={cn("flex flex-col items-center gap-4 bg-linear-to-b p-8 rounded-3xl shadow-lg", themeColors.bgGradient)}>
+    <div className={cn("flex flex-col items-center gap-4 bg-linear-to-b p-10 rounded-3xl shadow-lg", themeColors.bgGradient)}>
       <div className="relative">
-        <svg className="w-72 h-72 -rotate-90" viewBox="0 0 260 260">
+        <svg className="w-105 h-105 -rotate-90" viewBox="0 0 380 380">
           {/* Background track */}
           <circle
-            cx="130"
-            cy="130"
+            cx="190"
+            cy="190"
             r={TIMER_RADIUS}
             fill="none"
             strokeWidth="8"
@@ -70,8 +70,8 @@ export function TimerDisplay({
           />
           {/* Progress arc */}
           <circle
-            cx="130"
-            cy="130"
+            cx="190"
+            cy="190"
             r={TIMER_RADIUS}
             fill="none"
             strokeWidth="8"
@@ -87,7 +87,7 @@ export function TimerDisplay({
             {isStopwatch ? stopwatchLabel[mode] : modeLabels[mode]}
           </span>
           <span
-            className={cn("text-6xl font-bold font-mono tabular-nums mt-1", themeColors.accent)}
+            className={cn("text-8xl font-bold font-mono tabular-nums mt-1", themeColors.accent)}
             aria-live="polite"
             aria-label={`${displayMinutes} minutes ${displaySeconds} seconds remaining`}
           >
