@@ -1,5 +1,7 @@
 "use client"
 
+import { useState, useEffect, useRef } from "react"
+
 export interface BackgroundOption {
   id: string
   name: string
@@ -94,19 +96,65 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   const isCustom = backgroundId === "custom"
   const imageUrl = isCustom ? customUrl : BUILT_IN_BACKGROUNDS.find(b => b.id === backgroundId)?.url
 
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
+  const [prevUrl, setPrevUrl] = useState<string | null>(null)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+
+  useEffect(() => {
+    if (!imageUrl) {
+      setLoadedUrl(null)
+      return
+    }
+
+    // Same URL — already loaded, skip preloading
+    if (imageUrl === loadedUrl) return
+
+    const img = new Image()
+    imgRef.current = img
+    img.onload = () => {
+      setPrevUrl(loadedUrl)
+      setLoadedUrl(imageUrl)
+    }
+    img.onerror = () => {
+      setLoadedUrl(null)
+    }
+    img.src = imageUrl
+
+    return () => {
+      imgRef.current = null
+    }
+  }, [imageUrl])
+
   if (isNone || !imageUrl) return null
 
+  const targetOpacity = isRunning ? 0.35 : 0.75
+
   return (
-    <div
-      key={imageUrl}
-      className={`absolute inset-0 transition-opacity duration-700 ${className ?? ""}`}
-      style={{
-        opacity: isRunning ? 0.35 : 0.75,
-        backgroundImage: `url(${imageUrl})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}
-    >
+    <div className={`absolute inset-0 ${className ?? ""}`}>
+      {/* Previous background (crossfade out) */}
+      {prevUrl && prevUrl !== loadedUrl && (
+        <div
+          className="absolute inset-0 transition-opacity duration-700"
+          style={{
+            opacity: 0,
+            backgroundImage: `url(${prevUrl})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        />
+      )}
+      {/* Current background (crossfade in) */}
+      {loadedUrl && (
+        <div
+          className="absolute inset-0 transition-opacity duration-700"
+          style={{
+            opacity: targetOpacity,
+            backgroundImage: `url(${loadedUrl})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        />
+      )}
       <div className="absolute inset-0 bg-black/30" />
     </div>
   )

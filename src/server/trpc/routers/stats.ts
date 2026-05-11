@@ -3,6 +3,7 @@ import { eq, gte, and, lte } from "drizzle-orm"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { dailyStats, sessions } from "@/server/db/schema"
+import { computeStreak } from "@/server/lib/streak"
 
 export const statsRouter = router({
   getToday: protectedProcedure.query(async ({ ctx }) => {
@@ -69,31 +70,7 @@ export const statsRouter = router({
 
     // Build a set of dates with sessions for O(1) lookup
     const sessionDates = new Set(rows.map(r => r.date))
-    const today = new Date().toISOString().split("T")[0]
-    const hasSessionsToday = sessionDates.has(today)
-
-    let streak = 0
-    const currentDate = new Date()
-
-    if (hasSessionsToday) {
-      streak = 1
-      currentDate.setDate(currentDate.getDate() - 1)
-    } else {
-      currentDate.setDate(currentDate.getDate() - 1)
-    }
-
-    // Loop only until we hit a day without sessions (max 60 iterations)
-    for (let i = 0; i < 60; i++) {
-      const dateStr = currentDate.toISOString().split("T")[0]
-      if (sessionDates.has(dateStr)) {
-        streak++
-        currentDate.setDate(currentDate.getDate() - 1)
-      } else {
-        break
-      }
-    }
-
-    return { streak, hasSessionsToday }
+    return computeStreak(sessionDates)
   }),
 
   getMonth: protectedProcedure

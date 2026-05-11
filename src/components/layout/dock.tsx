@@ -3,6 +3,7 @@
 import { LayoutGrid, Timer, BarChart3, Leaf, CalendarDays, Sun, Moon, Settings, LogOut, Download } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useState, useEffect } from "react"
+import { motion } from "framer-motion"
 import { useAuth } from "@/components/providers"
 import {
   Tooltip,
@@ -82,7 +83,11 @@ export function Dock({ activePage, onPageChange }: DockProps) {
   return (
     <TooltipProvider delayDuration={300}>
       {/* Main dock */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 px-3 py-2 rounded-2xl bg-card/60 backdrop-blur-xl border border-border shadow-2xl">
+      <motion.div 
+        initial={{ y: 100, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 px-3 py-2 rounded-2xl bg-background/60 backdrop-blur-2xl border border-white/10 shadow-2xl"
+      >
         {dockItems.map(({ id, label, icon: Icon }) => {
           const isActive = activePage === id
           return (
@@ -91,20 +96,20 @@ export function Dock({ activePage, onPageChange }: DockProps) {
                 <button
                   onClick={() => onPageChange(isActive ? null : id)}
                   className={`
-                    relative flex items-center justify-center h-10 w-10 rounded-xl transition-all duration-200
+                    relative flex items-center justify-center h-10 w-10 rounded-xl transition-all duration-300
                     ${isActive
-                      ? "bg-primary/20 text-primary scale-110"
-                      : "text-muted-foreground hover:text-foreground hover:bg-accent"
+                      ? "bg-primary/20 text-primary ring-1 ring-primary/30"
+                      : "text-muted-foreground hover:text-foreground hover:bg-white/10"
                     }
                   `}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className={`h-5 w-5 transition-transform duration-300 ${isActive ? 'scale-110' : ''}`} />
                   {isActive && (
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-primary" />
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-primary shadow-[0_0_8px_rgba(var(--primary),0.5)]" />
                   )}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="top">
+              <TooltipContent side="top" className="bg-popover/80 backdrop-blur-md">
                 {label}
               </TooltipContent>
             </Tooltip>
@@ -134,10 +139,10 @@ export function Dock({ activePage, onPageChange }: DockProps) {
             Settings
           </TooltipContent>
         </Tooltip>
-      </div>
+      </motion.div>
 
       {/* Corner controls — top right */}
-      <div className="fixed top-6 right-6 z-40 flex items-center gap-1">
+      <div className="fixed top-6 right-6 z-40 flex items-center gap-2 p-1 rounded-2xl bg-background/40 backdrop-blur-md border border-white/5 shadow-sm">
         {mounted && (
           <button
             onClick={cycleTheme}

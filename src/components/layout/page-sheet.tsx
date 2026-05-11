@@ -57,12 +57,12 @@ export function PageSheet({ open, onClose, title, side = "bottom", children }: P
             initial="hidden"
             animate="visible"
             exit="hidden"
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
+            transition={{ type: "spring", damping: 25, stiffness: 200 }}
             variants={variants}
             className={
               isBottom
-                ? "fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] sm:max-h-[80vh] bg-background/95 backdrop-blur-xl border-t border-white/10 rounded-t-3xl shadow-2xl flex flex-col"
-                : "fixed top-0 right-0 bottom-0 z-50 w-full sm:w-[480px] bg-background/95 backdrop-blur-xl border-l border-white/10 shadow-2xl flex flex-col"
+                ? "fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] sm:max-h-[80vh] bg-background/80 backdrop-blur-2xl border-t border-white/10 rounded-t-[2.5rem] shadow-[0_-20px_50px_rgba(0,0,0,0.3)] flex flex-col"
+                : "fixed top-0 right-0 bottom-0 z-50 w-full sm:w-120 bg-background/80 backdrop-blur-2xl border-l border-white/10 shadow-[-20px_0_50px_rgba(0,0,0,0.3)] flex flex-col"
             }
           >
             {/* Header */}

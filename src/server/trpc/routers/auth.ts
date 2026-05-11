@@ -3,11 +3,11 @@ import { eq } from "drizzle-orm"
 import { z } from "zod"
 import { TRPCError } from "@trpc/server"
 import { router, publicProcedure } from "../context"
-import { db } from "@/server/db"
 import { users, settings, columns } from "@/server/db/schema"
 import { hashPassword, verifyPassword } from "@/server/auth/password"
 import { signToken } from "@/server/auth/jwt"
 import { rateLimit } from "@/lib/rate-limit"
+import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
 
 export const authRouter = router({
   register: publicProcedure
@@ -16,8 +16,14 @@ export const authRouter = router({
       email: z.string().email(),
       password: z.string().min(8),
     }))
-    .mutation(async ({ input }) => {
-      const existing = await db.select()
+    .mutation(async ({ ctx, input }) => {
+      if (rateLimit(ctx.ip, 3, 60_000)) {
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many registration attempts. Please wait a moment.",
+        })
+      }
+      const existing = await ctx.db.select()
         .from(users)
         .where(eq(users.email, input.email))
         .get()
@@ -33,7 +39,7 @@ export const authRouter = router({
       const hashedPassword = await hashPassword(input.password)
       const now = new Date()
 
-      await db.insert(users).values({
+      await ctx.db.insert(users).values({
         id: userId,
         email: input.email,
         password: hashedPassword,
@@ -41,26 +47,10 @@ export const authRouter = router({
         createdAt: now,
       })
 
-      await db.insert(settings).values({
+      await ctx.db.insert(settings).values({
         id: nanoid(),
         userId,
-        workDuration: 25,
-        shortBreakDuration: 5,
-        longBreakDuration: 15,
-        sessionsBeforeLongBreak: 4,
-        autoStartBreaks: false,
-        autoStartWork: false,
-        theme: "system",
-        timerTheme: "default",
-        lofiEnabled: false,
-        lofiVolume: 50,
-        rainEnabled: false,
-        rainVolume: 50,
-        cafeEnabled: false,
-        cafeVolume: 50,
-        fireEnabled: false,
-        fireVolume: 50,
-        dailyPomodoroGoal: 8,
+        ...DEFAULT_SETTINGS,
       })
 
       const defaultColumns = [
@@ -70,7 +60,7 @@ export const authRouter = router({
         { id: nanoid(), userId, title: "Done", position: 3, color: "#22c55e" },
       ]
       for (const col of defaultColumns) {
-        await db.insert(columns).values(col)
+        await ctx.db.insert(columns).values(col)
       }
 
       return {
@@ -92,7 +82,7 @@ export const authRouter = router({
         })
       }
 
-      const user = await db.select()
+      const user = await ctx.db.select()
         .from(users)
         .where(eq(users.email, input.email))
         .get()
@@ -120,7 +110,7 @@ export const authRouter = router({
 
   me: publicProcedure.query(async ({ ctx }) => {
     if (!ctx.user) return null
-    const user = await db.select({
+    const user = await ctx.db.select({
       id: users.id,
       email: users.email,
       name: users.name,

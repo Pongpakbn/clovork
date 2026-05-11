@@ -5,13 +5,16 @@ import { QuickCaptureButton } from "@/components/kanban/quick-capture"
 import { Onboarding, isOnboarded } from "@/components/onboarding"
 import { AnimatedBackground } from "@/components/timer/animated-background"
 import { TimerDashboard } from "@/components/timer/timer-dashboard"
-import { Greeting } from "@/components/layout/greeting"
-import { Dock, type DockPage } from "@/components/layout/dock"
+import { SectionErrorBoundary } from "@/components/section-error-boundary"
 import { TaskPanel } from "@/components/layout/task-panel"
 import { PageSheet } from "@/components/layout/page-sheet"
+import { LoadingScreen } from "@/components/layout/loading-screen"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
+import { LayoutGrid, Settings } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { type DockPage } from "@/components/layout/dock"
 
 const SHEET_TITLES: Record<string, string> = {
   board: "Board",
@@ -94,11 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [router])
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="animate-pulse text-muted-foreground">Loading...</div>
-      </div>
-    )
+    return <LoadingScreen />
   }
 
   if (!user && !isAuthPage) return null
@@ -122,21 +121,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Timer as the always-visible background */}
-      <div className="relative z-10 h-full">
-        <TimerDashboard />
+      <div className="relative z-10 min-h-screen overflow-y-auto">
+        <SectionErrorBoundary name="Timer">
+          <TimerDashboard />
+        </SectionErrorBoundary>
       </div>
 
-      {/* Greeting — top left */}
-      <Greeting />
 
-      {/* Floating dock — bottom center */}
-      <Dock activePage={activeSheet} onPageChange={handlePageChange} />
-
-      {/* Task panel — bottom left */}
-      <TaskPanel />
-
-      {/* Quick capture FAB */}
-      <QuickCaptureButton />
 
       {/* Bottom sheet for Board, Calendar, Stats, Garden */}
       <PageSheet
@@ -146,7 +137,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         side="bottom"
       >
         <div className="p-6">
-          {!isTimerPage && children}
+          <SectionErrorBoundary name={activeSheet ?? "Page"}>
+            {!isTimerPage && children}
+          </SectionErrorBoundary>
         </div>
       </PageSheet>
 
@@ -158,7 +151,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         side="right"
       >
         <div className="p-6">
-          {children}
+          <SectionErrorBoundary name="Settings">
+            {children}
+          </SectionErrorBoundary>
         </div>
       </PageSheet>
     </>

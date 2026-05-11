@@ -70,6 +70,9 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   const prevStreakRef = useRef(0)
   // Set to true when auto-start should fire after next mode change
   const [pendingAutoStart, setPendingAutoStart] = useState(false)
+  const startTimeRef = useRef<number>(0)
+  const baseTimeRef = useRef<number>(0)
+  const baseElapsedRef = useRef<number>(0)
 
   const getDuration = useCallback(
     (m: TimerMode) => {
@@ -213,6 +216,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     }
 
     setCurrentSessionId(null)
+    completingRef.current = false
   }, [
     clearTimer,
     currentSessionId,
@@ -227,27 +231,39 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   // Reset completion guard when starting a new session
   useEffect(() => {
     if (isRunning) {
+      // completion guard is reset inside handleComplete, 
+      // but if user manually stops and starts, we should reset it
       completingRef.current = false
     }
   }, [isRunning])
 
   useEffect(() => {
     if (isRunning) {
+      if (startTimeRef.current === 0) {
+        startTimeRef.current = Date.now()
+        baseTimeRef.current = timeRemaining
+        baseElapsedRef.current = elapsed
+      }
+      
       intervalRef.current = setInterval(() => {
+        const now = Date.now()
+        const deltaSeconds = Math.floor((now - startTimeRef.current) / 1000)
+
         if (timerStyle === "countdown") {
-          setTimeRemaining(prev => {
-            if (prev <= 1) {
-              handleComplete()
-              return 0
-            }
-            return prev - 1
-          })
+          const nextRemaining = baseTimeRef.current - deltaSeconds
+          if (nextRemaining <= 0) {
+            setTimeRemaining(0)
+            handleComplete()
+          } else {
+            setTimeRemaining(nextRemaining)
+          }
         } else {
-          setElapsed(prev => prev + 1)
+          setElapsed(baseElapsedRef.current + deltaSeconds)
         }
-      }, 1000)
+      }, 250)
     } else {
       clearTimer()
+      startTimeRef.current = 0
     }
 
     return clearTimer

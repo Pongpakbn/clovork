@@ -1,4 +1,5 @@
 "use client"
+import { motion, AnimatePresence } from "framer-motion"
 
 import { useState, useRef, useEffect } from "react"
 import { Plus } from "lucide-react"
@@ -101,18 +102,21 @@ export function QuickCaptureButton({ onOpenChange, forceOpen }: QuickCaptureButt
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors"
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
           aria-label="Quick capture"
+          title="Quick Capture"
         >
           <Plus className="h-6 w-6" />
-        </button>
+        </motion.button>
       </PopoverTrigger>
       <PopoverContent
         side="top"
         align="end"
-        sideOffset={8}
-        className="w-80 p-0"
+        sideOffset={12}
+        className="w-80 p-0 bg-background/80 backdrop-blur-2xl border-white/10 shadow-2xl rounded-2xl overflow-hidden"
       >
         <div className="p-4">
           <p className="text-xs font-medium text-muted-foreground mb-3">

@@ -1,30 +1,45 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useState, useMemo, useCallback } from "react"
+import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { trpc } from "@/lib/trpc"
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipCountdown } from "@/components/timer/flip-countdown"
 import { TimerControls } from "@/components/timer/timer-controls"
-import { TaskSelector } from "@/components/timer/task-selector"
 import { SessionBadge } from "@/components/timer/session-badge"
-import { TemplateList } from "@/components/timer/template-list"
-import { SoundMixer } from "@/components/timer/sound-mixer"
-import { StreakDisplay } from "@/components/timer/streak-display"
-import { DailyGoal } from "@/components/timer/daily-goal"
-import { FocusMode } from "@/components/timer/focus-mode"
-import { BreathingExercise } from "@/components/timer/breathing-exercise"
-import { BreakSuggestions } from "@/components/timer/break-suggestions"
-import { DailyQuote } from "@/components/timer/daily-quote"
+import { Greeting } from "@/components/layout/greeting"
 import type { TimerMode } from "@/hooks/use-timer"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Maximize2, Volume2, VolumeX, Wind, FlipHorizontal, Zap, PictureInPicture2 } from "lucide-react"
+import {
+  Maximize2,
+  Volume2,
+  VolumeX,
+  Wind,
+  FlipHorizontal,
+  Zap,
+  PictureInPicture2,
+  LayoutGrid,
+  CalendarDays,
+  BarChart3,
+  Leaf
+} from "lucide-react"
 import { usePipTimer } from "@/hooks/use-pip-timer"
+import { useFullscreen } from "@/hooks/use-fullscreen"
 import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
+import { TimerTools } from "@/components/timer/timer-tools"
+import { TaskPanel } from "@/components/layout/task-panel"
+
+const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
+const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
+
+
 
 export function TimerDashboard() {
+  const router = useRouter()
   const [focusMode, setFocusMode] = useState(false)
   const [muted, setMuted] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
@@ -42,11 +57,6 @@ export function TimerDashboard() {
 
   const timerTheme = (settings?.timerTheme ?? "default") as TimerTheme
   const effectiveTheme = timerTheme === "seasonal" ? getSeasonalTheme() : timerTheme
-
-  const handleStartFromTemplate = (type: "work" | "short_break" | "long_break", durationMinutes: number) => {
-    setMode(type as TimerMode)
-    setDuration(durationMinutes * 60)
-  }
 
   const PRESETS = [
     { label: "25/5", work: 25, short: 5, long: 15 },
@@ -82,6 +92,8 @@ export function TimerDashboard() {
 
   const linkedTask = tasks.find(t => t.id === linkedTaskId)
 
+  const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported } = useFullscreen()
+
   const { isPipOpen, togglePip, isSupported: pipSupported } = usePipTimer({
     timeRemaining,
     mode,
@@ -116,141 +128,160 @@ export function TimerDashboard() {
   }, [isRunning])
 
   return (
-    <div className="relative h-full">
+    <div className="relative min-h-screen">
       {!focusMode && (
-      <div className="flex flex-col items-center justify-center gap-5 p-8 h-full">
-        <StreakDisplay />
-        <DailyGoal />
+        <div className="fixed top-8 left-8 z-30">
+          <Greeting />
+        </div>
+      )}
+      {!focusMode && (
+        <div className="flex flex-col items-center justify-center gap-14 p-8 min-h-screen">
+          {/* Main Timer Display - Huge & Immersive */}
+          <div className="relative group transition-transform duration-700 hover:scale-105">
+            <div className="absolute -inset-10 bg-primary/10 blur-[100px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-1000" />
+            {displayStyle === "circle" ? (
+              <TimerDisplay
+                timeRemaining={timeRemaining}
+                totalTime={totalTime}
+                mode={mode}
+                isStopwatch={timerStyle === "stopwatch"}
+                elapsed={elapsed}
+                theme={effectiveTheme}
+              />
+            ) : (
+              <FlipCountdown
+                timeRemaining={timeRemaining}
+                totalTime={totalTime}
+                mode={mode}
+                isStopwatch={timerStyle === "stopwatch"}
+                elapsed={elapsed}
+                theme={effectiveTheme}
+              />
+            )}
+          </div>
 
-        {!isRunning && <DailyQuote />}
+          {/* Controls - Minimal & Modern */}
+          <div className="flex flex-col items-center gap-10">
+            <TimerControls
+              isRunning={isRunning}
+              isStopwatch={timerStyle === "stopwatch"}
+              onStart={start}
+              onPause={pause}
+              onReset={reset}
+              onSkip={skip}
+              onToggleStyle={() => setTimerStyle(s => s === "countdown" ? "stopwatch" : "countdown")}
+            />
 
-        <div className="flex items-center gap-2">
-          <Zap className="h-4 w-4 text-foreground/40" />
-          {PRESETS.map(p => (
+            {!isRunning && (
+              <div className="flex items-center gap-2">
+                {PRESETS.map(p => (
+                  <Button
+                    key={p.label}
+                    variant={activePreset?.label === p.label ? "default" : "outline"}
+                    size="sm"
+                    className="text-xs rounded-full px-4"
+                    onClick={() => updateSettings.mutate({
+                      workDuration: p.work,
+                      shortBreakDuration: p.short,
+                      longBreakDuration: p.long,
+                    })}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Master Control Pill — bottom right */}
+      <div className="fixed bottom-8 right-8 z-40 flex items-center gap-3">
+        {/* Navigation Pill */}
+        <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-black/45 backdrop-blur-2xl border border-white/10 shadow-2xl">
+          <TaskPanel 
+            linkedTaskId={linkedTaskId}
+            onSelectTask={setLinkedTaskId}
+          />
+          <div className="w-px h-6 bg-white/10 mx-1" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            onClick={() => router.push("/board")}
+            title="Board"
+          >
+            <LayoutGrid className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            onClick={() => router.push("/calendar")}
+            title="Calendar"
+          >
+            <CalendarDays className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            onClick={() => router.push("/stats")}
+            title="Stats"
+          >
+            <BarChart3 className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            onClick={() => router.push("/garden")}
+            title="Garden"
+          >
+            <Leaf className="h-5 w-5" />
+          </Button>
+        </div>
+
+        {/* Actions Pill */}
+        <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-black/45 backdrop-blur-2xl border border-white/10 shadow-2xl">
+          <SessionBadge />
+          <div className="w-px h-6 bg-white/10 mx-1" />
+          <TimerTools
+            muted={muted}
+            onToggleMute={() => setMuted(m => !m)}
+            displayStyle={displayStyle}
+            onToggleDisplayStyle={() => setDisplayStyle(s => s === "circle" ? "flip" : "circle")}
+            onOpenBreathing={() => setBreathingOpen(true)}
+            currentTheme={settings?.timerTheme ?? "default"}
+            onThemeChange={(theme) => updateSettings.mutate({ timerTheme: theme as TimerTheme })}
+          />
+          <div className="w-px h-6 bg-white/10 mx-1" />
+          {fullscreenSupported && (
             <Button
-              key={p.label}
-              variant={activePreset?.label === p.label ? "default" : "outline"}
-              size="sm"
-              className="gap-1 text-xs"
-              disabled={isRunning}
-              onClick={() => {
-                updateSettings.mutate({
-                  workDuration: p.work,
-                  shortBreakDuration: p.short,
-                  longBreakDuration: p.long,
-                })
-              }}
+              variant="ghost"
+              size="icon"
+              className={`h-10 w-10 rounded-xl transition-all ${isFullscreen ? "text-white bg-white/20" : "text-white/70 hover:text-white hover:bg-white/10"}`}
+              onClick={toggleFullscreen}
+              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
-              {p.label}
+              <Maximize2 className="h-5 w-5" />
             </Button>
-          ))}
-        </div>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setDisplayStyle(s => s === "circle" ? "flip" : "circle")}
-          className="gap-2 text-muted-foreground"
-        >
-          <FlipHorizontal className="h-4 w-4" />
-          {displayStyle === "circle" ? "Flip" : "Circle"}
-        </Button>
-
-        {displayStyle === "circle" ? (
-          <TimerDisplay
-            timeRemaining={timeRemaining}
-            totalTime={totalTime}
-            mode={mode}
-            isStopwatch={timerStyle === "stopwatch"}
-            elapsed={elapsed}
-            theme={effectiveTheme}
-          />
-        ) : (
-          <FlipCountdown
-            timeRemaining={timeRemaining}
-            totalTime={totalTime}
-            mode={mode}
-            isStopwatch={timerStyle === "stopwatch"}
-            elapsed={elapsed}
-            theme={effectiveTheme}
-          />
-        )}
-
-        <TimerControls
-          isRunning={isRunning}
-          isStopwatch={timerStyle === "stopwatch"}
-          onStart={start}
-          onPause={pause}
-          onReset={reset}
-          onSkip={skip}
-          onToggleStyle={() => setTimerStyle(s => s === "countdown" ? "stopwatch" : "countdown")}
-        />
-
-        <TemplateList onStart={handleStartFromTemplate} />
-
-        {!isRunning && (mode === "short_break" || mode === "long_break") && (
-          <BreakSuggestions mode={mode} />
-        )}
-
-        <div className="mt-1">
-          <p className="text-sm text-muted-foreground mb-2 text-center">
-            Working on something?
-          </p>
-          <TaskSelector
-            value={linkedTaskId}
-            onChange={setLinkedTaskId}
-            disabled={isRunning}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setBreathingOpen(true)}
-            className="gap-2"
-          >
-            <Wind className="h-4 w-4" />
-            Breathing
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setFocusMode(true)}
-            className="gap-2"
-          >
-            <Maximize2 className="h-4 w-4" />
-            Focus (F)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setMuted(m => !m)}
-            className="gap-2"
-          >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            {muted ? "Unmute" : "Mute"}
-          </Button>
+          )}
           {pipSupported && (
             <Button
-              variant={isPipOpen ? "default" : "outline"}
-              size="sm"
+              variant="ghost"
+              size="icon"
+              className={`h-10 w-10 rounded-xl transition-all ${isPipOpen ? "text-white bg-white/20" : "text-white/70 hover:text-white hover:bg-white/10"}`}
               onClick={togglePip}
-              className="gap-2"
+              title={isPipOpen ? "Close PIP" : "Picture in Picture"}
             >
-              <PictureInPicture2 className="h-4 w-4" />
-              {isPipOpen ? "Close PiP" : "PiP"}
+              <PictureInPicture2 className="h-5 w-5" />
             </Button>
           )}
         </div>
-
-        <div className="w-full max-w-sm">
-          <SoundMixer muted={muted} />
-        </div>
       </div>
-      )}
 
-      <SessionBadge />
+
 
       <FocusMode
         open={focusMode}

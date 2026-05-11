@@ -3,7 +3,16 @@
 
 const store = new Map<string, { count: number; resetAt: number }>()
 
+function cleanup() {
+  const now = Date.now()
+  for (const [key, val] of store) {
+    if (now > val.resetAt) store.delete(key)
+  }
+}
+
 export function rateLimit(ip: string, limit = 5, windowMs = 60_000): boolean {
+  cleanup()
+
   const now = Date.now()
 
   const entry = store.get(ip)
@@ -18,14 +27,6 @@ export function rateLimit(ip: string, limit = 5, windowMs = 60_000): boolean {
 
   entry.count++
   return false
-}
-
-// Lazy cleanup: purge stale entries on every call (bounded by store size)
-function cleanup() {
-  const now = Date.now()
-  for (const [key, val] of store) {
-    if (now > val.resetAt) store.delete(key)
-  }
 }
 
 // Periodic cleanup as safety net
