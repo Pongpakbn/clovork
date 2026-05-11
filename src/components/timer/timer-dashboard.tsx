@@ -25,7 +25,8 @@ import {
   LayoutGrid,
   CalendarDays,
   BarChart3,
-  Leaf
+  Leaf,
+  Cog
 } from "lucide-react"
 import { usePipTimer } from "@/hooks/use-pip-timer"
 import { useFullscreen } from "@/hooks/use-fullscreen"
@@ -57,16 +58,6 @@ export function TimerDashboard() {
 
   const timerTheme = (settings?.timerTheme ?? "default") as TimerTheme
   const effectiveTheme = timerTheme === "seasonal" ? getSeasonalTheme() : timerTheme
-
-  const PRESETS = [
-    { label: "25/5", work: 25, short: 5, long: 15 },
-    { label: "50/10", work: 50, short: 10, long: 30 },
-    { label: "90/20", work: 90, short: 20, long: 30 },
-  ] as const
-
-  const activePreset = settings
-    ? PRESETS.find(p => settings.workDuration === p.work && settings.shortBreakDuration === p.short && settings.longBreakDuration === p.long)
-    : null
 
   const {
     timeRemaining,
@@ -137,8 +128,7 @@ export function TimerDashboard() {
       {!focusMode && (
         <div className="flex flex-col items-center justify-center gap-14 p-8 min-h-screen">
           {/* Main Timer Display - Huge & Immersive */}
-          <div className="relative group transition-transform duration-700 hover:scale-105">
-            <div className="absolute -inset-10 bg-primary/10 blur-[100px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-1000" />
+          <div>
             {displayStyle === "circle" ? (
               <TimerDisplay
                 timeRemaining={timeRemaining}
@@ -172,25 +162,30 @@ export function TimerDashboard() {
               onToggleStyle={() => setTimerStyle(s => s === "countdown" ? "stopwatch" : "countdown")}
             />
 
-            {!isRunning && (
-              <div className="flex items-center gap-2">
-                {PRESETS.map(p => (
-                  <Button
-                    key={p.label}
-                    variant={activePreset?.label === p.label ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs rounded-full px-4"
-                    onClick={() => updateSettings.mutate({
-                      workDuration: p.work,
-                      shortBreakDuration: p.short,
-                      longBreakDuration: p.long,
-                    })}
-                  >
-                    {p.label}
-                  </Button>
-                ))}
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              {([
+                { key: "work", label: "Focus" },
+                { key: "short_break", label: "Short" },
+                { key: "long_break", label: "Long" },
+              ] as const).map(m => (
+                <Button
+                  key={m.key}
+                  variant={mode === m.key ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs rounded-full px-4"
+                  onClick={() => {
+                    if (isRunning) return
+                    setMode(m.key)
+                    const secs = m.key === "work" ? (settings?.workDuration ?? 25) * 60
+                      : m.key === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60
+                      : (settings?.longBreakDuration ?? 15) * 60
+                    setDuration(secs)
+                  }}
+                >
+                  {m.label}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -239,6 +234,15 @@ export function TimerDashboard() {
             title="Garden"
           >
             <Leaf className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            onClick={() => router.push("/settings")}
+            title="Settings"
+          >
+            <Cog className="h-5 w-5" />
           </Button>
         </div>
 

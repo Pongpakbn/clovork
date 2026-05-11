@@ -2,8 +2,7 @@
 
 import FlipClockCountdown from "@leenguyen/react-flip-clock-countdown"
 import "@leenguyen/react-flip-clock-countdown/dist/index.css"
-import { cn } from "@/lib/utils"
-import { timerThemes, type TimerTheme } from "@/lib/themes"
+import { type TimerTheme } from "@/lib/themes"
 
 interface FlipCountdownProps {
   timeRemaining: number
@@ -32,7 +31,6 @@ export function FlipCountdown({
   elapsed = 0,
   theme = "default",
 }: FlipCountdownProps) {
-  const themeColors = timerThemes[theme]
   const accent = THEME_ACCENT_MAP[theme] ?? THEME_ACCENT_MAP.default
 
   const targetSeconds = isStopwatch ? elapsed : timeRemaining
@@ -41,49 +39,35 @@ export function FlipCountdown({
   const isDark = !["sakura"].includes(theme)
   const digitTextColor = isDark ? "#ffffff" : "#1a1a2e"
 
-  const modeLabels: Record<string, string> = {
-    work: "Focus",
-    short_break: "Short Break",
-    long_break: "Long Break",
-  }
-
   return (
-    <div className={cn("flex flex-col items-center gap-6", themeColors.bgGradient)}>
-      <span className={cn("text-sm font-medium uppercase tracking-widest", themeColors.label)}>
-        {modeLabels[mode]}
-      </span>
-
-      <div className="p-4 rounded-2xl" style={{ background: accent.bg }}>
-        <FlipClockCountdown
+    <FlipClockCountdown
           to={targetDate}
           renderMap={[false, false, true, true]}
           showLabels={true}
           showSeparators={true}
           duration={0.5}
           digitBlockStyle={{
-            width: 80,
-            height: 110,
+            width: 120,
+            height: 160,
             backgroundColor: accent.digit,
-            borderRadius: 12,
+            borderRadius: 16,
             color: digitTextColor,
-            fontSize: 68,
+            fontSize: 100,
             fontWeight: 700,
           }}
           labelStyle={{
-            fontSize: 14,
+            fontSize: 18,
             color: accent.label,
             textTransform: "uppercase",
-            marginTop: 8,
+            marginTop: 10,
           }}
           separatorStyle={{
             color: accent.separator,
-            size: 14,
+            size: 20,
           }}
           dividerStyle={{
             color: "transparent",
           }}
-        />
-      </div>
-    </div>
+    />
   )
 }
