@@ -27,16 +27,22 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
     [tasksData]
   )
 
+  const utils = trpc.useUtils()
+
   const createTask = trpc.tasks.create.useMutation({
     onSuccess: () => {
       setTitle("")
       toast.success("Task added")
+      utils.tasks.list.invalidate()
     },
     onError: () => toast.error("Failed to add task"),
   })
 
   const moveTask = trpc.tasks.move.useMutation({
-    onSuccess: () => toast.success("Task completed"),
+    onSuccess: () => {
+      toast.success("Task completed")
+      utils.tasks.list.invalidate()
+    },
   })
 
   const handleAdd = () => {
