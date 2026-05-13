@@ -145,8 +145,15 @@ export function useSettings() {
     customUrlInput,
     setCustomUrlInput,
     saveCustomBackground: () => {
+      if (!customUrlInput.trim()) {
+        toast.error("Please enter a URL")
+        return
+      }
       setCustomBackgroundUrl(customUrlInput)
-      updateSettings.mutate({ backgroundId: "custom", customBackgroundUrl: customUrlInput })
+      updateSettings.mutate(
+        { backgroundId: "custom", customBackgroundUrl: customUrlInput },
+        { onSuccess: () => toast.success("Background updated") },
+      )
     },
 
     // Data

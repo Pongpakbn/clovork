@@ -48,8 +48,10 @@ export function TimerControls({
       <Button
         size="lg"
         className={cn(
-          "h-16 w-32 rounded-full text-lg font-semibold shadow-md transition-transform active:scale-95",
-          isRunning ? "bg-destructive hover:bg-destructive/90" : "bg-primary hover:bg-primary/90"
+          "h-16 w-32 rounded-full text-lg font-semibold transition-transform active:scale-95",
+          isRunning
+            ? "bg-white/10 text-white border border-white/20 hover:bg-white/20"
+            : "bg-white text-black shadow-lg shadow-white/10 hover:bg-white/90"
         )}
         onClick={isRunning ? onPause : onStart}
       >

@@ -33,6 +33,7 @@ import { useFullscreen } from "@/hooks/use-fullscreen"
 import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
 import { TimerTools } from "@/components/timer/timer-tools"
 import { TaskPanel } from "@/components/layout/task-panel"
+import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
@@ -74,6 +75,7 @@ export function TimerDashboard() {
     pause,
     reset,
     skip,
+    stop,
   } = useTimer()
 
   const totalTime =
@@ -103,6 +105,8 @@ export function TimerDashboard() {
     onToggleFocus: () => setFocusMode(f => !f),
     onToggleMute: () => setMuted(m => !m),
   })
+
+  useAmbientSounds(muted)
 
   useEffect(() => {
     if (isRunning) return
@@ -174,7 +178,9 @@ export function TimerDashboard() {
                   size="sm"
                   className="text-xs rounded-full px-4"
                   onClick={() => {
-                    if (isRunning) return
+                    if (isRunning) {
+                      stop()
+                    }
                     setMode(m.key)
                     const secs = m.key === "work" ? (settings?.workDuration ?? 25) * 60
                       : m.key === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60
