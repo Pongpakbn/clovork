@@ -335,6 +335,12 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     }
   }, [clearTimer, mode, settings, getDuration])
 
+  const stop = useCallback(() => {
+    clearTimer()
+    setIsRunning(false)
+    setCurrentSessionId(null)
+  }, [clearTimer])
+
   return {
     timeRemaining,
     elapsed,
@@ -350,5 +356,6 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     pause,
     reset,
     skip,
+    stop,
   }
 }

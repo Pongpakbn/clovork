@@ -11,9 +11,13 @@ interface AudioNodes {
 }
 
 const contexts: Partial<Record<SoundType, AudioNodes>> = {}
+let lofiAudio: HTMLAudioElement | null = null
+
+// Crossfade length for seamless loop (in samples)
+const CROSSFADE = 512
 
 function createNoiseBuffer(ctx: AudioContext, type: "white" | "pink" | "brown"): AudioBuffer {
-  const bufferSize = 2 * ctx.sampleRate
+  const bufferSize = 4 * ctx.sampleRate // 4 seconds for smoother loop
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
   const data = buffer.getChannelData(0)
 
@@ -35,7 +39,6 @@ function createNoiseBuffer(ctx: AudioContext, type: "white" | "pink" | "brown"):
       b6 = white * 0.115926
     }
   } else {
-    // Brown noise
     let lastOut = 0
     for (let i = 0; i < bufferSize; i++) {
       const white = Math.random() * 2 - 1
@@ -44,178 +47,213 @@ function createNoiseBuffer(ctx: AudioContext, type: "white" | "pink" | "brown"):
       data[i] *= 3.5
     }
   }
+
+  // Apply crossfade window so the buffer loops seamlessly
+  for (let i = 0; i < CROSSFADE; i++) {
+    const t = i / CROSSFADE
+    data[i] *= t                          // fade in start
+    data[bufferSize - 1 - i] *= t         // fade out end
+  }
+
   return buffer
 }
 
 function startRain(ctx: AudioContext, gain: GainNode): AudioNode[] {
   const nodes: AudioNode[] = []
 
-  // Heavy rain - brown noise through lowpass
+  // Main rain — brown noise through lowpass with gentle modulation
   const noise = ctx.createBufferSource()
   noise.buffer = createNoiseBuffer(ctx, "brown")
   noise.loop = true
 
   const lp = ctx.createBiquadFilter()
   lp.type = "lowpass"
-  lp.frequency.value = 400
-  lp.Q.value = 0.5
+  lp.frequency.value = 800
+  lp.Q.value = 0.7
 
-  // Gentle modulation
+  // Slow filter sweep for natural variation
   const lfo = ctx.createOscillator()
-  lfo.frequency.value = 0.3
+  lfo.frequency.value = 0.15
   const lfoGain = ctx.createGain()
-  lfoGain.gain.value = 100
+  lfoGain.gain.value = 200
   lfo.connect(lfoGain)
   lfoGain.connect(lp.frequency)
+
+  // Subtle high-frequency "drops" layer
+  const hiNoise = ctx.createBufferSource()
+  hiNoise.buffer = createNoiseBuffer(ctx, "white")
+  hiNoise.loop = true
+
+  const hiBp = ctx.createBiquadFilter()
+  hiBp.type = "bandpass"
+  hiBp.frequency.value = 3000
+  hiBp.Q.value = 0.5
+
+  const hiGain = ctx.createGain()
+  hiGain.gain.value = 0.08
 
   noise.connect(lp)
   lp.connect(gain)
 
+  hiNoise.connect(hiBp)
+  hiBp.connect(hiGain)
+  hiGain.connect(gain)
+
   noise.start()
+  hiNoise.start()
   lfo.start()
 
-  nodes.push(noise, lp, lfo, lfoGain)
+  nodes.push(noise, lp, lfo, lfoGain, hiNoise, hiBp, hiGain)
   return nodes
 }
 
 function startCafe(ctx: AudioContext, gain: GainNode): AudioNode[] {
   const nodes: AudioNode[] = []
 
-  // Background chatter - pink noise + multiple tones
+  // Warm background murmur — pink noise through wide bandpass
   const noise = ctx.createBufferSource()
   noise.buffer = createNoiseBuffer(ctx, "pink")
   noise.loop = true
 
   const bp = ctx.createBiquadFilter()
   bp.type = "bandpass"
-  bp.frequency.value = 800
-  bp.Q.value = 0.3
+  bp.frequency.value = 500
+  bp.Q.value = 0.5
 
-  // Clinking sounds - sparse impulses
+  const murmurGain = ctx.createGain()
+  murmurGain.gain.value = 0.7
+
+  // Gentle amplitude modulation for "chatter" rhythm
+  const modLfo = ctx.createOscillator()
+  modLfo.frequency.value = 0.4
+  const modLfoGain = ctx.createGain()
+  modLfoGain.gain.value = 0.2
+  modLfo.connect(modLfoGain)
+  modLfoGain.connect(murmurGain.gain)
+
+  noise.connect(bp)
+  bp.connect(murmurGain)
+  murmurGain.connect(gain)
+
+  // Occasional soft clink — filtered triangle wave bursts
   const clinkOsc = ctx.createOscillator()
-  clinkOsc.frequency.value = 2000
+  clinkOsc.frequency.value = 2800
   clinkOsc.type = "triangle"
+
+  const clinkBp = ctx.createBiquadFilter()
+  clinkBp.type = "bandpass"
+  clinkBp.frequency.value = 2800
+  clinkBp.Q.value = 2
 
   const clinkGain = ctx.createGain()
   clinkGain.gain.value = 0
 
   const clinkLfo = ctx.createOscillator()
-  clinkLfo.frequency.value = 0.5
+  clinkLfo.frequency.value = 0.2
   const clinkLfoGain = ctx.createGain()
-  clinkLfoGain.gain.value = 0.05
+  clinkLfoGain.gain.value = 0.03
   clinkLfo.connect(clinkLfoGain)
   clinkLfoGain.connect(clinkGain.gain)
 
-  noise.connect(bp)
-  bp.connect(gain)
-
-  clinkOsc.connect(clinkGain)
+  clinkOsc.connect(clinkBp)
+  clinkBp.connect(clinkGain)
   clinkGain.connect(gain)
 
   noise.start()
+  modLfo.start()
   clinkOsc.start()
   clinkLfo.start()
 
-  nodes.push(noise, bp, clinkOsc, clinkGain, clinkLfo, clinkLfoGain)
+  nodes.push(noise, bp, murmurGain, modLfo, modLfoGain, clinkOsc, clinkBp, clinkGain, clinkLfo, clinkLfoGain)
   return nodes
 }
 
 function startFire(ctx: AudioContext, gain: GainNode): AudioNode[] {
   const nodes: AudioNode[] = []
 
-  // Base crackle - brown noise
+  // Base roar — brown noise
   const noise = ctx.createBufferSource()
   noise.buffer = createNoiseBuffer(ctx, "brown")
   noise.loop = true
 
   const lp = ctx.createBiquadFilter()
   lp.type = "lowpass"
-  lp.frequency.value = 600
-  lp.Q.value = 1
+  lp.frequency.value = 500
+  lp.Q.value = 0.8
 
   const hp = ctx.createBiquadFilter()
   hp.type = "highpass"
-  hp.frequency.value = 80
+  hp.frequency.value = 60
 
-  // Random crackle amplitude modulation
+  // Smooth amplitude modulation for crackle (use sine instead of sawtooth)
   const crackleGain = ctx.createGain()
-  crackleGain.gain.value = 0.8
+  crackleGain.gain.value = 0.6
 
   const crackleLfo = ctx.createOscillator()
-  crackleLfo.type = "sawtooth"
-  crackleLfo.frequency.value = 2
+  crackleLfo.type = "sine"
+  crackleLfo.frequency.value = 3
   const crackleLfoGain = ctx.createGain()
-  crackleLfoGain.gain.value = 0.3
+  crackleLfoGain.gain.value = 0.25
   crackleLfo.connect(crackleLfoGain)
   crackleLfoGain.connect(crackleGain.gain)
+
+  // Hiss layer — high-frequency component
+  const hiNoise = ctx.createBufferSource()
+  hiNoise.buffer = createNoiseBuffer(ctx, "pink")
+  hiNoise.loop = true
+
+  const hiBp = ctx.createBiquadFilter()
+  hiBp.type = "bandpass"
+  hiBp.frequency.value = 1500
+  hiBp.Q.value = 0.4
+
+  const hiGain = ctx.createGain()
+  hiGain.gain.value = 0.15
+
+  // Slow random hiss variation
+  const hissLfo = ctx.createOscillator()
+  hissLfo.frequency.value = 0.5
+  const hissLfoGain = ctx.createGain()
+  hissLfoGain.gain.value = 0.1
+  hissLfo.connect(hissLfoGain)
+  hissLfoGain.connect(hiGain.gain)
 
   noise.connect(lp)
   lp.connect(hp)
   hp.connect(crackleGain)
   crackleGain.connect(gain)
 
+  hiNoise.connect(hiBp)
+  hiBp.connect(hiGain)
+  hiGain.connect(gain)
+
   noise.start()
   crackleLfo.start()
+  hiNoise.start()
+  hissLfo.start()
 
-  nodes.push(noise, lp, hp, crackleGain, crackleLfo, crackleLfoGain)
+  nodes.push(noise, lp, hp, crackleGain, crackleLfo, crackleLfoGain, hiNoise, hiBp, hiGain, hissLfo, hissLfoGain)
   return nodes
 }
 
-function startLofi(ctx: AudioContext, gain: GainNode): AudioNode[] {
-  const nodes: AudioNode[] = []
-
-  // Warm brown noise base
-  const noise = ctx.createBufferSource()
-  noise.buffer = createNoiseBuffer(ctx, "brown")
-  noise.loop = true
-
-  // Low-pass for warm, muffled quality
-  const lp = ctx.createBiquadFilter()
-  lp.type = "lowpass"
-  lp.frequency.value = 1200
-  lp.Q.value = 0.5
-
-  // Subtle high-shelf cut to reduce harshness
-  const shelf = ctx.createBiquadFilter()
-  shelf.type = "highshelf"
-  shelf.frequency.value = 3000
-  shelf.gain.value = -6
-
-  // Slow LFO on filter for movement
-  const lfo = ctx.createOscillator()
-  lfo.type = "sine"
-  lfo.frequency.value = 0.1
-  const lfoGain = ctx.createGain()
-  lfoGain.gain.value = 200
-  lfo.connect(lfoGain)
-  lfoGain.connect(lp.frequency)
-
-  // Crackle for vinyl feel
-  const crackleGain = ctx.createGain()
-  crackleGain.gain.value = 0.05
-
-  const crackleLfo = ctx.createOscillator()
-  crackleLfo.type = "sawtooth"
-  crackleLfo.frequency.value = 3
-  const crackleLfoGain = ctx.createGain()
-  crackleLfoGain.gain.value = 0.03
-  crackleLfo.connect(crackleLfoGain)
-  crackleLfoGain.connect(crackleGain.gain)
-
-  noise.connect(lp)
-  lp.connect(shelf)
-  shelf.connect(crackleGain)
-  crackleGain.connect(gain)
-
-  noise.start()
-  lfo.start()
-  crackleLfo.start()
-
-  nodes.push(noise, lp, shelf, lfo, lfoGain, crackleGain, crackleLfo, crackleLfoGain)
-  return nodes
+function startLofi(_ctx: AudioContext, _gain: GainNode): AudioNode[] {
+  return []
 }
 
 export function playSound(type: SoundType, volume: number): void {
+  // Lofi uses HTML5 Audio stream instead of Web Audio API
+  if (type === "lofi") {
+    if (lofiAudio) {
+      lofiAudio.volume = volume
+      return
+    }
+    lofiAudio = new Audio("https://live.lofiradio.ru/mp3_128")
+    lofiAudio.volume = volume
+    lofiAudio.loop = true
+    lofiAudio.play().catch(() => {})
+    return
+  }
+
   if (contexts[type]) {
     setVolume(type, volume)
     return
@@ -230,12 +268,19 @@ export function playSound(type: SoundType, volume: number): void {
   if (type === "rain") nodes = startRain(ctx, gain)
   else if (type === "cafe") nodes = startCafe(ctx, gain)
   else if (type === "fire") nodes = startFire(ctx, gain)
-  else if (type === "lofi") nodes = startLofi(ctx, gain)
 
   contexts[type] = { ctx, gain, nodes }
 }
 
 export function stopSound(type: SoundType): void {
+  if (type === "lofi") {
+    if (!lofiAudio) return
+    lofiAudio.pause()
+    lofiAudio.src = ""
+    lofiAudio = null
+    return
+  }
+
   const c = contexts[type]
   if (!c) return
   c.gain.gain.linearRampToValueAtTime(0, c.ctx.currentTime + 0.5)
@@ -249,13 +294,18 @@ export function stopSound(type: SoundType): void {
 }
 
 export function setVolume(type: SoundType, volume: number): void {
+  if (type === "lofi") {
+    if (lofiAudio) lofiAudio.volume = volume
+    return
+  }
+
   const c = contexts[type]
   if (!c) return
   c.gain.gain.linearRampToValueAtTime(volume, c.ctx.currentTime + 0.1)
 }
 
 export function stopAll(): void {
-  (["rain", "cafe", "fire", "lofi"] as SoundType[]).forEach(stopSound)
+  ;(["rain", "cafe", "fire", "lofi"] as SoundType[]).forEach(stopSound)
 }
 
 // ── Alarm / Completion sounds ──────────────────────────────────────────────
@@ -280,8 +330,7 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
 
   switch (type) {
     case "chime": {
-      // Two-note ascending chime (sine + harmonics)
-      const freqs = [523.25, 659.25] // C5, E5
+      const freqs = [523.25, 659.25]
       for (const freq of freqs) {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -297,12 +346,11 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
       break
     }
     case "bell": {
-      // Metallic bell — sine + inharmonic partial
       const osc = ctx.createOscillator()
       const osc2 = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = "sine"; osc.frequency.value = 440
-      osc2.type = "sine"; osc2.frequency.value = 876 // inharmonic partial
+      osc2.type = "sine"; osc2.frequency.value = 876
       osc.connect(gain); osc2.connect(gain); gain.connect(masterGain)
       const t = ctx.currentTime
       gain.gain.setValueAtTime(0.6, t)
@@ -312,7 +360,6 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
       break
     }
     case "ding": {
-      // Single clean ding
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = "sine"; osc.frequency.value = 880
@@ -325,7 +372,6 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
       break
     }
     case "gong": {
-      // Deep gong — multiple low frequencies
       const freqs = [110, 165, 220]
       for (const freq of freqs) {
         const osc = ctx.createOscillator()
@@ -340,7 +386,6 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
       break
     }
     case "whistle": {
-      // Warm triangle-wave whistle
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = "triangle"; osc.frequency.value = 660
@@ -354,6 +399,5 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
     }
   }
 
-  // Close after sound finishes
   setTimeout(() => ctx.close(), 4000)
 }

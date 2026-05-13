@@ -67,7 +67,7 @@ export function TimerTools({
           <Settings2 className="h-5 w-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full sm:w-[400px] p-0 bg-background/80 backdrop-blur-2xl border-white/10 flex flex-col">
+      <SheetContent side="right" className="w-full sm:w-100 p-0 bg-background/80 backdrop-blur-2xl border-white/10 flex flex-col">
         <SheetHeader className="p-6 border-b border-white/10 text-left shrink-0">
           <SheetTitle className="flex items-center gap-2">
             <Settings2 className="h-5 w-5" />

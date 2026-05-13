@@ -11,24 +11,28 @@ import { trpc } from "@/lib/trpc"
 
 function setAuthCookie(token: string) {
   localStorage.setItem("auth_token", token)
+  document.cookie = `auth_token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Strict`
 }
 
 export default function LoginPage() {
   const router = useRouter()
+  const utils = trpc.useUtils()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
 
   const login = trpc.auth.login.useMutation({
     onSuccess: async (data) => {
-      // Set httpOnly cookie via server endpoint (prevents XSS token theft)
-      await fetch("/api/auth/cookie", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: data.token }),
-        credentials: "include",
-      })
       setAuthCookie(data.token)
+      utils.auth.me.setData(undefined, data.user)
+      try {
+        await fetch("/api/auth/cookie", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: data.token }),
+          credentials: "include",
+        })
+      } catch {}
       router.push("/board")
     },
     onError: (err) => {
