@@ -131,6 +131,13 @@ export function TimerDashboard() {
       )}
       {!focusMode && (
         <div className="flex flex-col items-center justify-center gap-14 p-8 min-h-screen">
+          {/* Linked Task Name */}
+          {linkedTask && (
+            <div className="flex items-center gap-2 -mb-10 text-white/60">
+              <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+              <span className="text-sm truncate max-w-60">{linkedTask.title}</span>
+            </div>
+          )}
           {/* Main Timer Display - Huge & Immersive */}
           <div>
             {displayStyle === "circle" ? (
