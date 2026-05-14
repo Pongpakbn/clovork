@@ -44,7 +44,7 @@ export function SessionBadge() {
         variant="ghost"
         size="sm"
         onClick={() => setOpen(true)}
-        className="gap-2 text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-10"
+        className="gap-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-xl h-10"
       >
         <List className="h-4 w-4" />
         {count} session{count !== 1 ? "s" : ""}

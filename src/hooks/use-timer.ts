@@ -68,8 +68,6 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   const completedSessionsRef = useRef(loadCompletedSessions())
   const settingsSyncedRef = useRef(false)
   const prevStreakRef = useRef(0)
-  // Set to true when auto-start should fire after next mode change
-  const [pendingAutoStart, setPendingAutoStart] = useState(false)
   const startTimeRef = useRef<number>(0)
   const baseTimeRef = useRef<number>(0)
   const baseElapsedRef = useRef<number>(0)
@@ -197,10 +195,6 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
       // Clear template override so next session uses settings
       setDurationOverride(null)
       onComplete?.()
-      // Auto-start break if enabled
-      if (settings?.autoStartBreaks) {
-        setPendingAutoStart(true)
-      }
     } else {
       toast.success(`Break complete! Time to work.`)
       sendNotification("Break complete!", "Time to focus again!")
@@ -209,10 +203,6 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
       setElapsed(0)
       // Clear template override so next session uses settings
       setDurationOverride(null)
-      // Auto-start work if enabled
-      if (settings?.autoStartWork) {
-        setPendingAutoStart(true)
-      }
     }
 
     setCurrentSessionId(null)
@@ -296,14 +286,6 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
 
     setIsRunning(true)
   }, [isRunning, getDuration, mode, linkedTaskId, startSession])
-
-  // Trigger auto-start when pending flag is set and timer is stopped
-  useEffect(() => {
-    if (pendingAutoStart && !isRunning) {
-      setPendingAutoStart(false)
-      start()
-    }
-  }, [pendingAutoStart, isRunning, start])
 
   const pause = useCallback(() => {
     setIsRunning(false)

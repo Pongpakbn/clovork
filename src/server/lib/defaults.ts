@@ -3,8 +3,6 @@ export const DEFAULT_SETTINGS = {
   shortBreakDuration: 5,
   longBreakDuration: 15,
   sessionsBeforeLongBreak: 4,
-  autoStartBreaks: false,
-  autoStartWork: false,
   theme: "system" as const,
   timerTheme: "default" as const,
   lofiEnabled: false,

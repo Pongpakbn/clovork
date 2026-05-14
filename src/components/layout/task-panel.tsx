@@ -85,7 +85,7 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
           whileTap={{ scale: 0.95 }}
           className={cn(
             "flex items-center gap-2 px-3 py-2 rounded-xl transition-all",
-            open ? "bg-white/10 text-white" : "text-white/70 hover:text-white hover:bg-white/10"
+            open ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"
           )}
           title="Tasks"
         >
@@ -101,10 +101,10 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
         side="top" 
         align="start" 
         sideOffset={12}
-        className="w-80 p-0 bg-background/80 backdrop-blur-2xl border-white/10 shadow-2xl rounded-2xl overflow-hidden"
+        className="w-80 p-0 bg-background/80 backdrop-blur-2xl border-border shadow-2xl rounded-2xl overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <span className="text-sm font-medium text-foreground/80">Active Tasks</span>
           <span className="text-[10px] text-muted-foreground uppercase tracking-widest">Click to focus</span>
         </div>
@@ -125,7 +125,7 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
                 }}
                 className={cn(
                   "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left text-sm transition-all cursor-pointer group",
-                  isActive ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-white/5"
+                  isActive ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-accent"
                 )}
               >
                 <button
@@ -142,7 +142,7 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
         </div>
 
         {/* Add task input */}
-        <div className="flex items-center gap-2 px-3 py-3 border-t border-white/5 bg-white/5">
+        <div className="flex items-center gap-2 px-3 py-3 border-t border-border bg-muted/50">
           <Plus className="h-4 w-4 text-muted-foreground shrink-0" />
           <input
             ref={inputRef}

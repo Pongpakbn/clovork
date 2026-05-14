@@ -49,8 +49,6 @@ export const settings = sqliteTable("settings", {
   shortBreakDuration: integer("short_break_duration").default(5),
   longBreakDuration: integer("long_break_duration").default(15),
   sessionsBeforeLongBreak: integer("sessions_before_long_break").default(4),
-  autoStartBreaks: integer("auto_start_breaks", { mode: "boolean" }).default(false),
-  autoStartWork: integer("auto_start_work", { mode: "boolean" }).default(false),
   theme: text("theme", { enum: ["light", "dark", "system"] }).default("system").notNull(),
   timerTheme: text("timer_theme", {
     enum: ["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"]

@@ -31,6 +31,7 @@ import {
 import { usePipTimer } from "@/hooks/use-pip-timer"
 import { useFullscreen } from "@/hooks/use-fullscreen"
 import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
+import { getBackgroundUrl } from "@/components/timer/animated-background"
 import { TimerTools } from "@/components/timer/timer-tools"
 import { TaskPanel } from "@/components/layout/task-panel"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
@@ -85,6 +86,8 @@ export function TimerDashboard() {
 
   const linkedTask = tasks.find(t => t.id === linkedTaskId)
 
+  const pipBackgroundUrl = getBackgroundUrl(settings?.backgroundId, settings?.customBackgroundUrl)
+
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported } = useFullscreen()
 
   const { isPipOpen, togglePip, isSupported: pipSupported } = usePipTimer({
@@ -92,6 +95,7 @@ export function TimerDashboard() {
     mode,
     isRunning,
     taskTitle: linkedTask?.title,
+    backgroundUrl: pipBackgroundUrl,
     onStart: start,
     onPause: pause,
     onReset: reset,
@@ -133,11 +137,39 @@ export function TimerDashboard() {
         <div className="flex flex-col items-center justify-center gap-14 p-8 min-h-screen">
           {/* Linked Task Name */}
           {linkedTask && (
-            <div className="flex items-center gap-2 -mb-10 text-white/60">
+            <div className="flex items-center gap-2 -mb-10 text-muted-foreground">
               <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
               <span className="text-sm truncate max-w-60">{linkedTask.title}</span>
             </div>
           )}
+          {/* Mode Selection */}
+          <div className="flex items-center gap-3">
+            {([
+              { key: "work", label: "Focus" },
+              { key: "short_break", label: "Short" },
+              { key: "long_break", label: "Long" },
+            ] as const).map(m => (
+              <Button
+                key={m.key}
+                variant={mode === m.key ? "default" : "outline"}
+                size="sm"
+                className="text-sm rounded-full px-6 py-2 h-9"
+                onClick={() => {
+                  if (isRunning) {
+                    stop()
+                  }
+                  setMode(m.key)
+                  const secs = m.key === "work" ? (settings?.workDuration ?? 25) * 60
+                    : m.key === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60
+                    : (settings?.longBreakDuration ?? 15) * 60
+                  setDuration(secs)
+                }}
+              >
+                {m.label}
+              </Button>
+            ))}
+          </div>
+
           {/* Main Timer Display - Huge & Immersive */}
           <div>
             {displayStyle === "circle" ? (
@@ -165,40 +197,10 @@ export function TimerDashboard() {
           <div className="flex flex-col items-center gap-10">
             <TimerControls
               isRunning={isRunning}
-              isStopwatch={timerStyle === "stopwatch"}
               onStart={start}
               onPause={pause}
               onReset={reset}
-              onSkip={skip}
-              onToggleStyle={() => setTimerStyle(s => s === "countdown" ? "stopwatch" : "countdown")}
             />
-
-            <div className="flex items-center gap-2">
-              {([
-                { key: "work", label: "Focus" },
-                { key: "short_break", label: "Short" },
-                { key: "long_break", label: "Long" },
-              ] as const).map(m => (
-                <Button
-                  key={m.key}
-                  variant={mode === m.key ? "default" : "outline"}
-                  size="sm"
-                  className="text-xs rounded-full px-4"
-                  onClick={() => {
-                    if (isRunning) {
-                      stop()
-                    }
-                    setMode(m.key)
-                    const secs = m.key === "work" ? (settings?.workDuration ?? 25) * 60
-                      : m.key === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60
-                      : (settings?.longBreakDuration ?? 15) * 60
-                    setDuration(secs)
-                  }}
-                >
-                  {m.label}
-                </Button>
-              ))}
-            </div>
           </div>
         </div>
       )}
@@ -206,16 +208,16 @@ export function TimerDashboard() {
       {/* Master Control Pill — bottom right */}
       <div className="fixed bottom-8 right-8 z-40 flex items-center gap-3">
         {/* Navigation Pill */}
-        <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-black/45 backdrop-blur-2xl border border-white/10 shadow-2xl">
-          <TaskPanel 
+        <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
+          <TaskPanel
             linkedTaskId={linkedTaskId}
             onSelectTask={setLinkedTaskId}
           />
-          <div className="w-px h-6 bg-white/10 mx-1" />
+          <div className="w-px h-6 bg-border mx-1" />
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
             onClick={() => router.push("/board")}
             title="Board"
           >
@@ -224,7 +226,7 @@ export function TimerDashboard() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
             onClick={() => router.push("/calendar")}
             title="Calendar"
           >
@@ -233,7 +235,7 @@ export function TimerDashboard() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
             onClick={() => router.push("/stats")}
             title="Stats"
           >
@@ -242,7 +244,7 @@ export function TimerDashboard() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
             onClick={() => router.push("/garden")}
             title="Garden"
           >
@@ -251,7 +253,7 @@ export function TimerDashboard() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+            className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
             onClick={() => router.push("/settings")}
             title="Settings"
           >
@@ -260,24 +262,22 @@ export function TimerDashboard() {
         </div>
 
         {/* Actions Pill */}
-        <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-black/45 backdrop-blur-2xl border border-white/10 shadow-2xl">
+        <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
           <SessionBadge />
-          <div className="w-px h-6 bg-white/10 mx-1" />
+          <div className="w-px h-6 bg-border mx-1" />
           <TimerTools
             muted={muted}
             onToggleMute={() => setMuted(m => !m)}
             displayStyle={displayStyle}
             onToggleDisplayStyle={() => setDisplayStyle(s => s === "circle" ? "flip" : "circle")}
             onOpenBreathing={() => setBreathingOpen(true)}
-            currentTheme={settings?.timerTheme ?? "default"}
-            onThemeChange={(theme) => updateSettings.mutate({ timerTheme: theme as TimerTheme })}
           />
-          <div className="w-px h-6 bg-white/10 mx-1" />
+          <div className="w-px h-6 bg-border mx-1" />
           {fullscreenSupported && (
             <Button
               variant="ghost"
               size="icon"
-              className={`h-10 w-10 rounded-xl transition-all ${isFullscreen ? "text-white bg-white/20" : "text-white/70 hover:text-white hover:bg-white/10"}`}
+              className={`h-10 w-10 rounded-xl transition-all ${isFullscreen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
               onClick={toggleFullscreen}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
@@ -288,7 +288,7 @@ export function TimerDashboard() {
             <Button
               variant="ghost"
               size="icon"
-              className={`h-10 w-10 rounded-xl transition-all ${isPipOpen ? "text-white bg-white/20" : "text-white/70 hover:text-white hover:bg-white/10"}`}
+              className={`h-10 w-10 rounded-xl transition-all ${isPipOpen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
               onClick={togglePip}
               title={isPipOpen ? "Close PIP" : "Picture in Picture"}
             >

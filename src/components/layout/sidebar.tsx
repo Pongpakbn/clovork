@@ -3,10 +3,8 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutGrid, Timer, Settings, BarChart3, LogOut, Leaf, Download, Sun, Moon, Monitor, CalendarDays } from "lucide-react"
+import { LayoutGrid, Timer, Settings, BarChart3, LogOut, Leaf, Download, CalendarDays } from "lucide-react"
 import { useAuth } from "@/components/providers"
-import { useTheme } from "next-themes"
-import { useState, useEffect } from "react"
 
 const navItems = [
   { href: "/board", label: "Board", icon: LayoutGrid },
@@ -81,17 +79,9 @@ interface BeforeInstallPromptEvent extends Event {
 export function Sidebar() {
   const pathname = usePathname()
   const { user, logout } = useAuth()
-  const { theme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => setMounted(true), [])
-
-  const cycleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark")
-  }
 
   return (
-    <header className="h-14 border-b border-white/10 bg-card/80 backdrop-blur-xl flex items-center px-4 shrink-0">
+    <header className="h-14 border-b border-border bg-card/80 backdrop-blur-xl flex items-center px-4 shrink-0">
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-bold text-primary">Poromodo</h1>
       </div>
@@ -119,15 +109,6 @@ export function Sidebar() {
 
       <div className="flex items-center gap-2">
         <InstallButton />
-        {mounted && (
-          <button
-            onClick={cycleTheme}
-            className="flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-            title={theme === "dark" ? "Switch to light" : "Switch to dark"}
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-        )}
         <span className="text-sm text-muted-foreground hidden sm:inline">{user?.name ?? user?.email}</span>
         <button
           onClick={logout}
