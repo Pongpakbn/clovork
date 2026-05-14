@@ -1,7 +1,6 @@
 "use client"
 
-import { LayoutGrid, Timer, BarChart3, Leaf, CalendarDays, Sun, Moon, Settings, LogOut, Download } from "lucide-react"
-import { useTheme } from "next-themes"
+import { LayoutGrid, Timer, BarChart3, Leaf, CalendarDays, Settings, LogOut, Download } from "lucide-react"
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import { useAuth } from "@/components/providers"
@@ -70,15 +69,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function Dock({ activePage, onPageChange }: DockProps) {
-  const { theme, setTheme } = useTheme()
   const { logout } = useAuth()
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => setMounted(true), [])
-
-  const cycleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark")
-  }
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -86,7 +77,7 @@ export function Dock({ activePage, onPageChange }: DockProps) {
       <motion.div 
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 px-3 py-2 rounded-2xl bg-background/60 backdrop-blur-2xl border border-white/10 shadow-2xl"
+        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 px-3 py-2 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl"
       >
         {dockItems.map(({ id, label, icon: Icon }) => {
           const isActive = activePage === id
@@ -99,7 +90,7 @@ export function Dock({ activePage, onPageChange }: DockProps) {
                     relative flex items-center justify-center h-10 w-10 rounded-xl transition-all duration-300
                     ${isActive
                       ? "bg-primary/20 text-primary ring-1 ring-primary/30"
-                      : "text-muted-foreground hover:text-foreground hover:bg-white/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-accent"
                     }
                   `}
                 >
@@ -142,16 +133,7 @@ export function Dock({ activePage, onPageChange }: DockProps) {
       </motion.div>
 
       {/* Corner controls — top right */}
-      <div className="fixed top-6 right-6 z-40 flex items-center gap-2 p-1 rounded-2xl bg-background/40 backdrop-blur-md border border-white/5 shadow-sm">
-        {mounted && (
-          <button
-            onClick={cycleTheme}
-            className="flex items-center justify-center h-9 w-9 rounded-xl text-foreground/50 hover:text-foreground/80 hover:bg-foreground/5 transition-all"
-            title={theme === "dark" ? "Switch to light" : "Switch to dark"}
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-        )}
+      <div className="fixed top-6 right-6 z-40 flex items-center gap-2 p-1 rounded-2xl bg-background/40 backdrop-blur-md border border-border/50 shadow-sm">
         <InstallButton />
         <button
           onClick={logout}

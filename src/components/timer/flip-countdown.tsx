@@ -36,8 +36,7 @@ export function FlipCountdown({
   const targetSeconds = isStopwatch ? elapsed : timeRemaining
   const targetDate = Date.now() + targetSeconds * 1000
 
-  const isDark = !["sakura"].includes(theme)
-  const digitTextColor = isDark ? "#ffffff" : "#1a1a2e"
+  const digitTextColor = !["sakura"].includes(theme) ? "#ffffff" : "#1a1a2e"
 
   return (
     <FlipClockCountdown

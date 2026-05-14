@@ -105,7 +105,7 @@ export function QuickCaptureButton({ onOpenChange, forceOpen }: QuickCaptureButt
         <motion.button
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
-          className="flex h-10 w-10 items-center justify-center rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-all"
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
           aria-label="Quick capture"
           title="Quick Capture"
         >
@@ -116,7 +116,7 @@ export function QuickCaptureButton({ onOpenChange, forceOpen }: QuickCaptureButt
         side="top"
         align="end"
         sideOffset={12}
-        className="w-80 p-0 bg-background/80 backdrop-blur-2xl border-white/10 shadow-2xl rounded-2xl overflow-hidden"
+        className="w-80 p-0 bg-background/80 backdrop-blur-2xl border-border shadow-2xl rounded-2xl overflow-hidden"
       >
         <div className="p-4">
           <p className="text-xs font-medium text-muted-foreground mb-3">

@@ -17,7 +17,6 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
   const [isFlipping, setIsFlipping] = useState(false)
   const [bottomValue, setBottomValue] = useState(value)
 
-  // Themed styles with defaults
   const digitBg = theme?.digitBg ?? "linear-gradient(to bottom, #2a2a3a 0%, #1a1a2a 100%)"
   const digitColor = theme?.digitColor ?? "#eee"
   const divider = theme?.divider ?? "rgba(0,0,0,0.6)"
@@ -28,7 +27,6 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
   useEffect(() => {
     if (value !== prevValueRef.current) {
       setIsFlipping(true)
-      // Bottom card shows the new value immediately (revealed when top card flips down)
       setBottomValue(value)
 
       const controls = animate(rotateX, [0, -90, 0], {
@@ -49,12 +47,10 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
     }
   }, [value])
 
-  // Shadow: max at -45deg (middle of flip), zero at start/end
   const shadowOpacity = useMotionValue(0)
   useEffect(() => {
     if (isFlipping) {
       const sub = rotateX.on("change", (v) => {
-        // Opacity peaks at -45deg (middle of flip)
         const progress = Math.abs(v) / 45
         shadowOpacity.set(Math.min(progress, 1) * 0.6)
       })
@@ -78,7 +74,6 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
       className={cn("relative w-16 h-24", className)}
       style={{ perspective: 400 }}
     >
-      {/* Shadow cast by the flipping top card */}
       <motion.div
         className="pointer-events-none absolute left-2 right-2"
         style={{
@@ -93,7 +88,7 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
         }}
       />
 
-      {/* Top half — flips DOWN (hinge at top edge) */}
+      {/* Top half — flips DOWN */}
       <motion.div
         className="absolute left-0 right-0 top-0 overflow-hidden"
         style={{
@@ -114,14 +109,12 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
             borderRadius: "0.125em 0.125em 0 0",
           }}
         >
-          {/* Front face of flipping top card */}
           <span
             className="text-5xl font-bold font-mono select-none leading-none pt-0.5"
             style={{ color: digitColor }}
           >
             {prevValueRef.current}
           </span>
-          {/* Sheen on top card */}
           <div
             className="pointer-events-none absolute inset-0 rounded"
             style={sheenStyle}
@@ -147,7 +140,6 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
         >
           {bottomValue}
         </span>
-        {/* Bottom shadow on bottom card */}
         <div
           className="pointer-events-none absolute inset-0 rounded"
           style={shadowStyle}
@@ -164,7 +156,7 @@ export function FlipDigit({ value, className, theme }: FlipDigitProps) {
         }}
       />
 
-      {/* Top sheen overlay on the whole card */}
+      {/* Top sheen overlay */}
       <div
         className="pointer-events-none absolute left-0 right-0 top-0 h-1/2 rounded-t"
         style={{

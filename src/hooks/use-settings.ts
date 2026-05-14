@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
-import type { TimerTheme } from "@/lib/themes"
 import type { AlarmType } from "@/lib/audio"
 
 export function useSettings() {
@@ -53,9 +52,6 @@ export function useSettings() {
   const [shortBreak, setShortBreak] = useState(5)
   const [longBreak, setLongBreak] = useState(15)
   const [sessionsBeforeLongBreak, setSessionsBeforeLongBreak] = useState(4)
-  const [autoStartBreaks, setAutoStartBreaks] = useState(false)
-  const [autoStartWork, setAutoStartWork] = useState(false)
-  const [timerTheme, setTimerTheme] = useState<TimerTheme>("default")
   const [dailyGoal, setDailyGoal] = useState(8)
   const [weeklyGoal, setWeeklyGoal] = useState(40)
   const [alarmSound, setAlarmSound] = useState<AlarmType>("chime")
@@ -71,9 +67,6 @@ export function useSettings() {
       setShortBreak(settings.shortBreakDuration ?? 5)
       setLongBreak(settings.longBreakDuration ?? 15)
       setSessionsBeforeLongBreak(settings.sessionsBeforeLongBreak ?? 4)
-      setAutoStartBreaks(settings.autoStartBreaks ?? false)
-      setAutoStartWork(settings.autoStartWork ?? false)
-      setTimerTheme((settings.timerTheme ?? "default") as TimerTheme)
       setDailyGoal(settings.dailyPomodoroGoal ?? 8)
       setWeeklyGoal(settings.weeklyPomodoroGoal ?? 40)
       setAlarmSound((settings.alarmSound ?? "chime") as AlarmType)
@@ -129,15 +122,9 @@ export function useSettings() {
     // Timer
     durationSliders,
     goalSliders,
-    autoStartBreaks,
-    autoStartWork,
-    setAutoStartBreaks: (v: boolean) => { setAutoStartBreaks(v); updateSettings.mutate({ autoStartBreaks: v }) },
-    setAutoStartWork: (v: boolean) => { setAutoStartWork(v); updateSettings.mutate({ autoStartWork: v }) },
     debouncedUpdate,
 
     // Appearance
-    timerTheme,
-    setTimerTheme: (v: TimerTheme) => { setTimerTheme(v); updateSettings.mutate({ timerTheme: v }) },
     alarmSound,
     setAlarmSound: (v: AlarmType) => { setAlarmSound(v); updateSettings.mutate({ alarmSound: v }) },
     backgroundId,

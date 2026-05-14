@@ -1,34 +1,20 @@
 "use client"
 
 import { useState, useRef } from "react"
-import { useTheme } from "next-themes"
 import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
-import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
-import { type TimerTheme } from "@/lib/themes"
 import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
 import { Play, Download, Upload } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
 
-const TIMER_THEMES: { id: TimerTheme; name: string; preview: string }[] = [
-  { id: "default", name: "Default", preview: "bg-primary" },
-  { id: "seasonal", name: "Seasonal", preview: "bg-gradient-to-r from-pink-400 via-orange-400 to-blue-400" },
-  { id: "midnight", name: "Midnight", preview: "bg-violet-500" },
-  { id: "sakura", name: "Sakura", preview: "bg-pink-400" },
-  { id: "forest", name: "Forest", preview: "bg-green-500" },
-  { id: "ocean", name: "Ocean", preview: "bg-blue-400" },
-  { id: "sunset", name: "Sunset", preview: "bg-orange-400" },
-]
-
 type Tab = "timer" | "appearance" | "data"
 
 export default function SettingsPage() {
-  const { theme, setTheme } = useTheme()
   const [tab, setTab] = useState<Tab>("timer")
   const fileInputRef = useRef<HTMLInputElement>(null)
   const s = useSettings()
@@ -91,19 +77,6 @@ export default function SettingsPage() {
               ))}
             </div>
 
-            <Separator />
-
-            <div className="space-y-3">
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Auto-start</h3>
-              <div className="flex items-center justify-between">
-                <Label className="text-sm">Auto-start breaks</Label>
-                <Switch checked={s.autoStartBreaks} onCheckedChange={s.setAutoStartBreaks} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="text-sm">Auto-start work</Label>
-                <Switch checked={s.autoStartWork} onCheckedChange={s.setAutoStartWork} />
-              </div>
-            </div>
           </CardContent>
         </Card>
       )}
@@ -113,27 +86,6 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <Card>
             <CardContent className="pt-5 space-y-5">
-              <div className="space-y-3">
-                <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Timer Style</h3>
-                <div className="grid grid-cols-4 gap-2">
-                  {TIMER_THEMES.map(t => (
-                    <button
-                      key={t.id}
-                      onClick={() => { s.setTimerTheme(t.id) }}
-                      className={cn(
-                        "flex flex-col items-center gap-1.5 p-2.5 rounded-lg border-2 transition-all",
-                        s.timerTheme === t.id ? "border-primary" : "border-border hover:border-primary/50"
-                      )}
-                    >
-                      <div className={cn("w-8 h-8 rounded-full", t.preview)} />
-                      <span className="text-xs">{t.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <Separator />
-
               <div className="space-y-3">
                 <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Alert Sound</h3>
                 <div className="grid grid-cols-3 gap-2">
@@ -234,24 +186,6 @@ export default function SettingsPage() {
                   </div>
                 </>
               )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">Theme</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Also available in the top-right corner</p>
-                </div>
-                <div className="flex gap-1">
-                  {(["light", "dark", "system"] as const).map(t => (
-                    <Button key={t} variant={theme === t ? "default" : "outline"} size="sm" className="text-xs h-8 px-3" onClick={() => setTheme(t)}>
-                      {t.charAt(0).toUpperCase() + t.slice(1)}
-                    </Button>
-                  ))}
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>
