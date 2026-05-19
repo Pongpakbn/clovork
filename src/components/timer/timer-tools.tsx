@@ -20,6 +20,7 @@ import { SoundMixer } from "./sound-mixer"
 import { DailyQuote } from "./daily-quote"
 import { DailyGoal } from "./daily-goal"
 import { StreakDisplay } from "./streak-display"
+import { DailyPlan } from "./daily-plan"
 
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { trpc } from "@/lib/trpc"
@@ -61,6 +62,9 @@ export function TimerTools({
 
         <ScrollArea className="flex-1">
           <div className="p-6 space-y-8 pb-20">
+            {/* Daily Plan */}
+            <DailyPlan />
+
             {/* Quick Stats Section */}
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-muted/50 rounded-2xl p-4 border border-border">

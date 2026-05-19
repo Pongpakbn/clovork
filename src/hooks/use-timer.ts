@@ -6,10 +6,10 @@ import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
 
 export type TimerMode = "work" | "short_break" | "long_break"
-type TimerStyle = "countdown" | "stopwatch"
 
 interface UseTimerOptions {
   onComplete?: () => void
+  onSessionComplete?: (sessionId: string) => void
 }
 
 const COMPLETED_SESSIONS_KEY = "poromodo_completed_sessions"
@@ -43,7 +43,7 @@ function sendNotification(title: string, body: string) {
   }
 }
 
-export function useTimer({ onComplete }: UseTimerOptions = {}) {
+export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}) {
   const utils = trpc.useUtils()
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
@@ -56,7 +56,6 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
   const { data: streakData } = trpc.stats.getStreak.useQuery()
 
   const [mode, setMode] = useState<TimerMode>("work")
-  const [timerStyle, setTimerStyle] = useState<TimerStyle>("countdown")
   const [timeRemaining, setTimeRemaining] = useState(25 * 60)
   // Override duration set by template (overrides settings-derived duration while set)
   const [durationOverride, setDurationOverride] = useState<number | null>(null)
@@ -205,6 +204,9 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
       setDurationOverride(null)
     }
 
+    if (currentSessionId && onSessionComplete) {
+      onSessionComplete(currentSessionId)
+    }
     setCurrentSessionId(null)
     completingRef.current = false
   }, [
@@ -216,6 +218,7 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     getDuration,
     settings,
     onComplete,
+    onSessionComplete,
   ])
 
   // Reset completion guard when starting a new session
@@ -239,16 +242,12 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
         const now = Date.now()
         const deltaSeconds = Math.floor((now - startTimeRef.current) / 1000)
 
-        if (timerStyle === "countdown") {
-          const nextRemaining = baseTimeRef.current - deltaSeconds
-          if (nextRemaining <= 0) {
-            setTimeRemaining(0)
-            handleComplete()
-          } else {
-            setTimeRemaining(nextRemaining)
-          }
+        const nextRemaining = baseTimeRef.current - deltaSeconds
+        if (nextRemaining <= 0) {
+          setTimeRemaining(0)
+          handleComplete()
         } else {
-          setElapsed(baseElapsedRef.current + deltaSeconds)
+          setTimeRemaining(nextRemaining)
         }
       }, 250)
     } else {
@@ -257,9 +256,9 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     }
 
     return clearTimer
-  }, [isRunning, clearTimer, handleComplete, timerStyle])
+  }, [isRunning, clearTimer, handleComplete])
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (taskIdOverride?: string) => {
     if (isRunning) return
 
     // Request notification permission on first timer start
@@ -268,10 +267,11 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     }
 
     const duration = getDuration(mode)
+    const effectiveTaskId = taskIdOverride ?? linkedTaskId
 
     try {
       const result = await startSession.mutateAsync({
-        taskId: linkedTaskId ?? undefined,
+        taskId: effectiveTaskId ?? undefined,
         type: mode,
         durationMinutes: Math.ceil(duration / 60),
       })
@@ -327,8 +327,6 @@ export function useTimer({ onComplete }: UseTimerOptions = {}) {
     timeRemaining,
     elapsed,
     mode,
-    timerStyle,
-    setTimerStyle,
     setMode,
     setDuration: setDurationOverride,
     isRunning,

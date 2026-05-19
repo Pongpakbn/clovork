@@ -50,6 +50,23 @@ export function Providers({ children }: { children: React.ReactNode }) {
     enabled: mounted,
   })
 
+  const { data: settings } = trpc.settings.get.useQuery(undefined, {
+    staleTime: 60_000,
+    enabled: mounted,
+  })
+
+  useEffect(() => {
+    if (!settings) return
+    const theme = settings.theme ?? "dark"
+    localStorage.setItem("poromodo_theme", theme)
+    if (theme === "system") {
+      const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+      document.documentElement.className = isDark ? "dark" : "light"
+    } else {
+      document.documentElement.className = theme
+    }
+  }, [settings])
+
   useEffect(() => {
     if (isError) {
       console.error("[auth] Failed to fetch user session")

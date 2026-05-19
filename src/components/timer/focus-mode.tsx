@@ -18,7 +18,6 @@ interface FocusModeProps {
   isRunning: boolean
   taskTitle?: string | null
   theme?: string
-  isStopwatch?: boolean
   backgroundId?: string | null
   customBackgroundUrl?: string | null
   elapsed?: number
@@ -26,7 +25,6 @@ interface FocusModeProps {
   onPause: () => void
   onReset: () => void
   onSkip: () => void
-  onToggleStyle?: () => void
   muted?: boolean
   onToggleMute?: () => void
 }
@@ -50,7 +48,6 @@ export function FocusMode({
   totalTime,
   mode,
   isRunning,
-  isStopwatch = false,
   taskTitle,
   theme = "default",
   backgroundId,
@@ -60,7 +57,6 @@ export function FocusMode({
   onPause,
   onReset,
   onSkip,
-  onToggleStyle,
   muted = false,
   onToggleMute,
 }: FocusModeProps) {
@@ -109,8 +105,6 @@ export function FocusMode({
         timeRemaining={timeRemaining}
         totalTime={totalTime}
         mode={mode}
-        isStopwatch={isStopwatch}
-        elapsed={elapsed}
         theme={theme as "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset"}
       />
 

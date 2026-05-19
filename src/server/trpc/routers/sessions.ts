@@ -87,6 +87,18 @@ export const sessionsRouter = router({
       return ctx.db.select().from(sessions).where(eq(sessions.id, input.id)).get()
     }),
 
+  addNote: protectedProcedure
+    .input(z.object({
+      id: z.string(),
+      note: z.string().max(500).optional(),
+      mood: z.string().max(10).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      return ctx.db.update(sessions)
+        .set({ note: input.note, mood: input.mood })
+        .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
+    }),
+
   list: protectedProcedure
     .input(z.object({
       taskId: z.string().optional(),

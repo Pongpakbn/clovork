@@ -7,9 +7,8 @@ import { BadgeGrid } from "@/components/achievements/badge-grid"
 import { CalendarView } from "@/components/stats/calendar-view"
 import { WeeklyReview } from "@/components/stats/weekly-review"
 import { format } from "date-fns"
-import { Flame, Clock, Target, Download, ChevronLeft, ChevronRight } from "lucide-react"
+import { Flame, Clock, Target, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { toast } from "sonner"
 
 type Tab = "week" | "month" | "year"
 
@@ -32,20 +31,6 @@ export default function StatsPage() {
   const { data: streakData } = trpc.stats.getStreak.useQuery()
   const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
 
-  const exportCSV = trpc.sessions.exportCSV.useMutation({
-    onSuccess: ({ csv }) => {
-      const blob = new Blob([csv], { type: "text/csv" })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `poromodo-sessions-${format(new Date(), "yyyy-MM-dd")}.csv`
-      a.click()
-      URL.revokeObjectURL(url)
-      toast.success("CSV exported")
-    },
-    onError: () => toast.error("Export failed"),
-  })
-
   const weekTotal = week.reduce((acc, day) => acc + (day.totalPomodoros ?? 0), 0)
   const monthTotal = monthData.reduce((acc, d) => acc + (d.totalPomodoros ?? 0), 0)
   const yearTotal = yearData.reduce((acc, d) => acc + (d.totalPomodoros ?? 0), 0)
@@ -57,8 +42,8 @@ export default function StatsPage() {
 
   return (
     <div className="space-y-4">
-      {/* Export + Tab switcher */}
-      <div className="flex items-center justify-between">
+      {/* Tab switcher */}
+      <div className="flex items-center">
         <div className="flex gap-1 bg-muted rounded-lg p-1">
           {([["week", "7 Days"], ["month", "Month"], ["year", "Year"]] as const).map(([t, label]) => (
             <button
@@ -72,16 +57,6 @@ export default function StatsPage() {
             </button>
           ))}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-xs h-7 gap-1"
-          onClick={() => exportCSV.mutate()}
-          disabled={exportCSV.isPending}
-        >
-          <Download className="h-3 w-3" />
-          CSV
-        </Button>
       </div>
 
       {/* Summary cards */}

@@ -41,6 +41,40 @@ export default function SettingsPage() {
       {tab === "timer" && (
         <Card>
           <CardContent className="pt-5 space-y-5">
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Preset</h3>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { label: "Classic", desc: "25/5/15", work: 25, short: 5, long: 15, sessions: 4 },
+                  { label: "Sprint", desc: "15/3/10", work: 15, short: 3, long: 10, sessions: 3 },
+                  { label: "Deep Work", desc: "50/10/20", work: 50, short: 10, long: 20, sessions: 2 },
+                ] as const).map(p => {
+                  const isActive = s.durationSliders[0].value === p.work && s.durationSliders[1].value === p.short && s.durationSliders[2].value === p.long
+                  return (
+                    <button
+                      key={p.label}
+                      onClick={() => {
+                        s.durationSliders.forEach(sl => {
+                          const map: Record<string, number> = { workDuration: p.work, shortBreakDuration: p.short, longBreakDuration: p.long, sessionsBeforeLongBreak: p.sessions }
+                          const v = map[sl.key]
+                          if (v != null) { sl.setter(v); s.debouncedUpdate(sl.key, v) }
+                        })
+                      }}
+                      className={cn(
+                        "flex flex-col items-center gap-0.5 p-2.5 rounded-lg border-2 transition-all text-xs",
+                        isActive ? "border-primary" : "border-border hover:border-primary/50"
+                      )}
+                    >
+                      <span className="font-medium">{p.label}</span>
+                      <span className="text-muted-foreground">{p.desc}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <Separator />
+
             <div className="space-y-4">
               <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Durations</h3>
               {s.durationSliders.map(sl => (
@@ -103,6 +137,27 @@ export default function SettingsPage() {
                     </button>
                   ))}
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-5 space-y-3">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Theme</h3>
+              <div className="grid grid-cols-3 gap-2">
+                {(["light", "dark", "system"] as const).map(t => (
+                  <button
+                    key={t}
+                    onClick={() => s.setTheme(t)}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 p-2.5 rounded-lg border-2 transition-all text-xs capitalize",
+                      s.theme === t ? "border-primary" : "border-border hover:border-primary/50"
+                    )}
+                  >
+                    {t === "light" ? "☀️" : t === "dark" ? "🌙" : "💻"}
+                    {t}
+                  </button>
+                ))}
               </div>
             </CardContent>
           </Card>
