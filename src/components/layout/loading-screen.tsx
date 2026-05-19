@@ -3,7 +3,7 @@ import { motion } from "framer-motion"
 
 export function LoadingScreen() {
   return (
-    <div className="fixed inset-0 z-100lex flex-col items-center justify-center bg-background">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background">
       <motion.div
         animate={{
           scale: [1, 1.2, 1],

@@ -8,8 +8,6 @@ interface FlipTimerProps {
   timeRemaining: number
   totalTime: number
   mode: "work" | "short_break" | "long_break"
-  isStopwatch?: boolean
-  elapsed?: number
   theme?: TimerTheme
 }
 
@@ -17,28 +15,16 @@ export function FlipTimer({
   timeRemaining,
   totalTime,
   mode,
-  isStopwatch = false,
-  elapsed = 0,
   theme = "default",
 }: FlipTimerProps) {
-  const displayMinutes = isStopwatch
-    ? Math.floor(elapsed / 60)
-    : Math.floor(timeRemaining / 60)
-  const displaySeconds = isStopwatch
-    ? elapsed % 60
-    : timeRemaining % 60
+  const displayMinutes = Math.floor(timeRemaining / 60)
+  const displaySeconds = timeRemaining % 60
 
   const themeColors = timerThemes[theme]
 
   const modeLabels: Record<string, string> = {
     work: "Focus Time",
     short_break: "Short Break",
-    long_break: "Long Break",
-  }
-
-  const stopwatchLabel: Record<string, string> = {
-    work: "Focusing",
-    short_break: "Break",
     long_break: "Long Break",
   }
 
@@ -60,7 +46,7 @@ export function FlipTimer({
           themeColors.label
         )}
       >
-        {isStopwatch ? stopwatchLabel[mode] : modeLabels[mode]}
+        {modeLabels[mode]}
       </span>
 
       <div className="flex items-center gap-2">

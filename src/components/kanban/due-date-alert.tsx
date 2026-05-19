@@ -10,7 +10,7 @@ export function DueDateAlert() {
   const { data: columns = [] } = trpc.columns.list.useQuery()
 
   const doneColumnIds = useMemo(() =>
-    new Set(columns.filter(c => c.title.toLowerCase() === "done").map(c => c.id)),
+    new Set(columns.filter(c => ["done", "completed", "finished"].includes(c.title.toLowerCase())).map(c => c.id)),
     [columns]
   )
 
@@ -35,7 +35,7 @@ export function DueDateAlert() {
             {overdueTasks.length} task{overdueTasks.length > 1 ? "s" : ""} due soon or overdue
           </p>
           <div className="mt-1 space-y-0.5">
-            {overdueTasks.slice(3).map(t => (
+            {overdueTasks.slice(0, 3).map(t => (
               <p key={t.id} className="text-xs text-muted-foreground truncate">
                 {t.title} — due {t.dueDate}
               </p>

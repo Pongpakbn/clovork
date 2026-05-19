@@ -1,26 +1,21 @@
 "use client"
 
-import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useMemo, useCallback } from "react"
+import { useRouter } from "next/navigation"
 import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { trpc } from "@/lib/trpc"
+
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipCountdown } from "@/components/timer/flip-countdown"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { SessionBadge } from "@/components/timer/session-badge"
 import { Greeting } from "@/components/layout/greeting"
-import type { TimerMode } from "@/hooks/use-timer"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   Maximize2,
-  Volume2,
-  VolumeX,
-  Wind,
-  FlipHorizontal,
-  Zap,
   PictureInPicture2,
   LayoutGrid,
   CalendarDays,
@@ -34,6 +29,9 @@ import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
 import { getBackgroundUrl } from "@/components/timer/animated-background"
 import { TimerTools } from "@/components/timer/timer-tools"
 import { TaskPanel } from "@/components/layout/task-panel"
+import { TaskPromptDialog } from "@/components/timer/task-prompt-dialog"
+import { SessionNoteDialog } from "@/components/timer/session-note-dialog"
+import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
@@ -47,14 +45,14 @@ export function TimerDashboard() {
   const [muted, setMuted] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
   const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">("circle")
+  const [taskPromptOpen, setTaskPromptOpen] = useState(false)
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false)
+  const [completedSessionId, setCompletedSessionId] = useState<string | null>(null)
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
   })
-  const utils = trpc.useUtils()
-  const updateSettings = trpc.settings.update.useMutation({
-    onSuccess: () => utils.settings.get.invalidate(),
-  })
+
   const { data: tasksData } = trpc.tasks.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
   const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
@@ -65,8 +63,6 @@ export function TimerDashboard() {
     timeRemaining,
     elapsed,
     mode,
-    timerStyle,
-    setTimerStyle,
     setMode,
     setDuration,
     isRunning,
@@ -77,7 +73,12 @@ export function TimerDashboard() {
     reset,
     skip,
     stop,
-  } = useTimer()
+  } = useTimer({
+    onSessionComplete: (sessionId) => {
+      setCompletedSessionId(sessionId)
+      setNoteDialogOpen(true)
+    }
+  })
 
   const totalTime =
     mode === "work" ? (settings?.workDuration ?? 25) * 60 :
@@ -90,20 +91,35 @@ export function TimerDashboard() {
 
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported } = useFullscreen()
 
+  // Define handleStart before hooks that use it
+  const handleStart = useCallback(() => {
+    if (mode === "work" && !linkedTaskId && !isRunning) {
+      setTaskPromptOpen(true)
+    } else {
+      start()
+    }
+  }, [mode, linkedTaskId, isRunning, start])
+
+  const handleSelectTaskAndStart = useCallback((taskId: string) => {
+    setLinkedTaskId(taskId)
+    setTaskPromptOpen(false)
+    start(taskId)
+  }, [setLinkedTaskId, start])
+
   const { isPipOpen, togglePip, isSupported: pipSupported } = usePipTimer({
     timeRemaining,
     mode,
     isRunning,
     taskTitle: linkedTask?.title,
     backgroundUrl: pipBackgroundUrl,
-    onStart: start,
+    onStart: handleStart,
     onPause: pause,
     onReset: reset,
     onSkip: skip,
   })
 
   useKeyboardShortcuts({
-    onStart: isRunning ? pause : start,
+    onStart: isRunning ? pause : handleStart,
     onReset: reset,
     onSkip: skip,
     onToggleFocus: () => setFocusMode(f => !f),
@@ -133,6 +149,14 @@ export function TimerDashboard() {
           <Greeting />
         </div>
       )}
+
+      {/* Break Suggestions - top right during break */}
+      {!focusMode && mode !== "work" && (
+        <div className="fixed top-8 right-8 z-30">
+          <BreakSuggestions mode={mode as "short_break" | "long_break"} />
+        </div>
+      )}
+
       {!focusMode && (
         <div className="flex flex-col items-center justify-center gap-14 p-8 min-h-screen">
           {/* Linked Task Name */}
@@ -145,9 +169,9 @@ export function TimerDashboard() {
           {/* Mode Selection */}
           <div className="flex items-center gap-3">
             {([
-              { key: "work", label: "Focus" },
-              { key: "short_break", label: "Short" },
-              { key: "long_break", label: "Long" },
+              { key: "work", label: "Focus", mins: settings?.workDuration ?? 25 },
+              { key: "short_break", label: "Short", mins: settings?.shortBreakDuration ?? 5 },
+              { key: "long_break", label: "Long", mins: settings?.longBreakDuration ?? 15 },
             ] as const).map(m => (
               <Button
                 key={m.key}
@@ -165,10 +189,11 @@ export function TimerDashboard() {
                   setDuration(secs)
                 }}
               >
-                {m.label}
+                {m.label} {m.mins}m
               </Button>
             ))}
           </div>
+
 
           {/* Main Timer Display - Huge & Immersive */}
           <div>
@@ -177,7 +202,6 @@ export function TimerDashboard() {
                 timeRemaining={timeRemaining}
                 totalTime={totalTime}
                 mode={mode}
-                isStopwatch={timerStyle === "stopwatch"}
                 elapsed={elapsed}
                 theme={effectiveTheme}
               />
@@ -186,18 +210,19 @@ export function TimerDashboard() {
                 timeRemaining={timeRemaining}
                 totalTime={totalTime}
                 mode={mode}
-                isStopwatch={timerStyle === "stopwatch"}
                 elapsed={elapsed}
                 theme={effectiveTheme}
+                isRunning={isRunning}
               />
             )}
           </div>
+
 
           {/* Controls - Minimal & Modern */}
           <div className="flex flex-col items-center gap-10">
             <TimerControls
               isRunning={isRunning}
-              onStart={start}
+              onStart={handleStart}
               onPause={pause}
               onReset={reset}
             />
@@ -307,17 +332,15 @@ export function TimerDashboard() {
         totalTime={totalTime}
         mode={mode}
         isRunning={isRunning}
-        isStopwatch={timerStyle === "stopwatch"}
         taskTitle={linkedTask?.title}
         theme={effectiveTheme}
         backgroundId={settings?.backgroundId}
         customBackgroundUrl={settings?.customBackgroundUrl}
         elapsed={elapsed}
-        onStart={start}
+        onStart={handleStart}
         onPause={pause}
         onReset={reset}
         onSkip={skip}
-        onToggleStyle={() => setTimerStyle(s => s === "countdown" ? "stopwatch" : "countdown")}
         muted={muted}
         onToggleMute={() => setMuted(m => !m)}
       />
@@ -332,6 +355,19 @@ export function TimerDashboard() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <TaskPromptDialog
+        open={taskPromptOpen}
+        onClose={() => setTaskPromptOpen(false)}
+        onSelectTask={handleSelectTaskAndStart}
+        onStartWithout={() => { setTaskPromptOpen(false); start() }}
+      />
+
+      <SessionNoteDialog
+        open={noteDialogOpen}
+        onClose={() => setNoteDialogOpen(false)}
+        sessionId={completedSessionId}
+      />
     </div>
   )
 }

@@ -36,6 +36,8 @@ export const sessions = sqliteTable("sessions", {
   startedAt: integer("started_at", { mode: "timestamp" }).notNull(),
   completedAt: integer("completed_at", { mode: "timestamp" }),
   completed: integer("completed", { mode: "boolean" }).default(false).notNull(),
+  note: text("note"),
+  mood: text("mood"),
 }, (table) => [
   index("sessions_user_id_idx").on(table.userId),
   index("sessions_task_id_idx").on(table.taskId),

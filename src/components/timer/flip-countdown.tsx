@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import FlipClockCountdown from "@leenguyen/react-flip-clock-countdown"
 import "@leenguyen/react-flip-clock-countdown/dist/index.css"
 import { type TimerTheme } from "@/lib/themes"
@@ -8,9 +9,9 @@ interface FlipCountdownProps {
   timeRemaining: number
   totalTime: number
   mode: "work" | "short_break" | "long_break"
-  isStopwatch?: boolean
   elapsed?: number
   theme?: TimerTheme
+  isRunning?: boolean
 }
 
 const THEME_ACCENT_MAP: Record<string, { bg: string; digit: string; label: string; separator: string }> = {
@@ -27,14 +28,27 @@ export function FlipCountdown({
   timeRemaining,
   totalTime,
   mode,
-  isStopwatch = false,
   elapsed = 0,
   theme = "default",
+  isRunning = true,
 }: FlipCountdownProps) {
+  const [mounted, setMounted] = useState(false)
+  const [, setTick] = useState(0)
+
+  useEffect(() => { setMounted(true) }, [])
+
+  // Keep target date in sync when paused so the internal countdown doesn't drift
+  useEffect(() => {
+    if (isRunning) return
+    const id = setInterval(() => setTick(t => t + 1), 250)
+    return () => clearInterval(id)
+  }, [isRunning])
+
+  if (!mounted) return null
+
   const accent = THEME_ACCENT_MAP[theme] ?? THEME_ACCENT_MAP.default
 
-  const targetSeconds = isStopwatch ? elapsed : timeRemaining
-  const targetDate = Date.now() + targetSeconds * 1000
+  const targetDate = Date.now() + timeRemaining * 1000
 
   const digitTextColor = !["sakura"].includes(theme) ? "#ffffff" : "#1a1a2e"
 

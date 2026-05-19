@@ -1,7 +1,7 @@
 "use client"
 
 import { useAuth } from "@/components/providers"
-import { QuickCaptureButton } from "@/components/kanban/quick-capture"
+
 import { Onboarding, isOnboarded } from "@/components/onboarding"
 import { AnimatedBackground } from "@/components/timer/animated-background"
 import { TimerDashboard } from "@/components/timer/timer-dashboard"
@@ -12,9 +12,10 @@ import { LoadingScreen } from "@/components/layout/loading-screen"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
-import { LayoutGrid, Settings } from "lucide-react"
+import { LayoutGrid } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { type DockPage } from "@/components/layout/dock"
+
+type DockPage = "board" | "timer" | "calendar" | "stats" | "garden" | "settings" | null
 
 const SHEET_TITLES: Record<string, string> = {
   board: "Board",

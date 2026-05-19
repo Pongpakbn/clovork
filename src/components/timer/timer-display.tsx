@@ -1,14 +1,12 @@
 "use client"
 
-import { cn } from "@/lib/utils"
-import { timerThemes, type TimerTheme } from "@/lib/themes"
+import { type TimerTheme } from "@/lib/themes"
 
 
 interface TimerDisplayProps {
   timeRemaining: number
   totalTime: number
   mode: "work" | "short_break" | "long_break"
-  isStopwatch?: boolean
   elapsed?: number
   theme?: TimerTheme
 }
@@ -17,18 +15,11 @@ export function TimerDisplay({
   timeRemaining,
   totalTime,
   mode,
-  isStopwatch = false,
   elapsed = 0,
   theme = "default",
 }: TimerDisplayProps) {
-  const displayMinutes = isStopwatch
-    ? Math.floor(elapsed / 60)
-    : Math.floor(timeRemaining / 60)
-  const displaySeconds = isStopwatch
-    ? elapsed % 60
-    : timeRemaining % 60
-
-  const themeColors = timerThemes[theme]
+  const displayMinutes = Math.floor(timeRemaining / 60)
+  const displaySeconds = timeRemaining % 60
 
   return (
     <span
