@@ -59,6 +59,12 @@ export function useSettings() {
   const [customBackgroundUrl, setCustomBackgroundUrl] = useState("")
   const [customUrlInput, setCustomUrlInput] = useState("")
   const [theme, setThemeState] = useState<"light" | "dark" | "system">("dark")
+  const [autoStartTimer, setAutoStartTimer] = useState(false)
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true)
+  const [notifyWorkComplete, setNotifyWorkComplete] = useState(true)
+  const [notifyBreakComplete, setNotifyBreakComplete] = useState(true)
+  const [notifyIdleReminder, setNotifyIdleReminder] = useState(true)
+  const [clockFormat, setClockFormat] = useState<"12h" | "24h">("24h")
   const settingsSyncedRef = useRef(false)
 
   useEffect(() => {
@@ -75,6 +81,12 @@ export function useSettings() {
       setCustomBackgroundUrl(settings.customBackgroundUrl ?? "")
       setCustomUrlInput(settings.customBackgroundUrl ?? "")
       setThemeState((settings.theme ?? "dark") as "light" | "dark" | "system")
+      setAutoStartTimer(settings.autoStartTimer ?? false)
+      setNotificationsEnabled(settings.notificationsEnabled ?? true)
+      setNotifyWorkComplete(settings.notifyWorkComplete ?? true)
+      setNotifyBreakComplete(settings.notifyBreakComplete ?? true)
+      setNotifyIdleReminder(settings.notifyIdleReminder ?? true)
+      setClockFormat((settings.clockFormat ?? "24h") as "12h" | "24h")
     }
   }, [settings])
 
@@ -167,5 +179,19 @@ export function useSettings() {
     // Upload
     isUploading,
     uploadFile,
+
+    // Timer toggles
+    autoStartTimer,
+    setAutoStartTimer: (v: boolean) => { setAutoStartTimer(v); updateSettings.mutate({ autoStartTimer: v }) },
+    notificationsEnabled,
+    setNotificationsEnabled: (v: boolean) => { setNotificationsEnabled(v); updateSettings.mutate({ notificationsEnabled: v }) },
+    notifyWorkComplete,
+    setNotifyWorkComplete: (v: boolean) => { setNotifyWorkComplete(v); updateSettings.mutate({ notifyWorkComplete: v }) },
+    notifyBreakComplete,
+    setNotifyBreakComplete: (v: boolean) => { setNotifyBreakComplete(v); updateSettings.mutate({ notifyBreakComplete: v }) },
+    notifyIdleReminder,
+    setNotifyIdleReminder: (v: boolean) => { setNotifyIdleReminder(v); updateSettings.mutate({ notifyIdleReminder: v }) },
+    clockFormat,
+    setClockFormat: (v: "12h" | "24h") => { setClockFormat(v); updateSettings.mutate({ clockFormat: v }) },
   }
 }

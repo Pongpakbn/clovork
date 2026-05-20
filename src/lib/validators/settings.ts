@@ -20,4 +20,10 @@ export const updateSettingsSchema = z.object({
   alarmSound: z.enum(["chime", "bell", "ding", "gong", "whistle"]).optional(),
   backgroundId: z.string().optional(),
   customBackgroundUrl: z.string().nullable().optional(),
+  autoStartTimer: z.boolean().optional(),
+  notificationsEnabled: z.boolean().optional(),
+  notifyWorkComplete: z.boolean().optional(),
+  notifyBreakComplete: z.boolean().optional(),
+  notifyIdleReminder: z.boolean().optional(),
+  clockFormat: z.enum(["12h", "24h"]).optional(),
 })

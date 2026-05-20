@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Poromodo",
-  description: "Gamified Pomodoro timer with task management, virtual garden, and productivity statistics",
+  description: "Gamified Pomodoro timer with task management and productivity statistics",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -49,9 +49,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#09090b" />
         <script dangerouslySetInnerHTML={{ __html: `
           try {
-            var theme = localStorage.getItem('poromodo_theme') || 'dark';
-            if (theme === 'system') theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            document.documentElement.className = theme;
+            document.documentElement.className = 'dark';
           } catch(e) {}
         `}} />
       </head>

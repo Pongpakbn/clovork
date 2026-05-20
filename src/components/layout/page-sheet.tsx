@@ -48,7 +48,7 @@ export function PageSheet({ open, onClose, title, side = "bottom", children }: P
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-40 bg-foreground/40 backdrop-blur-sm"
+            className="fixed inset-0 z-40 bg-black/80"
             onClick={onClose}
           />
 
@@ -62,7 +62,7 @@ export function PageSheet({ open, onClose, title, side = "bottom", children }: P
             className={
               isBottom
                 ? "fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] sm:max-h-[80vh] bg-background/80 backdrop-blur-2xl border-t border-border rounded-t-[2.5rem] shadow-[0_-20px_50px_rgba(0,0,0,0.3)] flex flex-col"
-                : "fixed top-0 right-0 bottom-0 z-50 w-full sm:w-120 bg-background/80 backdrop-blur-2xl border-l border-border shadow-[-20px_0_50px_rgba(0,0,0,0.3)] flex flex-col"
+                : "fixed top-0 right-0 bottom-0 z-50 w-full sm:max-w-[min(90vw,56rem)] bg-background/80 backdrop-blur-2xl border-l border-border flex flex-col"
             }
           >
             {/* Header */}
@@ -84,7 +84,7 @@ export function PageSheet({ open, onClose, title, side = "bottom", children }: P
             )}
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto scrollbar-hide">
               {children}
             </div>
           </motion.div>

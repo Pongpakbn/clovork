@@ -19,12 +19,14 @@ interface User {
 interface AuthContextValue {
   user: User | null
   loading: boolean
+  isGuest: boolean
   logout: () => void
 }
 
 export const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
+  isGuest: false,
   logout: () => {},
 })
 
@@ -52,19 +54,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
-    enabled: mounted,
+    enabled: mounted && !!data,
   })
 
   useEffect(() => {
     if (!settings) return
-    const theme = settings.theme ?? "dark"
-    localStorage.setItem("poromodo_theme", theme)
-    if (theme === "system") {
-      const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-      document.documentElement.className = isDark ? "dark" : "light"
-    } else {
-      document.documentElement.className = theme
-    }
+    document.documentElement.className = "dark"
   }, [settings])
 
   useEffect(() => {
@@ -79,8 +74,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     router.refresh()
   }
 
+  const isGuest = !isPending && mounted && !data
+
   return (
-    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted, logout }}>
+    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted, isGuest, logout }}>
       {children}
     </AuthContext.Provider>
   )

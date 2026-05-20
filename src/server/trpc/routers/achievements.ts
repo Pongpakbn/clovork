@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid"
 import { eq, and, gte, sql } from "drizzle-orm"
 import { router, protectedProcedure } from "../context"
-import { achievements, dailyStats, sessions, templates, plants } from "@/server/db/schema"
+import { achievements, dailyStats, sessions, templates } from "@/server/db/schema"
 
 export const BADGES = [
   { id: "first_pomodoro",    name: "First Step",       description: "Complete your first pomodoro",        icon: "🌱" },
@@ -12,8 +12,6 @@ export const BADGES = [
   { id: "early_bird",        name: "Early Bird",         description: "Complete a pomodoro before 9am",    icon: "🌅" },
   { id: "night_owl",         name: "Night Owl",          description: "Complete a pomodoro after 10pm",    icon: "🦉" },
   { id: "template_master",   name: "Template Master",    description: "Create 5 templates",               icon: "📋" },
-  { id: "garden_grower",     name: "Garden Grower",       description: "Plant 10 plants",                 icon: "🌿" },
-  { id: "garden_bloom",      name: "Green Thumb",         description: "Have 3 plants reach stage 4",      icon: "🌸" },
   { id: "fifty_pomodoros",  name: "Half Century",        description: "Complete 50 pomodoros",             icon: "🌻" },
   { id: "ten_pomodoros_day", name: "Power Day",           description: "Complete 10 pomodoros in one day",  icon: "⚡" },
 ] as const
@@ -37,8 +35,6 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
     recentStats,
     totalWorkCount,
     templateCount,
-    plantCount,
-    bloomCount,
     hasEarlyBird,
     hasNightOwl,
   ] = await Promise.all([
@@ -64,16 +60,6 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
     // Template count
     db.select({ count: sql<number>`count(*)` }).from(templates)
       .where(eq(templates.userId, userId))
-      .get(),
-
-    // Plant count
-    db.select({ count: sql<number>`count(*)` }).from(plants)
-      .where(eq(plants.userId, userId))
-      .get(),
-
-    // Bloom count (stage >= 4)
-    db.select({ count: sql<number>`count(*)` }).from(plants)
-      .where(and(eq(plants.userId, userId), gte(plants.stage, 4)))
       .get(),
 
     // Has early bird session (completed work before 9am)
@@ -112,8 +98,6 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
   if (!unlocked.has("fifty_pomodoros")    && totalAllTimePomodoros >= 50)   toUnlock.push("fifty_pomodoros")
   if (!unlocked.has("ten_pomodoros_day")  && (todayStats?.totalPomodoros ?? 0) >= 10) toUnlock.push("ten_pomodoros_day")
   if (!unlocked.has("template_master")    && (templateCount?.count ?? 0) >= 5)   toUnlock.push("template_master")
-  if (!unlocked.has("garden_grower")      && (plantCount?.count ?? 0) >= 10)      toUnlock.push("garden_grower")
-  if (!unlocked.has("garden_bloom")       && (bloomCount?.count ?? 0) >= 3)       toUnlock.push("garden_bloom")
   if (!unlocked.has("early_bird")         && (hasEarlyBird?.count ?? 0) > 0)      toUnlock.push("early_bird")
   if (!unlocked.has("night_owl")          && (hasNightOwl?.count ?? 0) > 0)       toUnlock.push("night_owl")
 

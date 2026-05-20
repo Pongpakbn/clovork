@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { trpc } from "@/lib/trpc"
+import { getGuestSessions, clearGuestData } from "@/lib/guest-storage"
+import { toast } from "sonner"
 
 function setAuthCookie(token: string) {
   localStorage.setItem("auth_token", token)
@@ -33,7 +35,27 @@ export default function LoginPage() {
           credentials: "include",
         })
       } catch {}
-      router.push("/board")
+
+      // Migrate guest sessions
+      const guestSessions = getGuestSessions()
+      if (guestSessions.length > 0) {
+        try {
+          await fetch("/api/trpc/data.importAll", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${data.token}`,
+            },
+            body: JSON.stringify({
+              0: { json: JSON.stringify({ version: 1, tasks: [], sessions: guestSessions }) }
+            }),
+          })
+          clearGuestData()
+          toast.success(`${guestSessions.length} guest session${guestSessions.length > 1 ? "s" : ""} imported!`)
+        } catch {}
+      }
+
+      router.push("/timer")
     },
     onError: (err) => {
       setError(err.message)

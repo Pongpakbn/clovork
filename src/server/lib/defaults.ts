@@ -18,4 +18,10 @@ export const DEFAULT_SETTINGS = {
   alarmSound: "chime",
   backgroundId: "cozy-room",
   customBackgroundUrl: null,
+  autoStartTimer: false,
+  notificationsEnabled: true,
+  notifyWorkComplete: true,
+  notifyBreakComplete: true,
+  notifyIdleReminder: true,
+  clockFormat: "24h" as const,
 } as const;

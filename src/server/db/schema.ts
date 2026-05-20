@@ -38,10 +38,12 @@ export const sessions = sqliteTable("sessions", {
   completed: integer("completed", { mode: "boolean" }).default(false).notNull(),
   note: text("note"),
   mood: text("mood"),
+  tagId: text("tag_id").references(() => tags.id, { onDelete: "set null" }),
 }, (table) => [
   index("sessions_user_id_idx").on(table.userId),
   index("sessions_task_id_idx").on(table.taskId),
   index("sessions_started_at_idx").on(table.startedAt),
+  index("sessions_tag_id_idx").on(table.tagId),
 ])
 
 export const settings = sqliteTable("settings", {
@@ -68,6 +70,12 @@ export const settings = sqliteTable("settings", {
   alarmSound: text("alarm_sound").default("chime"),
   backgroundId: text("background_id").default("cozy-room"),
   customBackgroundUrl: text("custom_background_url"),
+  autoStartTimer: integer("auto_start_timer", { mode: "boolean" }).default(false),
+  notificationsEnabled: integer("notifications_enabled", { mode: "boolean" }).default(true),
+  notifyWorkComplete: integer("notify_work_complete", { mode: "boolean" }).default(true),
+  notifyBreakComplete: integer("notify_break_complete", { mode: "boolean" }).default(true),
+  notifyIdleReminder: integer("notify_idle_reminder", { mode: "boolean" }).default(true),
+  clockFormat: text("clock_format", { enum: ["12h", "24h"] }).default("24h"),
 })
 
 export const columns = sqliteTable("columns", {
@@ -167,6 +175,7 @@ export const tagsRelations = relations(tags, ({ one, many }) => ({
 export const sessionsRelations = relations(sessions, ({ one }) => ({
   user: one(users, { fields: [sessions.userId], references: [users.id] }),
   task: one(tasks, { fields: [sessions.taskId], references: [tasks.id] }),
+  tag: one(tags, { fields: [sessions.tagId], references: [tags.id] }),
 }))
 
 export const settingsRelations = relations(settings, ({ one }) => ({
