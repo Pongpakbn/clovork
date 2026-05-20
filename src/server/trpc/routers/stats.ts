@@ -1,8 +1,8 @@
 import { z } from "zod"
-import { eq, gte, and, lte } from "drizzle-orm"
+import { eq, gte, and, lte, sql } from "drizzle-orm"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
-import { dailyStats, sessions } from "@/server/db/schema"
+import { dailyStats, sessions, tags } from "@/server/db/schema"
 import { computeStreak } from "@/server/lib/streak"
 
 export const statsRouter = router({
@@ -230,5 +230,51 @@ export const statsRouter = router({
         prevDaysActive: prevDaysWithSessions,
       },
     }
+  }),
+
+  getTagDistribution: protectedProcedure.query(async ({ ctx }) => {
+    const now = new Date()
+    const weekAgo = new Date(now)
+    weekAgo.setDate(weekAgo.getDate() - 6)
+    weekAgo.setHours(0, 0, 0, 0)
+
+    const rows = await ctx.db.select({
+      tagId: sessions.tagId,
+      tagName: tags.name,
+      tagColor: tags.color,
+      durationMinutes: sessions.durationMinutes,
+    }).from(sessions)
+      .leftJoin(tags, eq(sessions.tagId, tags.id))
+      .where(and(
+        eq(sessions.userId, ctx.user.id),
+        eq(sessions.completed, true),
+        eq(sessions.type, "work"),
+        gte(sessions.startedAt, weekAgo),
+      ))
+
+    const grouped = new Map<string, { name: string; color: string; minutes: number }>()
+    let untaggedMinutes = 0
+
+    for (const row of rows) {
+      if (row.tagId && row.tagName) {
+        const existing = grouped.get(row.tagId)
+        if (existing) {
+          existing.minutes += row.durationMinutes
+        } else {
+          grouped.set(row.tagId, { name: row.tagName, color: row.tagColor ?? "#888", minutes: row.durationMinutes })
+        }
+      } else {
+        untaggedMinutes += row.durationMinutes
+      }
+    }
+
+    const result: { tagId: string | null; name: string; color: string; minutes: number }[] = Array.from(grouped.entries()).map(([id, data]) => ({
+      tagId: id,
+      ...data,
+    }))
+    if (untaggedMinutes > 0) {
+      result.push({ tagId: null, name: "Untagged", color: "#9ca3af", minutes: untaggedMinutes })
+    }
+    return result
   }),
 })

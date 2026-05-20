@@ -8,6 +8,7 @@ import { DayDetail } from "@/components/calendar/day-detail"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight, CalendarDays, Target } from "lucide-react"
+import { EmptyState } from "@/components/ui/empty-state"
 
 export default function CalendarPage() {
   const [monthOffset, setMonthOffset] = useState(0)
@@ -101,6 +102,14 @@ export default function CalendarPage() {
 
       <Card>
         <CardContent className="p-4">
+          {tasks.length === 0 && (
+            <EmptyState
+              icon={<CalendarDays className="h-8 w-8 text-muted-foreground" />}
+              title="No tasks scheduled"
+              description="Add tasks with due dates to see them on your calendar."
+              className="py-6"
+            />
+          )}
           <MonthGrid
             year={displayMonth.getFullYear()}
             month={displayMonth.getMonth()}

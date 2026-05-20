@@ -86,6 +86,14 @@ export function BadgeGrid() {
           ))}
         </div>
 
+        {unlockedCount === 0 && badges.length > 0 && (
+          <div className="mt-4 text-center">
+            <p className="text-xs text-muted-foreground">
+              Complete your first Pomodoro to earn your first badge!
+            </p>
+          </div>
+        )}
+
         {unlockedCount === badges.length && badges.length > 0 && (
           <div className="mt-4 text-center">
             <p className="text-xs text-amber-500 font-medium">

@@ -3,10 +3,9 @@ import { nanoid } from "nanoid"
 import { eq, and, gte, lte, sql } from "drizzle-orm"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
-import { sessions, tasks, dailyStats } from "@/server/db/schema"
+import { sessions, tasks, dailyStats, tags } from "@/server/db/schema"
 import { startSessionSchema, completeSessionSchema } from "@/lib/validators/session"
 import { checkAndUnlockAchievements } from "./achievements"
-import { plantSeed } from "@/server/lib/plants"
 
 export const sessionsRouter = router({
   start: protectedProcedure
@@ -20,10 +19,19 @@ export const sessionsRouter = router({
           throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" })
         }
       }
+      if (input.tagId) {
+        const tag = await ctx.db.select().from(tags)
+          .where(and(eq(tags.id, input.tagId), eq(tags.userId, ctx.user.id)))
+          .get()
+        if (!tag) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Tag not found" })
+        }
+      }
       return ctx.db.insert(sessions).values({
         id: nanoid(),
         userId: ctx.user.id,
         taskId: input.taskId,
+        tagId: input.tagId,
         type: input.type,
         durationMinutes: input.durationMinutes,
         startedAt: new Date(),
@@ -74,7 +82,6 @@ export const sessionsRouter = router({
             })
           }
 
-          await plantSeed(tx, ctx.user.id)
         })
 
         await checkAndUnlockAchievements(ctx.db, ctx.user.id)

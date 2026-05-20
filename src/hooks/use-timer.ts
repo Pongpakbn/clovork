@@ -4,10 +4,12 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
+import { saveGuestSession, completeGuestSession, getGuestCompletedCount } from "@/lib/guest-storage"
 
 export type TimerMode = "work" | "short_break" | "long_break"
 
 interface UseTimerOptions {
+  isGuest?: boolean
   onComplete?: () => void
   onSessionComplete?: (sessionId: string) => void
 }
@@ -43,26 +45,35 @@ function sendNotification(title: string, body: string) {
   }
 }
 
-export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}) {
+let notificationsEnabled = true
+
+export function setNotificationsEnabled(enabled: boolean) {
+  notificationsEnabled = enabled
+}
+
+export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOptions = {}) {
   const utils = trpc.useUtils()
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: Infinity,
+    enabled: !isGuest,
   })
 
   const startSession = trpc.sessions.start.useMutation()
   const completeSession = trpc.sessions.complete.useMutation()
   const checkAchievements = trpc.achievements.check.useMutation()
-  const { data: streakData } = trpc.stats.getStreak.useQuery()
+  const { data: streakData } = trpc.stats.getStreak.useQuery(undefined, {
+    enabled: !isGuest,
+  })
 
   const [mode, setMode] = useState<TimerMode>("work")
   const [timeRemaining, setTimeRemaining] = useState(25 * 60)
-  // Override duration set by template (overrides settings-derived duration while set)
   const [durationOverride, setDurationOverride] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [isRunning, setIsRunning] = useState(false)
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [linkedTaskId, setLinkedTaskId] = useState<string | null>(null)
+  const [linkedTagId, setLinkedTagId] = useState<string | null>(null)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const completedSessionsRef = useRef(loadCompletedSessions())
   const settingsSyncedRef = useRef(false)
@@ -119,6 +130,17 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
     streakDataRef.current = streakData
   }, [streakData])
 
+  // Initialize completedSessionsRef from guest data if guest
+  useEffect(() => {
+    if (isGuest && completedSessionsRef.current === 0) {
+      const guestCount = getGuestCompletedCount()
+      if (guestCount > 0) {
+        completedSessionsRef.current = guestCount
+        saveCompletedSessions(guestCount)
+      }
+    }
+  }, [isGuest])
+
   const handleComplete = useCallback(async () => {
     if (completingRef.current) return
     completingRef.current = true
@@ -129,30 +151,38 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
     const alarmType = (settings?.alarmSound as AlarmType) ?? "chime"
     playAlarm(alarmType).catch(() => {})
 
+    // Sync notification preference
+    if (settings?.notificationsEnabled != null) {
+      setNotificationsEnabled(settings.notificationsEnabled)
+    }
+
     let earnedBadges: { id: string; name: string; icon: string }[] = []
 
     if (currentSessionId) {
-      try {
-        await completeSession.mutateAsync({ id: currentSessionId })
-        utils.tasks.list.invalidate()
-        utils.sessions.listToday.invalidate()
-        utils.stats.getToday.invalidate()
-        utils.stats.getStreak.invalidate()
-        utils.garden.list.invalidate()
+      if (isGuest) {
+        completeGuestSession(currentSessionId)
+      } else {
+        try {
+          await completeSession.mutateAsync({ id: currentSessionId })
+          utils.tasks.list.invalidate()
+          utils.sessions.listToday.invalidate()
+          utils.stats.getToday.invalidate()
+          utils.stats.getStreak.invalidate()
 
-        // Check for newly unlocked achievements
-        if (mode === "work") {
-          try {
-            earnedBadges = await checkAchievements.mutateAsync()
-            for (const badge of earnedBadges) {
-              toast.success(`${badge.icon} Achievement Unlocked: ${badge.name}!`, {
-                description: badge.name,
-              })
-            }
-          } catch {}
+          // Check for newly unlocked achievements
+          if (mode === "work") {
+            try {
+              earnedBadges = await checkAchievements.mutateAsync()
+              for (const badge of earnedBadges) {
+                toast.success(`${badge.icon} Achievement Unlocked: ${badge.name}!`, {
+                  description: badge.name,
+                })
+              }
+            } catch {}
+          }
+        } catch {
+          toast.error("Failed to save session — your session may not be recorded")
         }
-      } catch {
-        toast.error("Failed to save session — your session may not be recorded")
       }
     }
 
@@ -166,10 +196,6 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
           ? `${earnedBadges.length} new achievement${earnedBadges.length > 1 ? "s" : ""} unlocked!`
           : undefined,
       })
-      toast("🌱 A new plant has been added to your garden!", {
-        duration: 3000,
-      })
-
       // Streak milestone toasts
       const currentStreak = streakDataRef.current?.streak ?? 0
       if (currentStreak >= 3 && currentStreak !== prevStreakRef.current) {
@@ -182,7 +208,9 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
         toast.success("🏆 One month of focus! Incredible!", { duration: 5000 })
       }
       prevStreakRef.current = currentStreak
-      sendNotification("Work session complete!", `Great job! Time for a ${settings?.sessionsBeforeLongBreak && completedSessionsRef.current % settings.sessionsBeforeLongBreak === 0 ? "long" : "short"} break.`)
+      if (notificationsEnabled && (isGuest || settings?.notifyWorkComplete !== false)) {
+        sendNotification("Work session complete!", `Great job! Time for a ${settings?.sessionsBeforeLongBreak && completedSessionsRef.current % settings.sessionsBeforeLongBreak === 0 ? "long" : "short"} break.`)
+      }
       const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
       const nextMode: TimerMode =
         completedSessionsRef.current % longBreakAfter === 0
@@ -191,16 +219,16 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
       setMode(nextMode)
       setTimeRemaining(getDuration(nextMode))
       setElapsed(0)
-      // Clear template override so next session uses settings
       setDurationOverride(null)
       onComplete?.()
     } else {
       toast.success(`Break complete! Time to work.`)
-      sendNotification("Break complete!", "Time to focus again!")
+      if (notificationsEnabled && (isGuest || settings?.notifyBreakComplete !== false)) {
+        sendNotification("Break complete!", "Time to focus again!")
+      }
       setMode("work")
       setTimeRemaining(getDuration("work"))
       setElapsed(0)
-      // Clear template override so next session uses settings
       setDurationOverride(null)
     }
 
@@ -209,6 +237,11 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
     }
     setCurrentSessionId(null)
     completingRef.current = false
+
+    // Auto-start next segment if enabled
+    if (!isGuest && settings?.autoStartTimer) {
+      setTimeout(() => start(), 300)
+    }
   }, [
     clearTimer,
     currentSessionId,
@@ -217,6 +250,7 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
     mode,
     getDuration,
     settings,
+    isGuest,
     onComplete,
     onSessionComplete,
   ])
@@ -224,8 +258,6 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
   // Reset completion guard when starting a new session
   useEffect(() => {
     if (isRunning) {
-      // completion guard is reset inside handleComplete, 
-      // but if user manually stops and starts, we should reset it
       completingRef.current = false
     }
   }, [isRunning])
@@ -237,7 +269,7 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
         baseTimeRef.current = timeRemaining
         baseElapsedRef.current = elapsed
       }
-      
+
       intervalRef.current = setInterval(() => {
         const now = Date.now()
         const deltaSeconds = Math.floor((now - startTimeRef.current) / 1000)
@@ -262,18 +294,31 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
     if (isRunning) return
 
     // Request notification permission on first timer start
-    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+    if (notificationsEnabled && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
       Notification.requestPermission()
     }
 
     const duration = getDuration(mode)
     const effectiveTaskId = taskIdOverride ?? linkedTaskId
 
+    if (isGuest) {
+      const entry = saveGuestSession({
+        type: mode,
+        durationMinutes: Math.ceil(duration / 60),
+        taskId: effectiveTaskId,
+        tagId: linkedTagId,
+      })
+      setCurrentSessionId(entry.id)
+      setIsRunning(true)
+      return
+    }
+
     try {
       const result = await startSession.mutateAsync({
         taskId: effectiveTaskId ?? undefined,
         type: mode,
         durationMinutes: Math.ceil(duration / 60),
+        tagId: linkedTagId ?? undefined,
       })
 
       if (result[0]) {
@@ -285,7 +330,7 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
     }
 
     setIsRunning(true)
-  }, [isRunning, getDuration, mode, linkedTaskId, startSession])
+  }, [isRunning, getDuration, mode, linkedTaskId, linkedTagId, isGuest, startSession])
 
   const pause = useCallback(() => {
     setIsRunning(false)
@@ -332,6 +377,8 @@ export function useTimer({ onComplete, onSessionComplete }: UseTimerOptions = {}
     isRunning,
     linkedTaskId,
     setLinkedTaskId,
+    linkedTagId,
+    setLinkedTagId,
     start,
     pause,
     reset,

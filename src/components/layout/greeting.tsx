@@ -2,12 +2,20 @@
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/providers"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion } from "framer-motion"
+import { trpc } from "@/lib/trpc"
 
 export function Greeting() {
-  const { user } = useAuth()
+  const { user, isGuest } = useAuth()
   const [time, setTime] = useState("")
   const [greeting, setGreeting] = useState("")
+
+  const { data: settings } = trpc.settings.get.useQuery(undefined, {
+    staleTime: 60_000,
+    enabled: !isGuest,
+  })
+
+  const clockFormat = settings?.clockFormat ?? "24h"
 
   useEffect(() => {
     function update() {
@@ -16,6 +24,7 @@ export function Greeting() {
       const timeStr = now.toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
+        hour12: clockFormat === "12h",
       })
 
       let g = "Good evening"
@@ -29,10 +38,10 @@ export function Greeting() {
     update()
     const interval = setInterval(update, 30_000)
     return () => clearInterval(interval)
-  }, [])
+  }, [clockFormat])
 
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       className="select-none"
@@ -44,7 +53,7 @@ export function Greeting() {
         <div className="flex items-center gap-3 mt-2">
           <div className="h-px w-8 bg-primary/30" />
           <p className="text-sm text-foreground/50 font-light tracking-widest uppercase">
-            {greeting}{user?.name ? `, ${user.name}` : ""}
+            {greeting}{user?.name ? `, ${user.name}` : isGuest ? "" : ""}
           </p>
         </div>
       </div>

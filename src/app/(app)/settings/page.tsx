@@ -9,14 +9,17 @@ import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
-import { Play, Download, Upload } from "lucide-react"
+import { Play, Download, Upload, LogOut } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
+import { useAuth } from "@/components/providers"
+import { Switch } from "@/components/ui/switch"
 
 type Tab = "timer" | "appearance" | "data"
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("timer")
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { logout } = useAuth()
   const s = useSettings()
 
   return (
@@ -111,6 +114,44 @@ export default function SettingsPage() {
               ))}
             </div>
 
+            <Separator />
+
+            <div className="space-y-4">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Timer Options</h3>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm">Auto-start next session</Label>
+                    <p className="text-xs text-muted-foreground">Automatically start the next timer segment</p>
+                  </div>
+                  <Switch checked={s.autoStartTimer} onCheckedChange={s.setAutoStartTimer} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm">Browser Notifications <span className="text-xs text-muted-foreground">(Beta)</span></Label>
+                    <p className="text-xs text-muted-foreground">Show notification when timer ends</p>
+                  </div>
+                  <Switch checked={s.notificationsEnabled} onCheckedChange={s.setNotificationsEnabled} />
+                </div>
+                {s.notificationsEnabled && (
+                  <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm">Work session complete</Label>
+                      <Switch checked={s.notifyWorkComplete} onCheckedChange={s.setNotifyWorkComplete} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm">Break complete</Label>
+                      <Switch checked={s.notifyBreakComplete} onCheckedChange={s.setNotifyBreakComplete} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm">Idle reminder</Label>
+                      <Switch checked={s.notifyIdleReminder} onCheckedChange={s.setNotifyIdleReminder} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
           </CardContent>
         </Card>
       )}
@@ -142,22 +183,20 @@ export default function SettingsPage() {
           </Card>
 
           <Card>
-            <CardContent className="pt-5 space-y-3">
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Theme</h3>
-              <div className="grid grid-cols-3 gap-2">
-                {(["light", "dark", "system"] as const).map(t => (
+            <CardContent className="pt-5 space-y-4">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Clock</h3>
+              <div className="flex items-center justify-between">
+                <Label className="text-sm">Clock Format</Label>
+                <div className="grid grid-cols-2 gap-1 bg-muted rounded-md p-0.5">
                   <button
-                    key={t}
-                    onClick={() => s.setTheme(t)}
-                    className={cn(
-                      "flex items-center justify-center gap-1.5 p-2.5 rounded-lg border-2 transition-all text-xs capitalize",
-                      s.theme === t ? "border-primary" : "border-border hover:border-primary/50"
-                    )}
-                  >
-                    {t === "light" ? "☀️" : t === "dark" ? "🌙" : "💻"}
-                    {t}
-                  </button>
-                ))}
+                    onClick={() => s.setClockFormat("12h")}
+                    className={cn("px-3 py-1 rounded text-xs font-medium transition-all", s.clockFormat === "12h" ? "bg-background shadow-sm" : "text-muted-foreground")}
+                  >12h</button>
+                  <button
+                    onClick={() => s.setClockFormat("24h")}
+                    className={cn("px-3 py-1 rounded text-xs font-medium transition-all", s.clockFormat === "24h" ? "bg-background shadow-sm" : "text-muted-foreground")}
+                  >24h</button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -290,6 +329,15 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       )}
+
+      <Button
+        variant="ghost"
+        className="w-full text-muted-foreground hover:text-destructive gap-2"
+        onClick={logout}
+      >
+        <LogOut className="h-4 w-4" />
+        Sign Out
+      </Button>
     </div>
   )
 }

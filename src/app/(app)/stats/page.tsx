@@ -9,6 +9,7 @@ import { WeeklyReview } from "@/components/stats/weekly-review"
 import { format } from "date-fns"
 import { Flame, Clock, Target, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 
 type Tab = "week" | "month" | "year"
 
@@ -30,6 +31,7 @@ export default function StatsPage() {
   const { data: yearData = [] } = trpc.stats.getYear.useQuery({ year: displayYear })
   const { data: streakData } = trpc.stats.getStreak.useQuery()
   const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
+  const { data: tagDistribution = [] } = trpc.stats.getTagDistribution.useQuery()
 
   const weekTotal = week.reduce((acc, day) => acc + (day.totalPomodoros ?? 0), 0)
   const monthTotal = monthData.reduce((acc, d) => acc + (d.totalPomodoros ?? 0), 0)
@@ -42,6 +44,14 @@ export default function StatsPage() {
 
   return (
     <div className="space-y-4">
+      {weekTotal === 0 && (today?.totalPomodoros ?? 0) === 0 && monthTotal === 0 && yearTotal === 0 ? (
+        <EmptyState
+          icon={<Target className="h-8 w-8 text-muted-foreground" />}
+          title="No sessions yet"
+          description="Complete your first Pomodoro session to see your statistics and trends here."
+        />
+      ) : (
+      <>
       {/* Tab switcher */}
       <div className="flex items-center">
         <div className="flex gap-1 bg-muted rounded-lg p-1">
@@ -190,11 +200,45 @@ export default function StatsPage() {
         </div>
       )}
 
+      {/* Tag distribution */}
+      {tagDistribution.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2 pt-4 px-4">
+            <CardTitle className="text-xs font-medium text-muted-foreground">Time by Tag (this week)</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4 space-y-3">
+            {tagDistribution.map(item => {
+              const maxMinutes = Math.max(...tagDistribution.map(t => t.minutes), 1)
+              const widthPct = (item.minutes / maxMinutes) * 100
+              return (
+                <div key={item.tagId ?? "untagged"} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span>{item.name}</span>
+                    </div>
+                    <span className="text-muted-foreground">{item.minutes} min</span>
+                  </div>
+                  <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${widthPct}%`, backgroundColor: item.color }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Weekly review */}
       <WeeklyReview />
 
       {/* Achievements */}
       <BadgeGrid />
+      </>
+      )}
     </div>
   )
 }

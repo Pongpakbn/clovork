@@ -5,6 +5,7 @@ import { createPortal } from "react-dom"
 import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { StreakDisplay } from "./streak-display"
+import { TimerProgress } from "./timer-progress"
 import { AnimatedBackground } from "./animated-background"
 import { Button } from "@/components/ui/button"
 import { X, Volume2, VolumeX } from "lucide-react"
@@ -107,6 +108,9 @@ export function FocusMode({
         mode={mode}
         theme={theme as "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset"}
       />
+
+      {/* Progress */}
+      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} />
 
       {/* Streak */}
       <StreakDisplay className="text-base" />

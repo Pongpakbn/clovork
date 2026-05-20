@@ -9,24 +9,21 @@ import { SectionErrorBoundary } from "@/components/section-error-boundary"
 import { TaskPanel } from "@/components/layout/task-panel"
 import { PageSheet } from "@/components/layout/page-sheet"
 import { LoadingScreen } from "@/components/layout/loading-screen"
+import { GuestCtaBanner } from "@/components/guest-cta-banner"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
-import { LayoutGrid } from "lucide-react"
-import { Button } from "@/components/ui/button"
 
-type DockPage = "board" | "timer" | "calendar" | "stats" | "garden" | "settings" | null
+type DockPage = "timer" | "calendar" | "stats" | "settings" | null
 
 const SHEET_TITLES: Record<string, string> = {
-  board: "Board",
   calendar: "Calendar",
   stats: "Statistics",
-  garden: "My Garden",
   settings: "Settings",
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, loading, isGuest } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -34,23 +31,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const processRecurring = trpc.tasks.processRecurring.useMutation()
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
+    enabled: !!user,
   })
 
   const isAuthPage = pathname === "/login" || pathname === "/register"
   const isTimerPage = pathname === "/timer"
 
   const routeToPage: Record<string, DockPage> = {
-    "/board": "board",
     "/calendar": "calendar",
     "/stats": "stats",
-    "/garden": "garden",
     "/settings": "settings",
   }
   const activeSheet = isTimerPage ? null : (routeToPage[pathname] ?? null)
 
   useEffect(() => {
     if (loading) return
-    if (!user && !isAuthPage) {
+    if (!user && !isAuthPage && !isGuest) {
       router.push("/login")
     } else if (user && isAuthPage) {
       router.push("/timer")
@@ -58,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [user, loading, isAuthPage, router])
 
   useEffect(() => {
-    if (user && !isAuthPage && !isOnboarded()) {
+    if (user && !isGuest && !isAuthPage && !isOnboarded()) {
       setShowOnboarding(true)
     }
   }, [user, isAuthPage])
@@ -81,10 +77,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         router.push("/timer")
       } else {
         const routeMap: Record<string, string> = {
-          board: "/board",
           calendar: "/calendar",
           stats: "/stats",
-          garden: "/garden",
           settings: "/settings",
         }
         router.push(routeMap[page] ?? "/timer")
@@ -101,14 +95,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <LoadingScreen />
   }
 
-  if (!user && !isAuthPage) return null
+  if (!user && !isGuest && !isAuthPage) return null
   if (user && isAuthPage) return null
 
-  const isBottomSheet = activeSheet !== null && activeSheet !== "settings"
-  const isRightDrawer = activeSheet === "settings"
+  const isRightDrawer = activeSheet !== null
 
   return (
     <>
+      {isGuest && <GuestCtaBanner />}
+
       {showOnboarding && (
         <Onboarding onComplete={() => setShowOnboarding(false)} />
       )}
@@ -128,32 +123,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SectionErrorBoundary>
       </div>
 
-
-
-      {/* Bottom sheet for Board, Calendar, Stats, Garden */}
+      {/* Right drawer for all pages */}
       <PageSheet
-        open={isBottomSheet}
+        open={isRightDrawer}
         onClose={handleCloseSheet}
         title={activeSheet ? SHEET_TITLES[activeSheet] ?? "" : ""}
-        side="bottom"
+        side="right"
       >
         <div className="p-6">
           <SectionErrorBoundary name={activeSheet ?? "Page"}>
             {!isTimerPage && children}
-          </SectionErrorBoundary>
-        </div>
-      </PageSheet>
-
-      {/* Right drawer for Settings */}
-      <PageSheet
-        open={isRightDrawer}
-        onClose={handleCloseSheet}
-        title="Settings"
-        side="right"
-      >
-        <div className="p-6">
-          <SectionErrorBoundary name="Settings">
-            {children}
           </SectionErrorBoundary>
         </div>
       </PageSheet>

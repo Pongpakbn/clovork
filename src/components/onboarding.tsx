@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Timer, LayoutGrid, Leaf, Trophy, BarChart3, ArrowRight, Check } from "lucide-react"
+import { Timer, Trophy, ArrowRight, Check, Bell } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const ONBOARDED_KEY = "poromodo_onboarded"
@@ -21,25 +21,18 @@ const steps = [
     bg: "bg-red-500/10",
   },
   {
-    icon: LayoutGrid,
-    title: "Kanban Board",
-    description: "Organize tasks with drag-and-drop columns. Add tags, set pomodoro estimates, and track due dates.",
-    color: "text-blue-500",
-    bg: "bg-blue-500/10",
-  },
-  {
-    icon: Leaf,
-    title: "Virtual Garden",
-    description: "Every completed pomodoro plants a seed. Water your plants and watch your garden grow as you build focus habits.",
-    color: "text-green-500",
-    bg: "bg-green-500/10",
-  },
-  {
     icon: Trophy,
     title: "Achievements",
     description: "Unlock badges for streaks, milestones, and consistency. Track your progress with detailed statistics.",
     color: "text-yellow-500",
     bg: "bg-yellow-500/10",
+  },
+  {
+    icon: Bell,
+    title: "Stay on Track",
+    description: "Get notified when your timer ends, even when Poromodo is in the background.",
+    color: "text-blue-500",
+    bg: "bg-blue-500/10",
   },
 ]
 
@@ -152,17 +145,42 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
           >
             Skip
           </button>
-          <Button
-            size="lg"
-            className="rounded-full px-8"
-            onClick={() => setStep(s => s + 1)}
-          >
-            {step < steps.length - 1 ? (
-              <>Next <ArrowRight className="h-4 w-4 ml-1" /></>
-            ) : (
-              <>Continue <Check className="h-4 w-4 ml-1" /></>
-            )}
-          </Button>
+          {step === 2 ? (
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                onClick={() => setStep(s => s + 1)}
+              >
+                Maybe Later
+              </Button>
+              <Button
+                size="lg"
+                className="rounded-full px-8"
+                onClick={async () => {
+                  if ("Notification" in window && Notification.permission === "default") {
+                    await Notification.requestPermission()
+                  }
+                  setStep(s => s + 1)
+                }}
+              >
+                Enable <Bell className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
+          ) : (
+            <Button
+              size="lg"
+              className="rounded-full px-8"
+              onClick={() => setStep(s => s + 1)}
+            >
+              {step < steps.length - 1 ? (
+                <>Next <ArrowRight className="h-4 w-4 ml-1" /></>
+              ) : (
+                <>Continue <Check className="h-4 w-4 ml-1" /></>
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </div>
