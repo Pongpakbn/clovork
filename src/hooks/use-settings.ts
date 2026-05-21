@@ -35,7 +35,12 @@ export function useSettings() {
 
   const importAll = trpc.data.importAll.useMutation({
     onSuccess: (res) => {
-      toast.success(`Restored ${res.imported.tasks} tasks and ${res.imported.sessions} sessions`)
+      const msg = `Restored ${res.imported.tasks} tasks and ${res.imported.sessions} sessions`
+      if (res.imported.skippedTaskTags > 0) {
+        toast.success(`${msg}. ${res.imported.skippedTaskTags} task-tag links skipped due to missing references.`)
+      } else {
+        toast.success(msg)
+      }
       refetch()
     },
     onError: () => toast.error("Import failed"),
@@ -55,7 +60,7 @@ export function useSettings() {
   const [dailyGoal, setDailyGoal] = useState(8)
   const [weeklyGoal, setWeeklyGoal] = useState(40)
   const [alarmSound, setAlarmSound] = useState<AlarmType>("chime")
-  const [backgroundId, setBackgroundId] = useState("cozy-room")
+  const [backgroundId, setBackgroundId] = useState("none")
   const [customBackgroundUrl, setCustomBackgroundUrl] = useState("")
   const [customUrlInput, setCustomUrlInput] = useState("")
   const [theme, setThemeState] = useState<"light" | "dark" | "system">("dark")
@@ -65,6 +70,7 @@ export function useSettings() {
   const [notifyBreakComplete, setNotifyBreakComplete] = useState(true)
   const [notifyIdleReminder, setNotifyIdleReminder] = useState(true)
   const [clockFormat, setClockFormat] = useState<"12h" | "24h">("24h")
+  const [sessionNoteFrequency, setSessionNoteFrequency] = useState<"off" | "occasionally" | "always">("occasionally")
   const settingsSyncedRef = useRef(false)
 
   useEffect(() => {
@@ -77,7 +83,7 @@ export function useSettings() {
       setDailyGoal(settings.dailyPomodoroGoal ?? 8)
       setWeeklyGoal(settings.weeklyPomodoroGoal ?? 40)
       setAlarmSound((settings.alarmSound ?? "chime") as AlarmType)
-      setBackgroundId(settings.backgroundId ?? "cozy-room")
+      setBackgroundId(settings.backgroundId ?? "none")
       setCustomBackgroundUrl(settings.customBackgroundUrl ?? "")
       setCustomUrlInput(settings.customBackgroundUrl ?? "")
       setThemeState((settings.theme ?? "dark") as "light" | "dark" | "system")
@@ -87,6 +93,7 @@ export function useSettings() {
       setNotifyBreakComplete(settings.notifyBreakComplete ?? true)
       setNotifyIdleReminder(settings.notifyIdleReminder ?? true)
       setClockFormat((settings.clockFormat ?? "24h") as "12h" | "24h")
+      setSessionNoteFrequency((settings.sessionNoteFrequency ?? "occasionally") as "off" | "occasionally" | "always")
     }
   }, [settings])
 
@@ -193,5 +200,7 @@ export function useSettings() {
     setNotifyIdleReminder: (v: boolean) => { setNotifyIdleReminder(v); updateSettings.mutate({ notifyIdleReminder: v }) },
     clockFormat,
     setClockFormat: (v: "12h" | "24h") => { setClockFormat(v); updateSettings.mutate({ clockFormat: v }) },
+    sessionNoteFrequency,
+    setSessionNoteFrequency: (v: "off" | "occasionally" | "always") => { setSessionNoteFrequency(v); updateSettings.mutate({ sessionNoteFrequency: v }) },
   }
 }

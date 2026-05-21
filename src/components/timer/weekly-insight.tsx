@@ -10,19 +10,7 @@ export function WeeklyInsight() {
   })
 
   if (!data || data.totalPomodoros === 0) {
-    return (
-      <div className="flex items-start gap-3 rounded-2xl border border-border/50 bg-muted/30 backdrop-blur-sm px-4 py-3 max-w-md">
-        <div className="mt-0.5 rounded-lg bg-amber-500/10 p-1.5">
-          <Lightbulb className="h-4 w-4 text-amber-500" />
-        </div>
-        <div className="flex-1 space-y-1">
-          <p className="text-sm font-medium">Your insights will appear here</p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Complete a few sessions this week and we'll show you patterns, peak hours, and weekly trends.
-          </p>
-        </div>
-      </div>
-    )
+    return null
   }
 
   const hours = Math.floor(data.totalMinutes / 60)

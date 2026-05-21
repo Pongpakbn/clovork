@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useSyncExternalStore } from "react"
 import { Sparkles } from "lucide-react"
+import { useState } from "react"
 
 const QUOTES = [
   { text: "The secret of getting ahead is getting started.", author: "Mark Twain" },
@@ -42,19 +43,20 @@ function getDailyQuote() {
   return QUOTES[dayOfYear % QUOTES.length]
 }
 
+const subscribe = () => () => {}
+const getSnapshot = () => true
+const getServerSnapshot = () => false
+
 export function DailyQuote() {
-  const [visible, setVisible] = useState(false)
+  const mounted = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+  const [dismissed, setDismissed] = useState(false)
+
+  if (!mounted || dismissed) return null
+
   const quote = getDailyQuote()
-
-  useEffect(() => {
-    const dismissed = localStorage.getItem("poromodo-quote-dismissed")
-    const today = new Date().toISOString().split("T")[0]
-    if (dismissed !== today) {
-      setVisible(true)
-    }
-  }, [])
-
-  if (!visible) return null
+  const stored = localStorage.getItem("poromodo-quote-dismissed")
+  const today = new Date().toISOString().split("T")[0]
+  if (stored === today) return null
 
   return (
     <div className="w-full max-w-md mx-auto">
@@ -66,8 +68,8 @@ export function DailyQuote() {
         <p className="text-xs text-muted-foreground mt-1.5">&mdash; {quote.author}</p>
         <button
           onClick={() => {
-            setVisible(false)
             localStorage.setItem("poromodo-quote-dismissed", new Date().toISOString().split("T")[0])
+            setDismissed(true)
           }}
           className="absolute top-2 right-2 text-muted-foreground/50 hover:text-muted-foreground text-xs"
         >

@@ -1,21 +1,19 @@
 "use client"
 
 import { useEffect } from "react"
-import { trpc } from "@/lib/trpc"
+import { useSoundSettings } from "@/hooks/use-sound-settings"
 import { playSound, stopSound, stopAll } from "@/lib/audio"
 
 const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
 type SoundKey = typeof SOUNDS[number]
 
-export function useAmbientSounds(muted: boolean) {
-  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
+export function useAmbientSounds(muted: boolean, isGuest: boolean) {
+  const { source, isEnabled, getVolume } = useSoundSettings(isGuest)
 
   useEffect(() => {
-    if (!settings) return
-
     SOUNDS.forEach(key => {
-      const enabled = settings[`${key}Enabled` as keyof typeof settings] as boolean | undefined ?? false
-      const vol = ((settings[`${key}Volume` as keyof typeof settings] as number | undefined) ?? 50) / 100
+      const enabled = isEnabled(key)
+      const vol = getVolume(key) / 100
 
       if (muted || !enabled) {
         stopSound(key)
@@ -23,10 +21,11 @@ export function useAmbientSounds(muted: boolean) {
         playSound(key, vol)
       }
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    settings?.rainEnabled, settings?.cafeEnabled, settings?.fireEnabled, settings?.lofiEnabled,
-    settings?.rainVolume, settings?.cafeVolume, settings?.fireVolume, settings?.lofiVolume,
-    muted,
+    source.rainEnabled, source.cafeEnabled, source.fireEnabled, source.lofiEnabled,
+    source.rainVolume, source.cafeVolume, source.fireVolume, source.lofiVolume,
+    muted, isEnabled, getVolume,
   ])
 
   useEffect(() => {

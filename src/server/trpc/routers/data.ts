@@ -1,9 +1,11 @@
 import { z } from "zod"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
-import { tasks, sessions, columns, tags, taskTags, templates, dailyStats, settings, plants, achievements } from "@/server/db/schema"
+import { tasks, sessions, columns, tags, taskTags, dailyStats, settings, achievements } from "@/server/db/schema"
+
+const CURRENT_IMPORT_VERSION = 1
 
 // Strict schemas for imported entities
 const importColumnSchema = z.object({
@@ -53,14 +55,6 @@ const importDailyStatSchema = z.object({
   totalWorkMinutes: z.number(),
 })
 
-const importTemplateSchema = z.object({
-  name: z.string().min(1).max(100),
-  type: z.enum(["work", "short_break", "long_break"]),
-  durationMinutes: z.number(),
-  taskId: z.string().nullable().optional(),
-  createdAt: z.string(),
-})
-
 const importSchema = z.object({
   version: z.number(),
   tasks: z.array(importTaskSchema),
@@ -69,23 +63,20 @@ const importSchema = z.object({
   taskTags: z.array(importTaskTagSchema).optional(),
   sessions: z.array(importSessionSchema).optional(),
   dailyStats: z.array(importDailyStatSchema).optional(),
-  templates: z.array(importTemplateSchema).optional(),
 })
 
 export const dataRouter = router({
   exportAll: protectedProcedure.mutation(async ({ ctx }) => {
     const userId = ctx.user.id
 
-    const [userTasks, userSessions, userColumns, userTags, userTaskTags, userTemplates, userDailyStats, userSettings, userPlants, userAchievements] = await Promise.all([
+    const [userTasks, userSessions, userColumns, userTags, userTaskTags, userDailyStats, userSettings, userAchievements] = await Promise.all([
       ctx.db.select().from(tasks).where(eq(tasks.userId, userId)),
       ctx.db.select().from(sessions).where(eq(sessions.userId, userId)),
       ctx.db.select().from(columns).where(eq(columns.userId, userId)),
       ctx.db.select().from(tags).where(eq(tags.userId, userId)),
       ctx.db.select().from(taskTags).innerJoin(tasks, eq(taskTags.taskId, tasks.id)).where(eq(tasks.userId, userId)),
-      ctx.db.select().from(templates).where(eq(templates.userId, userId)),
       ctx.db.select().from(dailyStats).where(eq(dailyStats.userId, userId)),
       ctx.db.select().from(settings).where(eq(settings.userId, userId)),
-      ctx.db.select().from(plants).where(eq(plants.userId, userId)),
       ctx.db.select().from(achievements).where(eq(achievements.userId, userId)),
     ])
 
@@ -97,10 +88,8 @@ export const dataRouter = router({
       columns: userColumns,
       tags: userTags,
       taskTags: userTaskTags.map(r => r.task_tags),
-      templates: userTemplates,
       dailyStats: userDailyStats,
       settings: userSettings[0] ?? null,
-      plants: userPlants,
       achievements: userAchievements,
     }
   }),
@@ -115,6 +104,14 @@ export const dataRouter = router({
         raw = JSON.parse(input.data)
       } catch {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid JSON data" })
+      }
+
+      const version = (raw as Record<string, unknown>)?.version
+      if (typeof version !== "number") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Missing version field in backup file" })
+      }
+      if (version > CURRENT_IMPORT_VERSION) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: `Backup file version ${version} is newer than this app supports (${CURRENT_IMPORT_VERSION}). Please update the app.` })
       }
 
       const validation = importSchema.safeParse(raw)
@@ -172,13 +169,21 @@ export const dataRouter = router({
         await ctx.db.insert(tasks).values(values).onConflictDoNothing()
       }
 
-      // Task tags — bulk insert
+      // Task tags — bulk insert (count skipped)
+      let skippedTaskTags = 0
       if (parsed.taskTags?.length) {
-        const values = parsed.taskTags
-          .filter(tt => idMap.has(tt.taskId) && idMap.has(tt.tagId))
-          .map(tt => ({ taskId: idMap.get(tt.taskId)!, tagId: idMap.get(tt.tagId)! }))
-        if (values.length) {
-          await ctx.db.insert(taskTags).values(values).onConflictDoNothing()
+        const valid: { taskId: string; tagId: string }[] = []
+        for (const tt of parsed.taskTags) {
+          const taskId = idMap.get(tt.taskId)
+          const tagId = idMap.get(tt.tagId)
+          if (taskId && tagId) {
+            valid.push({ taskId, tagId })
+          } else {
+            skippedTaskTags++
+          }
+        }
+        if (valid.length) {
+          await ctx.db.insert(taskTags).values(valid).onConflictDoNothing()
         }
       }
 
@@ -197,7 +202,7 @@ export const dataRouter = router({
         await ctx.db.insert(sessions).values(values).onConflictDoNothing()
       }
 
-      // Daily stats — bulk insert
+      // Daily stats — bulk insert with conflict merge
       if (parsed.dailyStats?.length) {
         const values = parsed.dailyStats.map(stat => ({
           id: `${userId}_${stat.date}`,
@@ -206,23 +211,16 @@ export const dataRouter = router({
           totalPomodoros: stat.totalPomodoros,
           totalWorkMinutes: stat.totalWorkMinutes,
         }))
-        await ctx.db.insert(dailyStats).values(values).onConflictDoNothing()
+        await ctx.db.insert(dailyStats).values(values)
+          .onConflictDoUpdate({
+            target: dailyStats.id,
+            set: {
+              totalPomodoros: sql`MAX(${dailyStats.totalPomodoros}, excluded.total_pomodoros)`,
+              totalWorkMinutes: sql`MAX(${dailyStats.totalWorkMinutes}, excluded.total_work_minutes)`,
+            },
+          })
       }
 
-      // Templates — bulk insert
-      if (parsed.templates?.length) {
-        const values = parsed.templates.map(tpl => ({
-          id: nanoid(),
-          userId,
-          name: tpl.name,
-          type: tpl.type,
-          durationMinutes: tpl.durationMinutes,
-          taskId: tpl.taskId ? (idMap.get(tpl.taskId) ?? null) : null,
-          createdAt: new Date(tpl.createdAt),
-        }))
-        await ctx.db.insert(templates).values(values).onConflictDoNothing()
-      }
-
-      return { success: true, imported: { tasks: parsed.tasks.length, sessions: parsed.sessions?.length ?? 0 } }
+      return { success: true, imported: { tasks: parsed.tasks.length, sessions: parsed.sessions?.length ?? 0, skippedTaskTags } }
     }),
 })

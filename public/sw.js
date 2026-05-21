@@ -1,12 +1,12 @@
-const CACHE_NAME = "poromodo-v1"
+// Bump this version with each deploy to invalidate cached assets
+const CACHE_VERSION = "v2"
+const CACHE_NAME = `poromodo-${CACHE_VERSION}`
 
 const STATIC_ASSETS = [
   "/",
   "/timer",
-  "/board",
   "/stats",
   "/settings",
-  "/garden",
   "/icon.svg",
   "/manifest.json",
 ]
@@ -39,8 +39,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event
 
-  // Skip non-GET and cross-origin requests (except for fonts/assets)
+  // Skip non-GET and cross-origin requests
   if (request.method !== "GET") return
+
+  // Skip API and auth requests — always hit network
+  if (request.url.includes("/api/") || request.url.includes("/trpc")) return
 
   event.respondWith(
     fetch(request)

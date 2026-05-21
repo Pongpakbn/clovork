@@ -13,7 +13,7 @@ import { FlipCountdown } from "@/components/timer/flip-countdown"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { SessionBadge } from "@/components/timer/session-badge"
 import { StreakDisplay } from "@/components/timer/streak-display"
-import { Greeting } from "@/components/layout/greeting"
+import { TodayFocus } from "@/components/timer/today-focus"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
@@ -23,7 +23,8 @@ import {
   BarChart3,
   Cog,
   BellOff,
-  UserPlus
+  UserPlus,
+  Download
 } from "lucide-react"
 import { usePipTimer } from "@/hooks/use-pip-timer"
 import { useFullscreen } from "@/hooks/use-fullscreen"
@@ -37,6 +38,7 @@ import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { WeeklyInsight } from "@/components/timer/weekly-insight"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
+import { useInstallPrompt } from "@/hooks/use-install-prompt"
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
@@ -53,9 +55,14 @@ export function TimerDashboard() {
   const [taskPromptOpen, setTaskPromptOpen] = useState(false)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false)
   const [completedSessionId, setCompletedSessionId] = useState<string | null>(null)
+  const { isInstallable, promptInstall } = useInstallPrompt()
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
+    enabled: !isGuest,
+  })
+
+  const { data: todaySessions = [] } = trpc.sessions.listToday.useQuery(undefined, {
     enabled: !isGuest,
   })
 
@@ -91,14 +98,23 @@ export function TimerDashboard() {
     isGuest,
     onSessionComplete: (sessionId) => {
       setCompletedSessionId(sessionId)
-      if (!isGuest) setNoteDialogOpen(true)
+      if (isGuest) return
+      const freq = settings?.sessionNoteFrequency ?? "occasionally"
+      if (freq === "off") return
+      if (freq === "always") { setNoteDialogOpen(true); return }
+      // "occasionally": show on first session of the day, then ~every 4th
+      const todayCount = todaySessions.filter(s => s.completed && s.type === "work").length
+      if (todayCount <= 1 || todayCount % 4 === 0) {
+        setNoteDialogOpen(true)
+      }
     }
   })
 
-  const totalTime =
+  const totalTime = useMemo(() =>
     mode === "work" ? (settings?.workDuration ?? 25) * 60 :
     mode === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60 :
     (settings?.longBreakDuration ?? 15) * 60
+  , [mode, settings?.workDuration, settings?.shortBreakDuration, settings?.longBreakDuration])
 
   const linkedTask = tasks.find(t => t.id === linkedTaskId)
 
@@ -142,7 +158,7 @@ export function TimerDashboard() {
     onToggleMute: () => setMuted(m => !m),
   })
 
-  useAmbientSounds(muted)
+  useAmbientSounds(muted, isGuest)
 
   useEffect(() => {
     if (isRunning) return
@@ -163,8 +179,7 @@ export function TimerDashboard() {
     <div className="relative min-h-screen">
       {!focusMode && (
         <div className="fixed top-8 left-8 z-30 space-y-3">
-          <Greeting />
-          {!isGuest && <WeeklyInsight />}
+          <TodayFocus />
         </div>
       )}
 
@@ -321,6 +336,7 @@ export function TimerDashboard() {
             displayStyle={displayStyle}
             onToggleDisplayStyle={() => setDisplayStyle(s => s === "circle" ? "flip" : "circle")}
             onOpenBreathing={() => setBreathingOpen(true)}
+            isGuest={isGuest}
           />
           {typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied" && settings?.notificationsEnabled && (
             <div title="Notifications are blocked. Enable them in your browser settings.">
@@ -348,6 +364,17 @@ export function TimerDashboard() {
               title={isPipOpen ? "Close PIP" : "Picture in Picture"}
             >
               <PictureInPicture2 className="h-5 w-5" />
+            </Button>
+          )}
+          {isInstallable && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+              onClick={promptInstall}
+              title="Install App"
+            >
+              <Download className="h-5 w-5" />
             </Button>
           )}
         </div>

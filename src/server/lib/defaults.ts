@@ -24,4 +24,5 @@ export const DEFAULT_SETTINGS = {
   notifyBreakComplete: true,
   notifyIdleReminder: true,
   clockFormat: "24h" as const,
+  sessionNoteFrequency: "occasionally" as const,
 } as const;

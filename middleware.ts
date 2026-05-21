@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { verifyToken } from "@/server/auth/jwt"
 
-const PROTECTED_PATHS = ["/board", "/stats", "/settings", "/garden", "/calendar"]
+const PROTECTED_PATHS = ["/stats", "/settings", "/calendar"]
 const AUTH_PATHS = ["/login", "/register"]
 
 export function middleware(request: NextRequest) {
@@ -31,10 +31,8 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/timer/:path*",
-    "/board/:path*",
     "/stats/:path*",
     "/settings/:path*",
-    "/garden/:path*",
     "/login/:path*",
     "/register/:path*",
   ],

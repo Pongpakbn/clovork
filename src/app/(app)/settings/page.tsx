@@ -117,38 +117,33 @@ export default function SettingsPage() {
             <Separator />
 
             <div className="space-y-4">
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Timer Options</h3>
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Options</h3>
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <Label className="text-sm">Auto-start next session</Label>
-                    <p className="text-xs text-muted-foreground">Automatically start the next timer segment</p>
-                  </div>
+                  <Label className="text-sm">Auto-start next session</Label>
                   <Switch checked={s.autoStartTimer} onCheckedChange={s.setAutoStartTimer} />
                 </div>
                 <div className="flex items-center justify-between">
-                  <div>
-                    <Label className="text-sm">Browser Notifications <span className="text-xs text-muted-foreground">(Beta)</span></Label>
-                    <p className="text-xs text-muted-foreground">Show notification when timer ends</p>
-                  </div>
+                  <Label className="text-sm">Browser Notifications</Label>
                   <Switch checked={s.notificationsEnabled} onCheckedChange={s.setNotificationsEnabled} />
                 </div>
-                {s.notificationsEnabled && (
-                  <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-sm">Work session complete</Label>
-                      <Switch checked={s.notifyWorkComplete} onCheckedChange={s.setNotifyWorkComplete} />
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <Label className="text-sm">Break complete</Label>
-                      <Switch checked={s.notifyBreakComplete} onCheckedChange={s.setNotifyBreakComplete} />
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <Label className="text-sm">Idle reminder</Label>
-                      <Switch checked={s.notifyIdleReminder} onCheckedChange={s.setNotifyIdleReminder} />
-                    </div>
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm">Session Feedback</Label>
+                  <div className="grid grid-cols-3 gap-1 bg-muted rounded-md p-0.5">
+                    {(["off", "occasionally", "always"] as const).map(opt => (
+                      <button
+                        key={opt}
+                        onClick={() => s.setSessionNoteFrequency(opt)}
+                        className={cn(
+                          "px-2 py-1 rounded text-xs font-medium transition-all whitespace-nowrap",
+                          s.sessionNoteFrequency === opt ? "bg-background shadow-sm" : "text-muted-foreground"
+                        )}
+                      >
+                        {opt === "off" ? "Off" : opt === "occasionally" ? "Sometimes" : "Always"}
+                      </button>
+                    ))}
                   </div>
-                )}
+                </div>
               </div>
             </div>
 

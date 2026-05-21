@@ -1,7 +1,7 @@
 {
   "name": "Poromodo",
   "short_name": "Poromodo",
-  "description": "Gamified Pomodoro timer with task management, virtual garden, and productivity statistics",
+  "description": "Gamified Pomodoro timer with task management and productivity statistics",
   "start_url": "/timer",
   "display": "standalone",
   "background_color": "#09090b",
@@ -10,14 +10,14 @@
   "icons": [
     {
       "src": "/duckangry.png",
-      "sizes": "any",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable.png",
+      "src": "/icon-maskable.svg",
       "sizes": "any",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "maskable"
     }
   ],
@@ -28,21 +28,14 @@
       "short_name": "Timer",
       "description": "Open the Pomodoro timer",
       "url": "/timer",
-      "icons": [{ "src": "/duckangry.png", "sizes": "any" }]
-    },
-    {
-      "name": "Kanban Board",
-      "short_name": "Board",
-      "description": "Open the task board",
-      "url": "/board",
-      "icons": [{ "src": "/duckangry.png", "sizes": "any" }]
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     },
     {
       "name": "Statistics",
       "short_name": "Stats",
       "description": "View your focus statistics",
       "url": "/stats",
-      "icons": [{ "src": "/duckangry.png", "sizes": "any" }]
+      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     }
   ]
 }

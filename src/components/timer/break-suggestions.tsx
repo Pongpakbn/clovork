@@ -20,7 +20,6 @@ const SHORT_BREAK_SUGGESTIONS: BreakSuggestion[] = [
   { emoji: "🧘", label: "Stretch for 30 seconds", description: "Roll your shoulders and stretch your neck", category: "movement" },
   { emoji: "👀", label: "20-20-20 rule", description: "Look at something 20ft away for 20 seconds", category: "mindfulness" },
   { emoji: "💧", label: "Drink a glass of water", description: "Hydration helps maintain focus and energy", category: "hydration" },
-  { emoji: "🪴", label: "Water your plant", description: "Check on your virtual or real plants", category: "hydration" },
   { emoji: "🧠", label: "Take 5 deep breaths", description: "Breathe in for 4 counts, out for 6", category: "mindfulness" },
   { emoji: "📱", label: "Check in with yourself", description: "How are you feeling? Rate your energy level", category: "mindfulness" },
   { emoji: "🧹", label: "Tidy your desk", description: "A clean workspace boosts productivity", category: "movement" },

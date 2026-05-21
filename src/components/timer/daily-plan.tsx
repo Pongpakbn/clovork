@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback, useEffect } from "react"
 import { trpc } from "@/lib/trpc"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -56,10 +56,17 @@ function savePlan(tasks: PlanTask[], intention: string) {
 }
 
 export function DailyPlan() {
-  const [plan, setPlan] = useState(loadPlan)
+  const [plan, setPlan] = useState({ tasks: [] as PlanTask[], intention: "" })
   const [adding, setAdding] = useState(false)
   const [newTitle, setNewTitle] = useState("")
   const utils = trpc.useUtils()
+
+  // Load from localStorage after mount to avoid hydration mismatch
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => {
+    setPlan(loadPlan())
+    setHydrated(true)
+  }, [])
 
   const { data: columns = [] } = trpc.columns.list.useQuery()
   const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
@@ -88,7 +95,7 @@ export function DailyPlan() {
     [allTasks, doneColumnIds]
   )
 
-  const unplanneTasks = useMemo(() => {
+  const unplannedTasks = useMemo(() => {
     const plannedIds = new Set(plan.tasks.filter((t) => t.taskId).map((t) => t.taskId))
     return incompleteTasks.filter((t) => !plannedIds.has(t.id)).slice(0, 10)
   }, [incompleteTasks, plan.tasks])
@@ -258,13 +265,13 @@ export function DailyPlan() {
         )}
 
         {/* Add from existing tasks */}
-        {unplanneTasks.length > 0 && (
+        {unplannedTasks.length > 0 && (
           <div className="space-y-1">
             <p className="text-[10px] text-muted-foreground uppercase tracking-widest px-1">
               From your board
             </p>
             <div className="max-h-32 overflow-y-auto space-y-0.5">
-              {unplanneTasks.map((task) => (
+              {unplannedTasks.map((task) => (
                 <button
                   key={task.id}
                   onClick={() => addTaskToPlan(task.id, task.title)}

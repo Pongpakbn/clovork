@@ -1,13 +1,14 @@
 "use client"
 
 import { useRef } from "react"
-import { trpc } from "@/lib/trpc"
+import { useSoundSettings } from "@/hooks/use-sound-settings"
 import { setVolume as setWebVolume } from "@/lib/audio"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 
 interface SoundMixerProps {
   muted: boolean
+  isGuest: boolean
 }
 
 const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
@@ -20,36 +21,10 @@ const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
   lofi:  { icon: "🎵", label: "Lofi Music" },
 }
 
-export function SoundMixer({ muted }: SoundMixerProps) {
-  const utils = trpc.useUtils()
-  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
-  const updateSettings = trpc.settings.update.useMutation({
-    onMutate: async (input) => {
-      await utils.settings.get.cancel()
-      const prev = utils.settings.get.getData()
-      if (prev) {
-        utils.settings.get.setData(undefined, { ...prev, ...input })
-      }
-      return { prev }
-    },
-    onError: (_err, _input, context) => {
-      if (context?.prev) {
-        utils.settings.get.setData(undefined, context.prev)
-      }
-    },
-    onSettled: () => {
-      utils.settings.get.invalidate()
-    },
-  })
+export function SoundMixer({ muted, isGuest }: SoundMixerProps) {
+  const { isEnabled, getVolume, toggle, setVolume: saveVolume } = useSoundSettings(isGuest)
 
   const volumeTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
-
-  const isEnabled = (key: SoundKey) => (settings?.[`${key}Enabled`] as boolean | undefined) ?? false
-  const getVolume = (key: SoundKey) => (settings?.[`${key}Volume`] as number | undefined) ?? 50
-
-  const toggle = (key: SoundKey) => {
-    updateSettings.mutate({ [`${key}Enabled`]: !isEnabled(key) } as Parameters<typeof updateSettings.mutate>[0])
-  }
 
   const handleVolume = (key: SoundKey, v: number[]) => {
     if (isEnabled(key) && !muted) {
@@ -57,7 +32,7 @@ export function SoundMixer({ muted }: SoundMixerProps) {
     }
     if (volumeTimerRef.current[key]) clearTimeout(volumeTimerRef.current[key])
     volumeTimerRef.current[key] = setTimeout(() => {
-      updateSettings.mutate({ [`${key}Volume`]: v[0] } as Parameters<typeof updateSettings.mutate>[0])
+      saveVolume(key, v[0])
     }, 500)
   }
 
