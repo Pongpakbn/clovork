@@ -68,7 +68,7 @@ export function BadgeGrid() {
               <span
                 className={cn(
                   "text-[11px] font-medium leading-tight relative z-10",
-                  badge.unlocked ? "text-foreground" : "text-muted-foreground/50"
+                  badge.unlocked ? "text-foreground" : "text-muted-foreground/70"
                 )}
               >
                 {badge.unlocked ? badge.name : "???"}
@@ -79,7 +79,7 @@ export function BadgeGrid() {
                 </span>
               )}
               {!badge.unlocked && (
-                <span className="text-[9px] text-muted-foreground/40 relative z-10 leading-tight">
+                <span className="text-[9px] text-muted-foreground/60 relative z-10 leading-tight">
                   {badge.description}
                 </span>
               )}

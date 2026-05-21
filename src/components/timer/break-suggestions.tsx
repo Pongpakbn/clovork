@@ -113,16 +113,18 @@ export function BreakSuggestions({ mode, onDismiss }: BreakSuggestionsProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7"
+                className="h-9 w-9"
                 onClick={() => setDone(true)}
+                aria-label="Mark as done"
               >
                 <Check className="h-3.5 w-3.5" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7"
+                className="h-9 w-9"
                 onClick={pickNew}
+                aria-label="Next suggestion"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </Button>
@@ -131,8 +133,9 @@ export function BreakSuggestions({ mode, onDismiss }: BreakSuggestionsProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="h-9 w-9"
               onClick={pickNew}
+              aria-label="Next suggestion"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>

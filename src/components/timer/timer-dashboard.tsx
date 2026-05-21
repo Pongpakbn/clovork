@@ -176,7 +176,7 @@ export function TimerDashboard() {
   }, [isRunning, isGuest, settings?.notifyIdleReminder])
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen" id="timer-main">
       {!focusMode && (
         <div className="fixed top-8 left-8 z-30 space-y-3">
           <TodayFocus />
@@ -217,7 +217,7 @@ export function TimerDashboard() {
                 key={m.key}
                 variant={mode === m.key ? "default" : "outline"}
                 size="sm"
-                className="text-sm rounded-full px-6 py-2 h-9"
+                className="text-sm rounded-full px-6 py-2 h-10"
                 onClick={() => {
                   if (isRunning) {
                     stop()
@@ -287,27 +287,27 @@ export function TimerDashboard() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+                className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
                 onClick={() => router.push("/calendar")}
-                title="Calendar"
+                aria-label="Calendar"
               >
                 <CalendarDays className="h-5 w-5" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+                className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
                 onClick={() => router.push("/stats")}
-                title="Stats"
+                aria-label="Statistics"
               >
                 <BarChart3 className="h-5 w-5" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+                className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
                 onClick={() => router.push("/settings")}
-                title="Settings"
+                aria-label="Settings"
               >
                 <Cog className="h-5 w-5" />
               </Button>
@@ -317,7 +317,7 @@ export function TimerDashboard() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-10 rounded-xl text-xs font-medium text-primary hover:text-primary hover:bg-primary/10 transition-all"
+              className="h-11 rounded-xl text-xs font-medium text-primary hover:text-primary hover:bg-primary/10 transition-all"
               onClick={() => router.push("/register")}
             >
               <UserPlus className="h-4 w-4 mr-1.5" />
@@ -348,9 +348,9 @@ export function TimerDashboard() {
             <Button
               variant="ghost"
               size="icon"
-              className={`h-10 w-10 rounded-xl transition-all ${isFullscreen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+              className={`h-11 w-11 rounded-xl transition-all ${isFullscreen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
               onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
               <Maximize2 className="h-5 w-5" />
             </Button>
@@ -359,9 +359,9 @@ export function TimerDashboard() {
             <Button
               variant="ghost"
               size="icon"
-              className={`h-10 w-10 rounded-xl transition-all ${isPipOpen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+              className={`h-11 w-11 rounded-xl transition-all ${isPipOpen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
               onClick={togglePip}
-              title={isPipOpen ? "Close PIP" : "Picture in Picture"}
+              aria-label={isPipOpen ? "Close Picture in Picture" : "Picture in Picture"}
             >
               <PictureInPicture2 className="h-5 w-5" />
             </Button>
@@ -370,9 +370,9 @@ export function TimerDashboard() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+              className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
               onClick={promptInstall}
-              title="Install App"
+              aria-label="Install App"
             >
               <Download className="h-5 w-5" />
             </Button>

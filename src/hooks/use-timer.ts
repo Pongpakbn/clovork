@@ -419,6 +419,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
 
   const start = useCallback(async (taskIdOverride?: string) => {
     if (isRunning) return
+    if (completingRef.current) return
 
     // Request notification permission on first timer start
     if (notificationsEnabled && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {

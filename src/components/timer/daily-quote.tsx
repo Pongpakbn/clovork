@@ -71,7 +71,7 @@ export function DailyQuote() {
             localStorage.setItem("poromodo-quote-dismissed", new Date().toISOString().split("T")[0])
             setDismissed(true)
           }}
-          className="absolute top-2 right-2 text-muted-foreground/50 hover:text-muted-foreground text-xs"
+          className="absolute top-2 right-2 text-muted-foreground/70 hover:text-muted-foreground text-xs"
         >
           &times;
         </button>

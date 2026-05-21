@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Timer, Trophy, ArrowRight, Check, Bell } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
 const ONBOARDED_KEY = "poromodo_onboarded"
 
@@ -159,8 +160,19 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                 size="lg"
                 className="rounded-full px-8"
                 onClick={async () => {
-                  if ("Notification" in window && Notification.permission === "default") {
-                    await Notification.requestPermission()
+                  if (!("Notification" in window)) {
+                    toast.error("Notifications not supported in this browser")
+                  } else if (Notification.permission === "granted") {
+                    toast.success("Notifications already enabled")
+                  } else if (Notification.permission === "denied") {
+                    toast.error("Notifications blocked — enable them in your browser settings")
+                  } else {
+                    const result = await Notification.requestPermission()
+                    if (result === "granted") {
+                      toast.success("Notifications enabled!")
+                    } else {
+                      toast("Notifications skipped — you can enable later in Settings")
+                    }
                   }
                   setStep(s => s + 1)
                 }}

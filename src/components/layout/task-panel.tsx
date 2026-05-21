@@ -130,7 +130,7 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
               >
                 <button
                   onClick={(e) => handleComplete(e, task.id)}
-                  className="shrink-0 text-muted-foreground/40 hover:text-primary transition-colors"
+                  className="shrink-0 text-muted-foreground/60 hover:text-primary transition-colors"
                 >
                   <Circle className="h-4 w-4" />
                 </button>
