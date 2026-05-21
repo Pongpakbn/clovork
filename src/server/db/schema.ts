@@ -76,6 +76,7 @@ export const settings = sqliteTable("settings", {
   notifyBreakComplete: integer("notify_break_complete", { mode: "boolean" }).default(true),
   notifyIdleReminder: integer("notify_idle_reminder", { mode: "boolean" }).default(true),
   clockFormat: text("clock_format", { enum: ["12h", "24h"] }).default("24h"),
+  sessionNoteFrequency: text("session_note_frequency", { enum: ["off", "occasionally", "always"] }).default("occasionally"),
 })
 
 export const columns = sqliteTable("columns", {
@@ -111,30 +112,6 @@ export const taskTags = sqliteTable("task_tags", {
   tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
 })
 
-export const templates = sqliteTable("templates", {
-  id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id),
-  name: text("name").notNull(),
-  type: text("type", { enum: ["work", "short_break", "long_break"] }).notNull(),
-  durationMinutes: integer("duration_minutes").notNull(),
-  taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
-}, (table) => [
-  index("templates_user_id_idx").on(table.userId),
-])
-
-export const plants = sqliteTable("plants", {
-  id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id),
-  type: text("type", { enum: ["tree", "flower", "bush", "succulent"] }).notNull(),
-  plantedAt: integer("planted_at", { mode: "timestamp" }).notNull(),
-  wateredAt: integer("watered_at", { mode: "timestamp" }).notNull(),
-  stage: integer("stage").default(1).notNull(),
-  position: integer("position").notNull(),
-}, (table) => [
-  index("plants_user_id_idx").on(table.userId),
-])
-
 export const achievements = sqliteTable("achievements", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
@@ -156,8 +133,6 @@ export const usersRelations = relations(users, ({ many }) => ({
   columns: many(columns),
   dailyStats: many(dailyStats),
   tags: many(tags),
-  templates: many(templates),
-  plants: many(plants),
   achievements: many(achievements),
 }))
 
@@ -188,15 +163,6 @@ export const columnsRelations = relations(columns, ({ one }) => ({
 
 export const dailyStatsRelations = relations(dailyStats, ({ one }) => ({
   user: one(users, { fields: [dailyStats.userId], references: [users.id] }),
-}))
-
-export const templatesRelations = relations(templates, ({ one }) => ({
-  user: one(users, { fields: [templates.userId], references: [users.id] }),
-  task: one(tasks, { fields: [templates.taskId], references: [tasks.id] }),
-}))
-
-export const plantsRelations = relations(plants, ({ one }) => ({
-  user: one(users, { fields: [plants.userId], references: [users.id] }),
 }))
 
 export const achievementsRelations = relations(achievements, ({ one }) => ({

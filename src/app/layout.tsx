@@ -44,13 +44,16 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#09090b" />
         <script dangerouslySetInnerHTML={{ __html: `
           try {
+            var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.className = dark ? 'dark' : '';
+          } catch(e) {
             document.documentElement.className = 'dark';
-          } catch(e) {}
+          }
         `}} />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} h-screen overflow-hidden font-sans antialiased`}>

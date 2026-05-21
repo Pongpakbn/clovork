@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { trpc } from "@/lib/trpc"
-import { getGuestSessions, clearGuestData } from "@/lib/guest-storage"
+import { getGuestSessions, clearGuestData, getGuestSoundSettings } from "@/lib/guest-storage"
 import { toast } from "sonner"
 
 function setAuthCookie(token: string) {
@@ -52,6 +52,21 @@ export default function LoginPage() {
           })
           clearGuestData()
           toast.success(`${guestSessions.length} guest session${guestSessions.length > 1 ? "s" : ""} imported!`)
+        } catch {}
+      }
+
+      // Migrate guest sound settings
+      const guestSounds = getGuestSoundSettings()
+      if (guestSounds) {
+        try {
+          await fetch("/api/trpc/settings.update", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${data.token}`,
+            },
+            body: JSON.stringify({ 0: { json: guestSounds } }),
+          })
         } catch {}
       }
 

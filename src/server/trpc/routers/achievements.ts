@@ -1,19 +1,16 @@
 import { nanoid } from "nanoid"
 import { eq, and, gte, sql } from "drizzle-orm"
 import { router, protectedProcedure } from "../context"
-import { achievements, dailyStats, sessions, templates } from "@/server/db/schema"
+import { achievements, dailyStats, sessions } from "@/server/db/schema"
 
 export const BADGES = [
-  { id: "first_pomodoro",    name: "First Step",       description: "Complete your first pomodoro",        icon: "🌱" },
-  { id: "streak_3",          name: "Getting Warmed Up", description: "Maintain a 3-day streak",           icon: "🔥" },
-  { id: "streak_7",          name: "Week Warrior",       description: "Maintain a 7-day streak",           icon: "⭐" },
-  { id: "streak_30",         name: "Monthly Master",     description: "Maintain a 30-day streak",          icon: "🏆" },
-  { id: "hundred_pomodoros", name: "Century",            description: "Complete 100 pomodoros",            icon: "💯" },
-  { id: "early_bird",        name: "Early Bird",         description: "Complete a pomodoro before 9am",    icon: "🌅" },
-  { id: "night_owl",         name: "Night Owl",          description: "Complete a pomodoro after 10pm",    icon: "🦉" },
-  { id: "template_master",   name: "Template Master",    description: "Create 5 templates",               icon: "📋" },
-  { id: "fifty_pomodoros",  name: "Half Century",        description: "Complete 50 pomodoros",             icon: "🌻" },
-  { id: "ten_pomodoros_day", name: "Power Day",           description: "Complete 10 pomodoros in one day",  icon: "⚡" },
+  { id: "first_pomodoro",    name: "First Step",         description: "Complete your first pomodoro",  icon: "🌱" },
+  { id: "streak_3",          name: "Getting Warmed Up",   description: "Maintain a 3-day streak",       icon: "🔥" },
+  { id: "streak_7",          name: "Week Warrior",         description: "Maintain a 7-day streak",       icon: "⭐" },
+  { id: "streak_30",         name: "Monthly Master",       description: "Maintain a 30-day streak",      icon: "🏆" },
+  { id: "hundred_pomodoros", name: "Century",              description: "Complete 100 pomodoros",        icon: "💯" },
+  { id: "early_bird",        name: "Early Bird",           description: "Complete a session before 7 AM", icon: "🐦" },
+  { id: "night_owl",         name: "Night Owl",            description: "Complete a session after 11 PM",  icon: "🦉" },
 ] as const
 
 // ---------------------------------------------------------------------------
@@ -26,26 +23,18 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
   sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 59)
   sixtyDaysAgo.setHours(0, 0, 0, 0)
   const sixtyDaysAgoStr = sixtyDaysAgo.toISOString().split("T")[0]
-  const today = new Date().toISOString().split("T")[0]
 
   // Run aggregation queries in parallel
   const [
     unlockedRows,
-    todayStats,
     recentStats,
     totalWorkCount,
-    templateCount,
-    hasEarlyBird,
-    hasNightOwl,
+    earlyBirdSession,
+    nightOwlSession,
   ] = await Promise.all([
     // Already unlocked badges
     db.select({ badgeId: achievements.badgeId }).from(achievements)
       .where(eq(achievements.userId, userId)),
-
-    // Today's stats
-    db.select().from(dailyStats)
-      .where(and(eq(dailyStats.userId, userId), eq(dailyStats.date, today)))
-      .get(),
 
     // Last 60 days stats (for streak)
     db.select({ date: dailyStats.date, totalPomodoros: dailyStats.totalPomodoros })
@@ -57,30 +46,21 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
       .where(and(eq(sessions.userId, userId), eq(sessions.type, "work"), eq(sessions.completed, true)))
       .get(),
 
-    // Template count
-    db.select({ count: sql<number>`count(*)` }).from(templates)
-      .where(eq(templates.userId, userId))
-      .get(),
-
-    // Has early bird session (completed work before 9am)
-    db.select({ count: sql<number>`count(*)` }).from(sessions)
+    // Any session completed before 7 AM
+    db.select({ id: sessions.id }).from(sessions)
       .where(and(
         eq(sessions.userId, userId),
-        eq(sessions.type, "work"),
         eq(sessions.completed, true),
-        sql`CAST(strftime('%H', completed_at / 1000, 'unixepoch') AS INTEGER) < 9`,
-      ))
-      .get(),
+        sql`strftime('%H', sessions.completed_at) < '07'`,
+      )).get(),
 
-    // Has night owl session (completed work after 10pm)
-    db.select({ count: sql<number>`count(*)` }).from(sessions)
+    // Any session completed after 11 PM
+    db.select({ id: sessions.id }).from(sessions)
       .where(and(
         eq(sessions.userId, userId),
-        eq(sessions.type, "work"),
         eq(sessions.completed, true),
-        sql`CAST(strftime('%H', completed_at / 1000, 'unixepoch') AS INTEGER) >= 22`,
-      ))
-      .get(),
+        sql`strftime('%H', sessions.completed_at) >= '23'`,
+      )).get(),
   ])
 
   const unlocked = new Set(unlockedRows.map(r => r.badgeId))
@@ -95,11 +75,8 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
   if (!unlocked.has("streak_7")           && streak >= 7)                   toUnlock.push("streak_7")
   if (!unlocked.has("streak_30")          && streak >= 30)                  toUnlock.push("streak_30")
   if (!unlocked.has("hundred_pomodoros")  && totalAllTimePomodoros >= 100)  toUnlock.push("hundred_pomodoros")
-  if (!unlocked.has("fifty_pomodoros")    && totalAllTimePomodoros >= 50)   toUnlock.push("fifty_pomodoros")
-  if (!unlocked.has("ten_pomodoros_day")  && (todayStats?.totalPomodoros ?? 0) >= 10) toUnlock.push("ten_pomodoros_day")
-  if (!unlocked.has("template_master")    && (templateCount?.count ?? 0) >= 5)   toUnlock.push("template_master")
-  if (!unlocked.has("early_bird")         && (hasEarlyBird?.count ?? 0) > 0)      toUnlock.push("early_bird")
-  if (!unlocked.has("night_owl")          && (hasNightOwl?.count ?? 0) > 0)       toUnlock.push("night_owl")
+  if (!unlocked.has("early_bird")         && !!earlyBirdSession)            toUnlock.push("early_bird")
+  if (!unlocked.has("night_owl")          && !!nightOwlSession)             toUnlock.push("night_owl")
 
   if (toUnlock.length === 0) return toUnlock
 

@@ -31,6 +31,7 @@ interface TimerToolsProps {
   displayStyle: "circle" | "flip"
   onToggleDisplayStyle: () => void
   onOpenBreathing: () => void
+  isGuest: boolean
 }
 
 export function TimerTools({
@@ -39,6 +40,7 @@ export function TimerTools({
   displayStyle,
   onToggleDisplayStyle,
   onOpenBreathing,
+  isGuest,
 }: TimerToolsProps) {
   return (
     <Sheet>
@@ -124,7 +126,7 @@ export function TimerTools({
                 <Music2 className="h-4 w-4 text-muted-foreground" />
                 <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Atmosphere</h3>
               </div>
-              <SoundMixer muted={muted} />
+              <SoundMixer muted={muted} isGuest={isGuest} />
             </section>
 
 

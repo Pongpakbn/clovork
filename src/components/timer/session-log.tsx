@@ -3,6 +3,7 @@
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
 import { format } from "date-fns"
 import { Coffee, Brain, Clock } from "lucide-react"
 import { useMemo } from "react"
@@ -43,9 +44,11 @@ export function SessionLog() {
       </CardHeader>
       <CardContent>
         {completedSessions.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">
-            No sessions completed today yet.
-          </p>
+          <EmptyState
+            icon={<Brain className="h-6 w-6 text-muted-foreground" />}
+            title="No sessions yet"
+            description="Start a focus session to see it logged here."
+          />
         ) : (
           <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
             {completedSessions.map(session => (

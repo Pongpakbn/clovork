@@ -26,4 +26,5 @@ export const updateSettingsSchema = z.object({
   notifyBreakComplete: z.boolean().optional(),
   notifyIdleReminder: z.boolean().optional(),
   clockFormat: z.enum(["12h", "24h"]).optional(),
+  sessionNoteFrequency: z.enum(["off", "occasionally", "always"]).optional(),
 })

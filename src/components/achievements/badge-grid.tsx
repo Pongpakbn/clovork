@@ -2,6 +2,7 @@
 
 import { trpc } from "@/lib/trpc"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
 import { cn } from "@/lib/utils"
 import { motion } from "framer-motion"
 import { Trophy } from "lucide-react"
@@ -87,11 +88,11 @@ export function BadgeGrid() {
         </div>
 
         {unlockedCount === 0 && badges.length > 0 && (
-          <div className="mt-4 text-center">
-            <p className="text-xs text-muted-foreground">
-              Complete your first Pomodoro to earn your first badge!
-            </p>
-          </div>
+          <EmptyState
+            icon={<Trophy className="h-6 w-6 text-muted-foreground" />}
+            title="No badges yet"
+            description="Complete your first Pomodoro to earn your first badge!"
+          />
         )}
 
         {unlockedCount === badges.length && badges.length > 0 && (

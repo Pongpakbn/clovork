@@ -2,6 +2,7 @@ import { nanoid } from "nanoid"
 
 const GUEST_SESSIONS_KEY = "poromodo_guest_sessions"
 const GUEST_CTA_DISMISSED_KEY = "poromodo_guest_cta_dismissed"
+const GUEST_SOUNDS_KEY = "poromodo-guest-sounds"
 
 export interface GuestSession {
   id: string
@@ -63,6 +64,17 @@ export function getGuestCompletedCount(): number {
 export function clearGuestData(): void {
   localStorage.removeItem(GUEST_SESSIONS_KEY)
   localStorage.removeItem(GUEST_CTA_DISMISSED_KEY)
+  localStorage.removeItem(GUEST_SOUNDS_KEY)
+}
+
+export function getGuestSoundSettings(): Record<string, unknown> | null {
+  if (typeof window === "undefined") return null
+  try {
+    const raw = localStorage.getItem(GUEST_SOUNDS_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
 }
 
 export function isGuestCtaDismissed(): boolean {
