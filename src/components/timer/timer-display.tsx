@@ -23,7 +23,7 @@ export function TimerDisplay({
 
   return (
     <span
-      className="text-[12rem] leading-none font-bold font-mono tabular-nums text-foreground"
+      className="text-[4rem] sm:text-[8rem] md:text-[12rem] leading-none font-bold font-mono tabular-nums text-foreground"
       aria-live="polite"
       aria-label={`${displayMinutes} minutes ${displaySeconds} seconds remaining`}
     >

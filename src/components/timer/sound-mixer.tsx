@@ -54,6 +54,8 @@ export function SoundMixer({ muted, isGuest }: SoundMixerProps) {
               className={`flex items-center gap-2 text-sm transition-opacity ${
                 isEnabled(key) && !muted ? "opacity-100" : "opacity-50"
               }`}
+              aria-label={`Toggle ${SOUND_META[key].label}`}
+              aria-pressed={isEnabled(key)}
             >
               <span>{SOUND_META[key].icon}</span>
               <span className="font-medium">{SOUND_META[key].label}</span>

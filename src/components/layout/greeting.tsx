@@ -52,7 +52,7 @@ export function Greeting() {
         </span>
         <div className="flex items-center gap-3 mt-2">
           <div className="h-px w-8 bg-primary/30" />
-          <p className="text-sm text-foreground/50 font-light tracking-widest uppercase">
+          <p className="text-sm text-foreground/70 font-light tracking-widest uppercase">
             {greeting}{user?.name ? `, ${user.name}` : isGuest ? "" : ""}
           </p>
         </div>
