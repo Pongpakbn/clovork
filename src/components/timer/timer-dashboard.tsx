@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState, useMemo, useCallback } from "react"
-import { useRouter } from "next/navigation"
 import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
@@ -11,47 +10,41 @@ import { trpc } from "@/lib/trpc"
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
-import { SessionBadge } from "@/components/timer/session-badge"
 import { StreakDisplay } from "@/components/timer/streak-display"
 import { TodayFocus } from "@/components/timer/today-focus"
-import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import {
-  Maximize2,
-  PictureInPicture2,
-  CalendarDays,
-  BarChart3,
-  Cog,
-  BellOff,
-  UserPlus,
-  Download
-} from "lucide-react"
-import { usePipTimer } from "@/hooks/use-pip-timer"
-import { useFullscreen } from "@/hooks/use-fullscreen"
-import { type TimerTheme, getSeasonalTheme } from "@/lib/themes"
+import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
+import { TimerControlPill } from "@/components/timer/timer-control-pill"
 import { getBackgroundUrl } from "@/components/timer/animated-background"
-import { TimerTools } from "@/components/timer/timer-tools"
-import { TaskPanel } from "@/components/layout/task-panel"
 import { TaskPromptDialog } from "@/components/timer/task-prompt-dialog"
 import { SessionNoteDialog } from "@/components/timer/session-note-dialog"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
-import { WeeklyInsight } from "@/components/timer/weekly-insight"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
+import { usePipTimer } from "@/hooks/use-pip-timer"
+import { useFullscreen } from "@/hooks/use-fullscreen"
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
 
+const DISPLAY_STYLE_KEY = "poromodo_display_style"
 
+function loadDisplayStyle(): "circle" | "flip" {
+  if (typeof window === "undefined") return "circle"
+  try {
+    const stored = localStorage.getItem(DISPLAY_STYLE_KEY)
+    if (stored === "flip" || stored === "circle") return stored
+  } catch {}
+  return "circle"
+}
 
 export function TimerDashboard() {
-  const router = useRouter()
   const { isGuest } = useAuth()
   const [focusMode, setFocusMode] = useState(false)
   const [muted, setMuted] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
-  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">("circle")
+  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">(loadDisplayStyle)
   const [taskPromptOpen, setTaskPromptOpen] = useState(false)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false)
   const [completedSessionId, setCompletedSessionId] = useState<string | null>(null)
@@ -68,32 +61,14 @@ export function TimerDashboard() {
 
   const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
     { limit: 200 },
-    {
-      getNextPageParam: (p) => p.nextCursor,
-      enabled: !isGuest,
-    }
+    { getNextPageParam: (p) => p.nextCursor, enabled: !isGuest }
   )
   const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
-  const timerTheme = (settings?.timerTheme ?? "default") as TimerTheme
-  const effectiveTheme = timerTheme === "seasonal" ? getSeasonalTheme() : timerTheme
-
   const {
-    timeRemaining,
-    elapsed,
-    mode,
-    setMode,
-    setDuration,
-    isRunning,
-    linkedTaskId,
-    setLinkedTaskId,
-    linkedTagId,
-    setLinkedTagId,
-    start,
-    pause,
-    reset,
-    skip,
-    stop,
+    timeRemaining, elapsed, mode, setMode, setDuration,
+    isRunning, linkedTaskId, setLinkedTaskId, linkedTagId, setLinkedTagId,
+    start, pause, reset, skip, stop,
   } = useTimer({
     isGuest,
     onSessionComplete: (sessionId) => {
@@ -102,7 +77,6 @@ export function TimerDashboard() {
       const freq = settings?.sessionNoteFrequency ?? "occasionally"
       if (freq === "off") return
       if (freq === "always") { setNoteDialogOpen(true); return }
-      // "occasionally": show on first session of the day, then ~every 4th
       const todayCount = todaySessions.filter(s => s.completed && s.type === "work").length
       if (todayCount <= 1 || todayCount % 4 === 0) {
         setNoteDialogOpen(true)
@@ -117,12 +91,9 @@ export function TimerDashboard() {
   , [mode, settings?.workDuration, settings?.shortBreakDuration, settings?.longBreakDuration])
 
   const linkedTask = tasks.find(t => t.id === linkedTaskId)
-
   const pipBackgroundUrl = getBackgroundUrl(settings?.backgroundId, settings?.customBackgroundUrl)
-
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported } = useFullscreen()
 
-  // Define handleStart before hooks that use it
   const handleStart = useCallback(() => {
     if (!isGuest && mode === "work" && !linkedTaskId && !isRunning) {
       setTaskPromptOpen(true)
@@ -138,16 +109,24 @@ export function TimerDashboard() {
     start(taskId)
   }, [setLinkedTaskId, setLinkedTagId, start])
 
+  const handleModeChange = useCallback((newMode: "work" | "short_break" | "long_break", secs: number) => {
+    if (isRunning) stop()
+    setMode(newMode)
+    setDuration(secs)
+  }, [isRunning, stop, setMode, setDuration])
+
+  const toggleDisplayStyle = useCallback(() => {
+    setDisplayStyle(prev => {
+      const next = prev === "circle" ? "flip" : "circle"
+      try { localStorage.setItem(DISPLAY_STYLE_KEY, next) } catch {}
+      return next
+    })
+  }, [])
+
   const { isPipOpen, togglePip, isSupported: pipSupported } = usePipTimer({
-    timeRemaining,
-    mode,
-    isRunning,
-    taskTitle: linkedTask?.title,
-    backgroundUrl: pipBackgroundUrl,
-    onStart: handleStart,
-    onPause: pause,
-    onReset: reset,
-    onSkip: skip,
+    timeRemaining, mode, isRunning,
+    taskTitle: linkedTask?.title, backgroundUrl: pipBackgroundUrl,
+    onStart: handleStart, onPause: pause, onReset: reset, onSkip: skip,
   })
 
   useKeyboardShortcuts({
@@ -159,6 +138,8 @@ export function TimerDashboard() {
   })
 
   useAmbientSounds(muted, isGuest)
+
+  const notificationsBlocked = typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied" && !!settings?.notificationsEnabled
 
   useEffect(() => {
     if (isRunning) return
@@ -183,14 +164,12 @@ export function TimerDashboard() {
         </div>
       )}
 
-      {/* Break Suggestions - top right during break */}
       {!focusMode && mode !== "work" && (
         <div className="fixed top-8 right-8 z-30">
           <BreakSuggestions mode={mode as "short_break" | "long_break"} />
         </div>
       )}
 
-      {/* Streak Counter - top right during work */}
       {!focusMode && !isGuest && mode === "work" && (
         <div className="fixed top-8 right-8 z-30">
           <StreakDisplay />
@@ -199,43 +178,22 @@ export function TimerDashboard() {
 
       {!focusMode && (
         <div className="flex flex-col items-center justify-center gap-14 p-8 min-h-screen">
-          {/* Linked Task Name */}
           {linkedTask && (
             <div className="flex items-center gap-2 -mb-10 text-muted-foreground">
               <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
               <span className="text-sm truncate max-w-60">{linkedTask.title}</span>
             </div>
           )}
-          {/* Mode Selection */}
-          <div className="flex items-center gap-3">
-            {([
-              { key: "work", label: "Focus", mins: settings?.workDuration ?? 25 },
-              { key: "short_break", label: "Short", mins: settings?.shortBreakDuration ?? 5 },
-              { key: "long_break", label: "Long", mins: settings?.longBreakDuration ?? 15 },
-            ] as const).map(m => (
-              <Button
-                key={m.key}
-                variant={mode === m.key ? "default" : "outline"}
-                size="sm"
-                className="text-sm rounded-full px-6 py-2 h-10"
-                onClick={() => {
-                  if (isRunning) {
-                    stop()
-                  }
-                  setMode(m.key)
-                  const secs = m.key === "work" ? (settings?.workDuration ?? 25) * 60
-                    : m.key === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60
-                    : (settings?.longBreakDuration ?? 15) * 60
-                  setDuration(secs)
-                }}
-              >
-                {m.label} {m.mins}m
-              </Button>
-            ))}
-          </div>
 
+          <TimerModeSelector
+            mode={mode}
+            isRunning={isRunning}
+            workDuration={settings?.workDuration ?? 25}
+            shortBreakDuration={settings?.shortBreakDuration ?? 5}
+            longBreakDuration={settings?.longBreakDuration ?? 15}
+            onModeChange={handleModeChange}
+          />
 
-          {/* Main Timer Display - Huge & Immersive */}
           <div>
             {displayStyle === "circle" ? (
               <TimerDisplay
@@ -243,14 +201,11 @@ export function TimerDashboard() {
                 totalTime={totalTime}
                 mode={mode}
                 elapsed={elapsed}
-                theme={effectiveTheme}
               />
             ) : (
               <FlipTimer
                 timeRemaining={timeRemaining}
-                totalTime={totalTime}
                 mode={mode}
-                theme={effectiveTheme}
                 isRunning={isRunning}
                 showLabel={true}
               />
@@ -258,8 +213,6 @@ export function TimerDashboard() {
             <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} />
           </div>
 
-
-          {/* Controls - Minimal & Modern */}
           <div className="flex flex-col items-center gap-10">
             <TimerControls
               isRunning={isRunning}
@@ -271,116 +224,25 @@ export function TimerDashboard() {
         </div>
       )}
 
-      {/* Master Control Pill — bottom right */}
-      <div className="fixed bottom-8 right-8 z-40 flex items-center gap-3">
-        {/* Navigation Pill */}
-        <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
-          {!isGuest && (
-            <TaskPanel
-              linkedTaskId={linkedTaskId}
-              onSelectTask={setLinkedTaskId}
-            />
-          )}
-          {!isGuest && <div className="w-px h-6 bg-border mx-1" />}
-          {!isGuest && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-                onClick={() => router.push("/calendar")}
-                aria-label="Calendar"
-              >
-                <CalendarDays className="h-5 w-5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-                onClick={() => router.push("/stats")}
-                aria-label="Statistics"
-              >
-                <BarChart3 className="h-5 w-5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-                onClick={() => router.push("/settings")}
-                aria-label="Settings"
-              >
-                <Cog className="h-5 w-5" />
-              </Button>
-            </>
-          )}
-          {isGuest && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-11 rounded-xl text-xs font-medium text-primary hover:text-primary hover:bg-primary/10 transition-all"
-              onClick={() => router.push("/register")}
-            >
-              <UserPlus className="h-4 w-4 mr-1.5" />
-              Sign Up
-            </Button>
-          )}
-        </div>
-
-        {/* Actions Pill */}
-        <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
-          {!isGuest && <SessionBadge />}
-          <div className="w-px h-6 bg-border mx-1" />
-          <TimerTools
-            muted={muted}
-            onToggleMute={() => setMuted(m => !m)}
-            displayStyle={displayStyle}
-            onToggleDisplayStyle={() => setDisplayStyle(s => s === "circle" ? "flip" : "circle")}
-            onOpenBreathing={() => setBreathingOpen(true)}
-            isGuest={isGuest}
-          />
-          {typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied" && settings?.notificationsEnabled && (
-            <div title="Notifications are blocked. Enable them in your browser settings.">
-              <BellOff className="h-4 w-4 text-orange-500" />
-            </div>
-          )}
-          <div className="w-px h-6 bg-border mx-1" />
-          {fullscreenSupported && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={`h-11 w-11 rounded-xl transition-all ${isFullscreen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
-              onClick={toggleFullscreen}
-              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-            >
-              <Maximize2 className="h-5 w-5" />
-            </Button>
-          )}
-          {pipSupported && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={`h-11 w-11 rounded-xl transition-all ${isPipOpen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
-              onClick={togglePip}
-              aria-label={isPipOpen ? "Close Picture in Picture" : "Picture in Picture"}
-            >
-              <PictureInPicture2 className="h-5 w-5" />
-            </Button>
-          )}
-          {isInstallable && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-              onClick={promptInstall}
-              aria-label="Install App"
-            >
-              <Download className="h-5 w-5" />
-            </Button>
-          )}
-        </div>
-      </div>
-
-
+      <TimerControlPill
+        isGuest={isGuest}
+        linkedTaskId={linkedTaskId}
+        onSelectTask={setLinkedTaskId}
+        muted={muted}
+        onToggleMute={() => setMuted(m => !m)}
+        displayStyle={displayStyle}
+        onToggleDisplayStyle={toggleDisplayStyle}
+        onOpenBreathing={() => setBreathingOpen(true)}
+        isFullscreen={isFullscreen}
+        fullscreenSupported={fullscreenSupported}
+        toggleFullscreen={toggleFullscreen}
+        isPipOpen={isPipOpen}
+        pipSupported={pipSupported}
+        togglePip={togglePip}
+        isInstallable={isInstallable}
+        promptInstall={promptInstall}
+        notificationsBlocked={notificationsBlocked}
+      />
 
       <FocusMode
         open={focusMode}
@@ -390,7 +252,6 @@ export function TimerDashboard() {
         mode={mode}
         isRunning={isRunning}
         taskTitle={linkedTask?.title}
-        theme={effectiveTheme}
         backgroundId={settings?.backgroundId}
         customBackgroundUrl={settings?.customBackgroundUrl}
         elapsed={elapsed}

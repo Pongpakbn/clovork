@@ -5,8 +5,20 @@ import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
 import { saveGuestSession, completeGuestSession, getGuestCompletedCount } from "@/lib/guest-storage"
+import {
+  type TimerMode,
+  type PersistedTimerState,
+  loadCompletedSessions,
+  saveCompletedSessions,
+  saveTimerState,
+  clearTimerState,
+  loadTimerState,
+  computeRecoveredTime,
+  getNextMode,
+} from "@/lib/timer-persistence"
+import { sendNotification, requestNotificationPermission } from "@/lib/timer-notifications"
 
-export type TimerMode = "work" | "short_break" | "long_break"
+export type { TimerMode } from "@/lib/timer-persistence"
 
 interface UseTimerOptions {
   isGuest?: boolean
@@ -14,78 +26,15 @@ interface UseTimerOptions {
   onSessionComplete?: (sessionId: string) => void
 }
 
-const COMPLETED_SESSIONS_KEY = "poromodo_completed_sessions"
-const TIMER_STATE_KEY = "poromodo_timer_state"
-
-interface PersistedTimerState {
-  mode: TimerMode
-  isRunning: boolean
-  startTime: number
-  baseTimeRemaining: number
-  currentSessionId: string | null
-  linkedTaskId: string | null
-  linkedTagId: string | null
-  completedSessions: number
-}
-
-function loadCompletedSessions(): number {
-  if (typeof window === "undefined") return 0
-  try {
-    const stored = localStorage.getItem(COMPLETED_SESSIONS_KEY)
-    return stored ? parseInt(stored, 10) : 0
-  } catch {
-    return 0
+function getDurationFromSettings(
+  mode: TimerMode,
+  settings: { workDuration?: number | null; shortBreakDuration?: number | null; longBreakDuration?: number | null } | null | undefined,
+): number {
+  switch (mode) {
+    case "work": return (settings?.workDuration ?? 25) * 60
+    case "short_break": return (settings?.shortBreakDuration ?? 5) * 60
+    case "long_break": return (settings?.longBreakDuration ?? 15) * 60
   }
-}
-
-function saveCompletedSessions(count: number) {
-  if (typeof window === "undefined") return
-  try {
-    localStorage.setItem(COMPLETED_SESSIONS_KEY, String(count))
-  } catch {
-    // storage full or unavailable — non-critical
-  }
-}
-
-function saveTimerState(state: PersistedTimerState) {
-  if (typeof window === "undefined") return
-  try {
-    localStorage.setItem(TIMER_STATE_KEY, JSON.stringify(state))
-  } catch {}
-}
-
-function clearTimerState() {
-  if (typeof window === "undefined") return
-  try {
-    localStorage.removeItem(TIMER_STATE_KEY)
-  } catch {}
-}
-
-function loadTimerState(): PersistedTimerState | null {
-  if (typeof window === "undefined") return null
-  try {
-    const raw = localStorage.getItem(TIMER_STATE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as PersistedTimerState
-  } catch {
-    return null
-  }
-}
-
-function sendNotification(title: string, body: string) {
-  if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-    new Notification(title, {
-      body,
-      icon: "/favicon.ico",
-      tag: "poromodo-timer",
-    })
-  }
-}
-
-let notificationsEnabled = true
-
-export function setNotificationsEnabled(enabled: boolean) {
-  notificationsEnabled = enabled
 }
 
 export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOptions = {}) {
@@ -103,19 +52,14 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     enabled: !isGuest,
   })
 
-  // Attempt to recover persisted timer state
+  // Recover persisted timer state (once)
   const recoveredRef = useRef<PersistedTimerState | null>(null)
   if (recoveredRef.current === null) {
     recoveredRef.current = loadTimerState()
   }
   const recovered = recoveredRef.current
 
-  const computeRecoveredTime = (s: PersistedTimerState): number => {
-    if (!s.isRunning) return s.baseTimeRemaining
-    const elapsed = Math.floor((Date.now() - s.startTime) / 1000)
-    return Math.max(0, s.baseTimeRemaining - elapsed)
-  }
-
+  // Core state
   const [mode, setMode] = useState<TimerMode>(recovered?.mode ?? "work")
   const [timeRemaining, setTimeRemaining] = useState(
     recovered ? computeRecoveredTime(recovered) : 25 * 60
@@ -126,6 +70,8 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(recovered?.currentSessionId ?? null)
   const [linkedTaskId, setLinkedTaskId] = useState<string | null>(recovered?.linkedTaskId ?? null)
   const [linkedTagId, setLinkedTagId] = useState<string | null>(recovered?.linkedTagId ?? null)
+
+  // Refs
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const completedSessionsRef = useRef(recovered?.completedSessions ?? loadCompletedSessions())
   const settingsSyncedRef = useRef(false)
@@ -133,60 +79,19 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
   const startTimeRef = useRef<number>(recovered?.isRunning ? recovered.startTime : 0)
   const baseTimeRef = useRef<number>(recovered?.isRunning ? recovered.baseTimeRemaining : 0)
   const baseElapsedRef = useRef<number>(0)
+  const completingRef = useRef(false)
+  const streakDataRef = useRef(streakData)
+  const startRef = useRef<(taskIdOverride?: string) => Promise<void>>(undefined)
 
   const getDuration = useCallback(
-    (m: TimerMode) => {
-      if (durationOverride !== null) return durationOverride
-      if (!settings) return 25 * 60
-      switch (m) {
-        case "work":
-          return (settings.workDuration ?? 25) * 60
-        case "short_break":
-          return (settings.shortBreakDuration ?? 5) * 60
-        case "long_break":
-          return (settings.longBreakDuration ?? 15) * 60
-      }
-    },
+    (m: TimerMode) => durationOverride ?? getDurationFromSettings(m, settings),
     [settings, durationOverride]
   )
 
-  // Sync timer with settings only on first load (not on every settings re-fetch)
-  useEffect(() => {
-    if (settings && !settingsSyncedRef.current) {
-      settingsSyncedRef.current = true
-      // Don't override if recovering a running/paused timer
-      if (!recovered || (!recovered.isRunning && recovered.baseTimeRemaining === 0)) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setTimeRemaining(getDuration(mode))
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings, getDuration, mode])
-
-  // Update display when mode changes while stopped
-  useEffect(() => {
-    if (!isRunning) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTimeRemaining(getDuration(mode))
-    }
-  }, [mode, isRunning, getDuration])
-
-  const clearTimer = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current)
-      intervalRef.current = null
-    }
-  }, [])
-
-  const completingRef = useRef(false)
-  const streakDataRef = useRef(streakData)
-
   // Keep streakData ref in sync
-  useEffect(() => {
-    streakDataRef.current = streakData
-  }, [streakData])
+  useEffect(() => { streakDataRef.current = streakData }, [streakData])
 
-  // Initialize completedSessionsRef from guest data if guest
+  // Initialize completedSessions from guest data
   useEffect(() => {
     if (isGuest && completedSessionsRef.current === 0) {
       const guestCount = getGuestCompletedCount()
@@ -197,7 +102,27 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     }
   }, [isGuest])
 
-  const startRef = useRef<(taskIdOverride?: string) => Promise<void>>(undefined)
+  // Sync timer with settings on first load
+  useEffect(() => {
+    if (settings && !settingsSyncedRef.current) {
+      settingsSyncedRef.current = true
+      if (!recovered || (!recovered.isRunning && recovered.baseTimeRemaining === 0)) {
+        setTimeRemaining(getDuration(mode))
+      }
+    }
+  }, [settings, getDuration, mode, recovered])
+
+  // Update display when mode changes while stopped
+  useEffect(() => {
+    if (!isRunning) setTimeRemaining(getDuration(mode))
+  }, [mode, isRunning, getDuration])
+
+  const clearTimer = useCallback(() => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+      intervalRef.current = null
+    }
+  }, [])
 
   const handleComplete = useCallback(async () => {
     if (completingRef.current) return
@@ -205,15 +130,10 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     clearTimer()
     setIsRunning(false)
 
-    // Play alarm sound
     const alarmType = (settings?.alarmSound as AlarmType) ?? "chime"
     playAlarm(alarmType).catch(() => {})
 
-    // Sync notification preference
-    if (settings?.notificationsEnabled != null) {
-      setNotificationsEnabled(settings.notificationsEnabled)
-    }
-
+    const notificationsEnabled = settings?.notificationsEnabled ?? true
     let earnedBadges: { id: string; name: string; icon: string }[] = []
 
     if (currentSessionId) {
@@ -227,7 +147,6 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
           utils.stats.getToday.invalidate()
           utils.stats.getStreak.invalidate()
 
-          // Check for newly unlocked achievements
           if (mode === "work") {
             try {
               earnedBadges = await checkAchievements.mutateAsync()
@@ -245,6 +164,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     }
 
     const duration = getDuration(mode) / 60
+    const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
 
     if (mode === "work") {
       completedSessionsRef.current += 1
@@ -254,7 +174,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
           ? `${earnedBadges.length} new achievement${earnedBadges.length > 1 ? "s" : ""} unlocked!`
           : undefined,
       })
-      // Streak milestone toasts
+
       const currentStreak = streakDataRef.current?.streak ?? 0
       if (currentStreak >= 3 && currentStreak !== prevStreakRef.current) {
         toast.success(`🔥 ${currentStreak}-day streak! Keep it up!`, { duration: 5000 })
@@ -266,14 +186,13 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
         toast.success("🏆 One month of focus! Incredible!", { duration: 5000 })
       }
       prevStreakRef.current = currentStreak
+
       if (notificationsEnabled && (isGuest || settings?.notifyWorkComplete !== false)) {
-        sendNotification("Work session complete!", `Great job! Time for a ${settings?.sessionsBeforeLongBreak && completedSessionsRef.current % settings.sessionsBeforeLongBreak === 0 ? "long" : "short"} break.`)
+        const breakType = completedSessionsRef.current % longBreakAfter === 0 ? "long" : "short"
+        sendNotification("Work session complete!", `Great job! Time for a ${breakType} break.`)
       }
-      const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
-      const nextMode: TimerMode =
-        completedSessionsRef.current % longBreakAfter === 0
-          ? "long_break"
-          : "short_break"
+
+      const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
       setMode(nextMode)
       setTimeRemaining(getDuration(nextMode))
       setElapsed(0)
@@ -297,31 +216,18 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     clearTimerState()
     completingRef.current = false
 
-    // Auto-start next segment if enabled
     if (!isGuest && settings?.autoStartTimer) {
       setTimeout(() => startRef.current?.(), 300)
     }
   }, [
-    clearTimer,
-    currentSessionId,
-    completeSession,
-    utils,
-    mode,
-    getDuration,
-    settings,
-    isGuest,
-    onComplete,
-    onSessionComplete,
+    clearTimer, currentSessionId, completeSession, utils, mode, getDuration,
+    settings, isGuest, onComplete, onSessionComplete, checkAchievements,
   ])
 
   // Reset completion guard when starting a new session
-  useEffect(() => {
-    if (isRunning) {
-      completingRef.current = false
-    }
-  }, [isRunning])
+  useEffect(() => { if (isRunning) completingRef.current = false }, [isRunning])
 
-  // Handle recovery: if timer completed while away, auto-complete it
+  // Recovery: if timer completed while away, auto-complete it
   const recoveryHandledRef = useRef(false)
   useEffect(() => {
     if (recovered && !recoveryHandledRef.current) {
@@ -334,10 +240,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
         if (recovered.mode === "work") {
           completedSessionsRef.current += 1
           saveCompletedSessions(completedSessionsRef.current)
-          const nextMode: TimerMode =
-            completedSessionsRef.current % longBreakAfter === 0
-              ? "long_break"
-              : "short_break"
+          const nextMode = getNextMode(recovered.mode, completedSessionsRef.current, longBreakAfter)
           setMode(nextMode)
           setTimeRemaining(getDuration(nextMode))
           toast.success("Your session completed while you were away!")
@@ -348,9 +251,9 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
         }
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [recovered, settings, getDuration, mode])
 
+  // Timer tick
   useEffect(() => {
     if (isRunning) {
       if (startTimeRef.current === 0) {
@@ -358,11 +261,8 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
         baseTimeRef.current = timeRemaining
         baseElapsedRef.current = elapsed
       }
-
       intervalRef.current = setInterval(() => {
-        const now = Date.now()
-        const deltaSeconds = Math.floor((now - startTimeRef.current) / 1000)
-
+        const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
         const nextRemaining = baseTimeRef.current - deltaSeconds
         if (nextRemaining <= 0) {
           setTimeRemaining(0)
@@ -375,16 +275,14 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
       clearTimer()
       startTimeRef.current = 0
     }
-
     return clearTimer
-  }, [isRunning, clearTimer, handleComplete])
+  }, [isRunning, clearTimer, handleComplete, timeRemaining, elapsed])
 
-  // Sleep/wake: recalculate on visibility change
+  // Sleep/wake recovery
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState !== "visible" || !isRunning) return
-      const now = Date.now()
-      const deltaSeconds = Math.floor((now - startTimeRef.current) / 1000)
+      const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
       const nextRemaining = baseTimeRef.current - deltaSeconds
       if (nextRemaining <= 0) {
         setTimeRemaining(0)
@@ -397,7 +295,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     return () => document.removeEventListener("visibilitychange", handleVisibility)
   }, [isRunning, handleComplete])
 
-  // Tab close: persist state synchronously
+  // Tab close persistence
   useEffect(() => {
     const handleBeforeUnload = () => {
       if (isRunning) {
@@ -418,13 +316,9 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
   }, [isRunning, mode, currentSessionId, linkedTaskId, linkedTagId])
 
   const start = useCallback(async (taskIdOverride?: string) => {
-    if (isRunning) return
-    if (completingRef.current) return
+    if (isRunning || completingRef.current) return
 
-    // Request notification permission on first timer start
-    if (notificationsEnabled && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission()
-    }
+    requestNotificationPermission()
 
     const duration = getDuration(mode)
     const effectiveTaskId = taskIdOverride ?? linkedTaskId
@@ -439,13 +333,8 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
       setCurrentSessionId(entry.id)
       setIsRunning(true)
       saveTimerState({
-        mode,
-        isRunning: true,
-        startTime: Date.now(),
-        baseTimeRemaining: duration,
-        currentSessionId: entry.id,
-        linkedTaskId: effectiveTaskId,
-        linkedTagId,
+        mode, isRunning: true, startTime: Date.now(), baseTimeRemaining: duration,
+        currentSessionId: entry.id, linkedTaskId: effectiveTaskId, linkedTagId,
         completedSessions: completedSessionsRef.current,
       })
       return
@@ -459,7 +348,6 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
         durationMinutes: Math.ceil(duration / 60),
         tagId: linkedTagId ?? undefined,
       })
-
       if (result[0]) {
         sessionId = result[0].id
         setCurrentSessionId(sessionId)
@@ -471,30 +359,19 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
 
     setIsRunning(true)
     saveTimerState({
-      mode,
-      isRunning: true,
-      startTime: Date.now(),
-      baseTimeRemaining: duration,
-      currentSessionId: sessionId,
-      linkedTaskId: effectiveTaskId,
-      linkedTagId,
+      mode, isRunning: true, startTime: Date.now(), baseTimeRemaining: duration,
+      currentSessionId: sessionId, linkedTaskId: effectiveTaskId, linkedTagId,
       completedSessions: completedSessionsRef.current,
     })
-  }, [isRunning, getDuration, mode, linkedTaskId, linkedTagId, isGuest, startSession, currentSessionId])
+  }, [isRunning, getDuration, mode, linkedTaskId, linkedTagId, isGuest, startSession])
 
-  // Keep startRef in sync so handleComplete's auto-start uses the latest closure
   startRef.current = start
 
   const pause = useCallback(() => {
     setIsRunning(false)
     saveTimerState({
-      mode,
-      isRunning: false,
-      startTime: 0,
-      baseTimeRemaining: timeRemaining,
-      currentSessionId,
-      linkedTaskId,
-      linkedTagId,
+      mode, isRunning: false, startTime: 0, baseTimeRemaining: timeRemaining,
+      currentSessionId, linkedTaskId, linkedTagId,
       completedSessions: completedSessionsRef.current,
     })
   }, [mode, timeRemaining, currentSessionId, linkedTaskId, linkedTagId])
@@ -513,15 +390,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     setIsRunning(false)
     setCurrentSessionId(null)
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
-    let nextMode: TimerMode
-    if (mode === "work") {
-      nextMode =
-        completedSessionsRef.current % longBreakAfter === 0
-          ? "long_break"
-          : "short_break"
-    } else {
-      nextMode = "work"
-    }
+    const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
     setMode(nextMode)
     setTimeRemaining(getDuration(nextMode))
     clearTimerState()
@@ -534,7 +403,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     clearTimerState()
   }, [clearTimer])
 
-  // Guest→Auth transition: stop active timer when user logs in
+  // Guest→Auth transition
   const prevIsGuestRef = useRef(isGuest)
   useEffect(() => {
     if (prevIsGuestRef.current && !isGuest && isRunning) {
@@ -545,20 +414,8 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
   }, [isGuest, isRunning, stop])
 
   return {
-    timeRemaining,
-    elapsed,
-    mode,
-    setMode,
-    setDuration: setDurationOverride,
-    isRunning,
-    linkedTaskId,
-    setLinkedTaskId,
-    linkedTagId,
-    setLinkedTagId,
-    start,
-    pause,
-    reset,
-    skip,
-    stop,
+    timeRemaining, elapsed, mode, setMode, setDuration: setDurationOverride,
+    isRunning, linkedTaskId, setLinkedTaskId, linkedTagId, setLinkedTagId,
+    start, pause, reset, skip, stop,
   }
 }
