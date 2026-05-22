@@ -57,7 +57,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `
           try {
             var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            document.documentElement.className = dark ? 'dark' : '';
+            document.documentElement.className = dark ? 'dark' : 'light';
           } catch(e) {
             document.documentElement.className = 'dark';
           }

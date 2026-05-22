@@ -210,7 +210,7 @@ export function TimerDashboard() {
                 showLabel={true}
               />
             )}
-            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} />
+            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} />
           </div>
 
           <div className="flex flex-col items-center gap-10">
