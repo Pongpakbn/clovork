@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
+import { MASCOT_OPTIONS } from "@/lib/mascots"
 import { Play, Download, Upload, LogOut } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
 import { useAuth } from "@/components/providers"
@@ -192,6 +193,27 @@ export default function SettingsPage() {
                     className={cn("px-3 py-1 rounded text-xs font-medium transition-all", s.clockFormat === "24h" ? "bg-background shadow-sm" : "text-muted-foreground")}
                   >24h</button>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-5 space-y-3">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Companion</h3>
+              <div className="grid grid-cols-4 gap-2">
+                {MASCOT_OPTIONS.map(m => (
+                  <button
+                    key={m.id}
+                    onClick={() => s.setMascot(m.id)}
+                    className={cn(
+                      "flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all",
+                      s.mascot === m.id ? "border-primary" : "border-border hover:border-primary/50"
+                    )}
+                  >
+                    <img src={m.src} alt={m.name} className="w-10 h-10 object-contain" />
+                    <span className="text-xs truncate w-full text-center">{m.name}</span>
+                  </button>
+                ))}
               </div>
             </CardContent>
           </Card>

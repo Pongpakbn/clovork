@@ -27,4 +27,5 @@ export const updateSettingsSchema = z.object({
   notifyIdleReminder: z.boolean().optional(),
   clockFormat: z.enum(["12h", "24h"]).optional(),
   sessionNoteFrequency: z.enum(["off", "occasionally", "always"]).optional(),
+  mascot: z.enum(["party_blob", "cat_tap", "mario_yoshi", "duck"]).optional(),
 })

@@ -210,7 +210,7 @@ export function TimerDashboard() {
                 showLabel={true}
               />
             )}
-            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} />
+            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} mascot={settings?.mascot ?? undefined} />
           </div>
 
           <div className="flex flex-col items-center gap-10">
@@ -254,6 +254,7 @@ export function TimerDashboard() {
         taskTitle={linkedTask?.title}
         backgroundId={settings?.backgroundId}
         customBackgroundUrl={settings?.customBackgroundUrl}
+        mascot={settings?.mascot ?? undefined}
         elapsed={elapsed}
         onStart={handleStart}
         onPause={pause}

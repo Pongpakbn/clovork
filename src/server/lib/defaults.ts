@@ -25,4 +25,5 @@ export const DEFAULT_SETTINGS = {
   notifyIdleReminder: true,
   clockFormat: "24h" as const,
   sessionNoteFrequency: "occasionally" as const,
+  mascot: "mario_yoshi" as const,
 } as const;
