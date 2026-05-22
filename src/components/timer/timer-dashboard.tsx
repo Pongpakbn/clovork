@@ -9,7 +9,7 @@ import { useAuth } from "@/components/providers"
 import { trpc } from "@/lib/trpc"
 
 import { TimerDisplay } from "@/components/timer/timer-display"
-import { FlipCountdown } from "@/components/timer/flip-countdown"
+import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { SessionBadge } from "@/components/timer/session-badge"
 import { StreakDisplay } from "@/components/timer/streak-display"
@@ -246,13 +246,13 @@ export function TimerDashboard() {
                 theme={effectiveTheme}
               />
             ) : (
-              <FlipCountdown
+              <FlipTimer
                 timeRemaining={timeRemaining}
                 totalTime={totalTime}
                 mode={mode}
-                elapsed={elapsed}
                 theme={effectiveTheme}
                 isRunning={isRunning}
+                showLabel={true}
               />
             )}
             <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} />

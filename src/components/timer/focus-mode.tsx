@@ -106,7 +106,8 @@ export function FocusMode({
         timeRemaining={timeRemaining}
         totalTime={totalTime}
         mode={mode}
-        theme={theme as "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset"}
+        theme={theme as "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset" | "seasonal"}
+        isRunning={isRunning}
       />
 
       {/* Progress */}

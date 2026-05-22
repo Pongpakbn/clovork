@@ -9,6 +9,8 @@ interface FlipTimerProps {
   totalTime: number
   mode: "work" | "short_break" | "long_break"
   theme?: TimerTheme
+  isRunning?: boolean
+  showLabel?: boolean
 }
 
 export function FlipTimer({
@@ -16,11 +18,13 @@ export function FlipTimer({
   totalTime,
   mode,
   theme = "default",
+  isRunning = false,
+  showLabel = true,
 }: FlipTimerProps) {
   const displayMinutes = Math.floor(timeRemaining / 60)
   const displaySeconds = timeRemaining % 60
 
-  const themeColors = timerThemes[theme]
+  const themeColors = timerThemes[theme] ?? timerThemes.default
 
   const modeLabels: Record<string, string> = {
     work: "Focus Time",
@@ -34,42 +38,49 @@ export function FlipTimer({
   const sec2 = displaySeconds % 10
 
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center gap-6 p-8 rounded-3xl",
-        themeColors.bgGradient
+    <div className="flex flex-col items-center gap-6">
+      {showLabel && (
+        <span
+          className={cn(
+            "text-xs font-semibold uppercase tracking-[0.25em] text-center",
+            themeColors.label
+          )}
+        >
+          {modeLabels[mode]}
+        </span>
       )}
-    >
-      <span
-        className={cn(
-          "text-sm font-medium uppercase tracking-widest",
-          themeColors.label
-        )}
-      >
-        {modeLabels[mode]}
-      </span>
 
-      <div className="flex items-center gap-2">
-        {/* Minutes tens */}
+      <div className="flex items-center justify-center gap-2 md:gap-3">
+        {/* Minutes Tens */}
         <FlipDigit value={min1} theme={themeColors} />
-        {/* Minutes ones */}
+        {/* Minutes Ones */}
         <FlipDigit value={min2} theme={themeColors} />
 
-        {/* Colon separator */}
-        <div className="flex flex-col gap-8 h-24 items-center justify-center px-1">
+        {/* Colon Separator */}
+        <div className="flex flex-col items-center justify-center gap-3 px-1 md:px-2">
           <div
-            className="w-2 h-2 rounded-full"
-            style={{ backgroundColor: "currentColor" }}
+            className="rounded-full transition-all duration-500"
+            style={{
+              width: "clamp(4px, 0.6vw, 8px)",
+              height: "clamp(4px, 0.6vw, 8px)",
+              backgroundColor: themeColors.digitColor,
+              opacity: isRunning ? 1 : 0.4,
+            }}
           />
           <div
-            className="w-2 h-2 rounded-full"
-            style={{ backgroundColor: "currentColor" }}
+            className="rounded-full transition-all duration-500"
+            style={{
+              width: "clamp(4px, 0.6vw, 8px)",
+              height: "clamp(4px, 0.6vw, 8px)",
+              backgroundColor: themeColors.digitColor,
+              opacity: isRunning ? 1 : 0.4,
+            }}
           />
         </div>
 
-        {/* Seconds tens */}
+        {/* Seconds Tens */}
         <FlipDigit value={sec1} theme={themeColors} />
-        {/* Seconds ones */}
+        {/* Seconds Ones */}
         <FlipDigit value={sec2} theme={themeColors} />
       </div>
     </div>

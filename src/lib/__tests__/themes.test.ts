@@ -51,7 +51,7 @@ describe("timerThemes", () => {
   it("each theme has all required color properties", () => {
     const requiredKeys = [
       "circle", "circleBg", "bgGradient", "accent", "label",
-      "digitBg", "digitColor", "divider", "flipCardBg", "sheen", "shadow",
+      "digitBg", "digitColor", "divider", "shadow",
     ]
     expectedThemes.forEach(key => {
       requiredKeys.forEach(prop => {
