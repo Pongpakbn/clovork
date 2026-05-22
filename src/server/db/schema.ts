@@ -77,6 +77,7 @@ export const settings = sqliteTable("settings", {
   notifyIdleReminder: integer("notify_idle_reminder", { mode: "boolean" }).default(true),
   clockFormat: text("clock_format", { enum: ["12h", "24h"] }).default("24h"),
   sessionNoteFrequency: text("session_note_frequency", { enum: ["off", "occasionally", "always"] }).default("occasionally"),
+  mascot: text("mascot").default("mario_yoshi"),
 })
 
 export const columns = sqliteTable("columns", {
