@@ -28,7 +28,7 @@ export default function StatsPage() {
     year: displayMonth.getFullYear(),
     month: displayMonth.getMonth(),
   })
-  const { data: yearData = [] } = trpc.stats.getYear.useQuery({ year: displayYear })
+  const { data: yearData = [] } = trpc.stats.getYear.useQuery({ year: displayYear }, { placeholderData: (prev) => prev })
   const { data: streakData } = trpc.stats.getStreak.useQuery()
   const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
   const { data: tagDistribution = [] } = trpc.stats.getTagDistribution.useQuery()
