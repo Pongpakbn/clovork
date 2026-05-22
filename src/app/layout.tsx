@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Geist, Geist_Mono, Bebas_Neue } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { TRPCProvider } from "@/lib/trpc"
@@ -16,6 +16,13 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+})
+
+const bebasNeue = Bebas_Neue({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-bebas-neue",
+  display: "swap",
 })
 
 export const metadata: Metadata = {
@@ -56,7 +63,7 @@ export default function RootLayout({
           }
         `}} />
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} h-screen overflow-hidden font-sans antialiased`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} h-screen overflow-hidden font-sans antialiased`}>
           <TRPCProvider>
             <ErrorBoundary>
               <Providers>

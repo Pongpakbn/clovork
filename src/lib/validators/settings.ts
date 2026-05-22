@@ -6,7 +6,7 @@ export const updateSettingsSchema = z.object({
   longBreakDuration: z.number().min(1).max(60).optional(),
   sessionsBeforeLongBreak: z.number().min(1).max(10).optional(),
   theme: z.enum(["light", "dark", "system"]).optional(),
-  timerTheme: z.enum(["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"]).optional(),
+  timerTheme: z.enum(["default"]).optional(),
   lofiEnabled: z.boolean().optional(),
   lofiVolume: z.number().min(0).max(100).optional(),
   rainEnabled: z.boolean().optional(),
