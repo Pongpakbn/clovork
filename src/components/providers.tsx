@@ -94,7 +94,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     if (!settings) return
     const theme = settings.theme ?? "system"
     const apply = (dark: boolean) => {
-      document.documentElement.className = dark ? "dark" : ""
+      document.documentElement.className = dark ? "dark" : "light"
     }
 
     if (theme === "system") {

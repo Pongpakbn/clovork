@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import type { AlarmType } from "@/lib/audio"
+import type { MascotType } from "@/lib/mascots"
 
 export function useSettings() {
   const { data: settings, refetch } = trpc.settings.get.useQuery(undefined, {
@@ -71,6 +72,7 @@ export function useSettings() {
   const [notifyIdleReminder, setNotifyIdleReminder] = useState(true)
   const [clockFormat, setClockFormat] = useState<"12h" | "24h">("24h")
   const [sessionNoteFrequency, setSessionNoteFrequency] = useState<"off" | "occasionally" | "always">("occasionally")
+  const [mascot, setMascot] = useState<MascotType>("mario_yoshi")
   const settingsSyncedRef = useRef(false)
 
   useEffect(() => {
@@ -94,6 +96,7 @@ export function useSettings() {
       setNotifyIdleReminder(settings.notifyIdleReminder ?? true)
       setClockFormat((settings.clockFormat ?? "24h") as "12h" | "24h")
       setSessionNoteFrequency((settings.sessionNoteFrequency ?? "occasionally") as "off" | "occasionally" | "always")
+      setMascot((settings.mascot ?? "mario_yoshi") as MascotType)
     }
   }, [settings])
 
@@ -202,5 +205,7 @@ export function useSettings() {
     setClockFormat: (v: "12h" | "24h") => { setClockFormat(v); updateSettings.mutate({ clockFormat: v }) },
     sessionNoteFrequency,
     setSessionNoteFrequency: (v: "off" | "occasionally" | "always") => { setSessionNoteFrequency(v); updateSettings.mutate({ sessionNoteFrequency: v }) },
+    mascot,
+    setMascot: (v: MascotType) => { setMascot(v); updateSettings.mutate({ mascot: v }) },
   }
 }

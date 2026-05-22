@@ -12,35 +12,39 @@ interface ShortcutHandlers {
   onToggleMute?: () => void
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true
+  if (target.isContentEditable) return true
+  return false
+}
+
 export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
   const pathname = usePathname()
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement
-      ) return
+      if (isEditableTarget(e.target)) return
 
-      switch (e.code) {
-        case "Space":
+      switch (e.key.toLowerCase()) {
+        case " ":
           e.preventDefault()
           handlers.onStart?.()
           break
-        case "KeyR":
+        case "r":
           e.preventDefault()
           handlers.onReset?.()
           break
-        case "KeyS":
+        case "s":
           e.preventDefault()
           handlers.onSkip?.()
           break
-        case "KeyF":
+        case "f":
           e.preventDefault()
           handlers.onToggleFocus?.()
           break
-        case "KeyM":
+        case "m":
           e.preventDefault()
           handlers.onToggleMute?.()
           break

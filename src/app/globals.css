@@ -100,6 +100,33 @@ body {
   font-family: var(--font-sans);
 }
 
+@keyframes flip-top {
+  0% { transform: rotateX(0deg); }
+  100% { transform: rotateX(90deg); }
+}
+
+@keyframes flip-bottom {
+  0% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0deg); }
+}
+
+@keyframes runcat {
+  0% { background-position: 0 0; }
+  16.667% { background-position: -54px 0; }
+  33.333% { background-position: -108px 0; }
+  50% { background-position: 0 -30px; }
+  66.667% { background-position: -54px -30px; }
+  83.333% { background-position: -108px -30px; }
+}
+
+.animate-runcat {
+  background: url("/img/cat-run.png") 0 0 no-repeat;
+  background-size: 187.5px 187.5px;
+  width: 48px;
+  height: 24px;
+  animation: runcat 0.6s step-end infinite;
+}
+
 .scrollbar-hide {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -107,3 +134,4 @@ body {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
+

@@ -18,9 +18,9 @@ interface FocusModeProps {
   mode: "work" | "short_break" | "long_break"
   isRunning: boolean
   taskTitle?: string | null
-  theme?: string
   backgroundId?: string | null
   customBackgroundUrl?: string | null
+  mascot?: string
   elapsed?: number
   onStart: () => void
   onPause: () => void
@@ -50,9 +50,9 @@ export function FocusMode({
   mode,
   isRunning,
   taskTitle,
-  theme = "default",
   backgroundId,
   customBackgroundUrl,
+  mascot,
   elapsed = 0,
   onStart,
   onPause,
@@ -76,14 +76,11 @@ export function FocusMode({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/90 backdrop-blur-3xl">
-      {/* Immersive background - subtle when in focus mode */}
       <div className="absolute inset-0 opacity-40">
         <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
       </div>
 
-      {/* Content layer */}
       <div className="relative z-10 flex flex-col items-center justify-center gap-8">
-      {/* Close button */}
       <Button
         variant="ghost"
         size="sm"
@@ -94,33 +91,26 @@ export function FocusMode({
         Exit Focus Mode
       </Button>
 
-      {/* Task name */}
       {taskTitle && (
         <p className="text-lg text-muted-foreground font-medium tracking-wide">
           {taskTitle}
         </p>
       )}
 
-      {/* Timer */}
       <FlipTimer
         timeRemaining={timeRemaining}
-        totalTime={totalTime}
         mode={mode}
-        theme={theme as "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset"}
+        isRunning={isRunning}
       />
 
-      {/* Progress */}
-      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} />
+      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} mascot={mascot} />
 
-      {/* Streak */}
       <StreakDisplay className="text-base" />
 
-      {/* Motivational message */}
       <p className="text-xl font-medium text-muted-foreground">
         {message}
       </p>
 
-      {/* Controls */}
       <TimerControls
         isRunning={isRunning}
         onStart={onStart}
@@ -128,7 +118,6 @@ export function FocusMode({
         onReset={onReset}
       />
 
-      {/* Mute button */}
       <Button
         variant="ghost"
         size="sm"
