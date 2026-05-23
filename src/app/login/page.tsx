@@ -11,11 +11,6 @@ import { trpc } from "@/lib/trpc"
 import { getGuestSessions, clearGuestData, getGuestSoundSettings } from "@/lib/guest-storage"
 import { toast } from "sonner"
 
-function setAuthCookie(token: string) {
-  localStorage.setItem("auth_token", token)
-  document.cookie = `auth_token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Strict`
-}
-
 export default function LoginPage() {
   const router = useRouter()
   const utils = trpc.useUtils()
@@ -25,27 +20,23 @@ export default function LoginPage() {
 
   const login = trpc.auth.login.useMutation({
     onSuccess: async (data) => {
-      setAuthCookie(data.token)
+      // Set httpOnly cookie via server endpoint (prevents XSS token theft)
+      await fetch("/api/auth/cookie", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: data.token }),
+        credentials: "include",
+      })
       utils.auth.me.setData(undefined, data.user)
-      try {
-        await fetch("/api/auth/cookie", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: data.token }),
-          credentials: "include",
-        })
-      } catch {}
 
-      // Migrate guest sessions
+      // Migrate guest sessions (cookie is now set, credentials: "include" sends it)
       const guestSessions = getGuestSessions()
       if (guestSessions.length > 0) {
         try {
           await fetch("/api/trpc/data.importAll", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${data.token}`,
-            },
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify({
               0: { json: JSON.stringify({ version: 1, tasks: [], sessions: guestSessions }) }
             }),
@@ -61,10 +52,8 @@ export default function LoginPage() {
         try {
           await fetch("/api/trpc/settings.update", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${data.token}`,
-            },
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify({ 0: { json: guestSounds } }),
           })
         } catch {}

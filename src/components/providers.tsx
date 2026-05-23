@@ -7,8 +7,6 @@ import { createContext, useContext } from "react"
 import { clearTimerState } from "@/lib/timer-persistence"
 import { useQueryClient } from "@tanstack/react-query"
 
-const TOKEN_KEY = "auth_token"
-
 interface User {
   id: string
   email: string
@@ -117,8 +115,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     // Clear all cached tRPC/react-query data
     queryClient.clear()
-    // Clear auth token from both storage locations
-    localStorage.removeItem(TOKEN_KEY)
+    // Clear httpOnly auth cookie
     document.cookie = "auth_token=; path=/; max-age=0; SameSite=Strict"
     // Clear timer persistence
     clearTimerState()
