@@ -293,7 +293,9 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
       startTimeRef.current = 0
     }
     return clearTimer
-  }, [isRunning, clearTimer, handleComplete, timeRemaining, elapsed])
+  // timeRemaining and elapsed intentionally excluded — the interval reads from refs
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRunning, clearTimer, handleComplete])
 
   // Sleep/wake recovery + guest localStorage clear detection
   useEffect(() => {

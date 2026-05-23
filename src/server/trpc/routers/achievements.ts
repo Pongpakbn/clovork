@@ -3,6 +3,12 @@ import { eq, and, gte, sql } from "drizzle-orm"
 import { router, protectedProcedure } from "../context"
 import { achievements, dailyStats, sessions } from "@/server/db/schema"
 
+// Helper: compute local hour from stored UTC Unix epoch timestamp
+// SQLite stores timestamps as Unix epochs; strftime('%H', ...) on epoch requires 'unixepoch' modifier
+// but for local time we need to offset by the server's timezone offset.
+// Using datetime(epoch, 'unixepoch', 'localtime') converts to local time first.
+const localHour = sql`cast(strftime('%H', datetime(${sessions.completedAt}, 'unixepoch', 'localtime')) as integer)`
+
 export const BADGES = [
   { id: "first_pomodoro",    name: "First Step",         description: "Complete your first pomodoro",  icon: "🌱" },
   { id: "streak_3",          name: "Getting Warmed Up",   description: "Maintain a 3-day streak",       icon: "🔥" },
@@ -46,20 +52,20 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
       .where(and(eq(sessions.userId, userId), eq(sessions.type, "work"), eq(sessions.completed, true)))
       .get(),
 
-    // Any session completed before 7 AM
+    // Any session completed before 7 AM (local time)
     db.select({ id: sessions.id }).from(sessions)
       .where(and(
         eq(sessions.userId, userId),
         eq(sessions.completed, true),
-        sql`strftime('%H', sessions.completed_at) < '07'`,
+        sql`${localHour} < 7`,
       )).get(),
 
-    // Any session completed after 11 PM
+    // Any session completed after 11 PM (local time)
     db.select({ id: sessions.id }).from(sessions)
       .where(and(
         eq(sessions.userId, userId),
         eq(sessions.completed, true),
-        sql`strftime('%H', sessions.completed_at) >= '23'`,
+        sql`${localHour} >= 23`,
       )).get(),
   ])
 

@@ -44,11 +44,12 @@ export const sessions = sqliteTable("sessions", {
   index("sessions_task_id_idx").on(table.taskId),
   index("sessions_started_at_idx").on(table.startedAt),
   index("sessions_tag_id_idx").on(table.tagId),
+  index("sessions_user_started_idx").on(table.userId, table.startedAt),
 ])
 
 export const settings = sqliteTable("settings", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id),
+  userId: text("user_id").notNull().references(() => users.id).unique(),
   workDuration: integer("work_duration").default(25),
   shortBreakDuration: integer("short_break_duration").default(5),
   longBreakDuration: integer("long_break_duration").default(15),
@@ -112,7 +113,9 @@ export const tags = sqliteTable("tags", {
 export const taskTags = sqliteTable("task_tags", {
   taskId: text("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
-})
+}, (table) => [
+  index("task_tags_unique_idx").on(table.taskId, table.tagId),
+])
 
 export const achievements = sqliteTable("achievements", {
   id: text("id").primaryKey(),

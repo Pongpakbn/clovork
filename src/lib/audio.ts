@@ -320,8 +320,17 @@ export const ALARM_SOUNDS: { id: AlarmType; name: string; description: string }[
   { id: "whistle",   name: "Whistle",   description: "Warm tone" },
 ]
 
+let alarmCtx: AudioContext | null = null
+
+function getAlarmContext(): AudioContext {
+  if (!alarmCtx || alarmCtx.state === "closed") {
+    alarmCtx = new AudioContext()
+  }
+  return alarmCtx
+}
+
 export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
-  const ctx = new AudioContext()
+  const ctx = getAlarmContext()
   if (ctx.state === "suspended") await ctx.resume()
 
   const masterGain = ctx.createGain()
@@ -398,6 +407,4 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
       break
     }
   }
-
-  setTimeout(() => ctx.close(), 4000)
 }

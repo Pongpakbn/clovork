@@ -96,7 +96,7 @@ export const dataRouter = router({
 
   importAll: protectedProcedure
     .input(z.object({
-      data: z.string(),
+      data: z.string().max(10_000_000, "Import data too large (max 10MB)"),
     }))
     .mutation(async ({ ctx, input }) => {
       let raw: unknown
