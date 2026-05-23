@@ -11,10 +11,6 @@ import { trpc } from "@/lib/trpc"
 import { getGuestSessions, clearGuestData, getGuestSoundSettings } from "@/lib/guest-storage"
 import { toast } from "sonner"
 
-function setAuthCookie(token: string) {
-  localStorage.setItem("auth_token", token)
-}
-
 export default function RegisterPage() {
   const router = useRouter()
   const [name, setName] = useState("")
@@ -31,18 +27,15 @@ export default function RegisterPage() {
         body: JSON.stringify({ token: data.token }),
         credentials: "include",
       })
-      setAuthCookie(data.token)
 
-      // Migrate guest sessions
+      // Migrate guest sessions (cookie is now set, credentials: "include" sends it)
       const guestSessions = getGuestSessions()
       if (guestSessions.length > 0) {
         try {
           await fetch("/api/trpc/data.importAll", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${data.token}`,
-            },
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify({
               0: { json: JSON.stringify({ version: 1, tasks: [], sessions: guestSessions }) }
             }),
@@ -58,10 +51,8 @@ export default function RegisterPage() {
         try {
           await fetch("/api/trpc/settings.update", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${data.token}`,
-            },
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify({ 0: { json: guestSounds } }),
           })
         } catch {}

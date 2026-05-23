@@ -3,17 +3,24 @@ import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch"
 import { db } from "@/server/db"
 import { verifyToken } from "@/server/auth/jwt"
 
+function extractTokenFromCookie(cookieHeader: string): string {
+  const match = cookieHeader.match(/(?:^|;\s*)auth_token=([^;]*)/)
+  return match ? decodeURIComponent(match[1]) : ""
+}
+
 export const createTRPCContext = async (opts: FetchCreateContextFnOptions) => {
   const ip =
     opts.req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     opts.req.headers.get("cf-connecting-ip") ??
     "unknown"
 
-  const authHeader = opts.req.headers.get("authorization") ?? ""
-  const token = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7)
-    : ""
+  // Read token from httpOnly cookie (primary) or Authorization header (fallback)
+  const cookieToken = extractTokenFromCookie(opts.req.headers.get("cookie") ?? "")
 
+  const authHeader = opts.req.headers.get("authorization") ?? ""
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : ""
+
+  const token = cookieToken || bearerToken
   const user = token ? verifyToken(token) : null
 
   return {
