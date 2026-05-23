@@ -1,15 +1,21 @@
+import { z } from "zod"
+
 export type TimerMode = "work" | "short_break" | "long_break"
 
-export interface PersistedTimerState {
-  mode: TimerMode
-  isRunning: boolean
-  startTime: number
-  baseTimeRemaining: number
-  currentSessionId: string | null
-  linkedTaskId: string | null
-  linkedTagId: string | null
-  completedSessions: number
-}
+const timerModeSchema = z.enum(["work", "short_break", "long_break"])
+
+const persistedTimerStateSchema = z.object({
+  mode: timerModeSchema,
+  isRunning: z.boolean(),
+  startTime: z.number(),
+  baseTimeRemaining: z.number(),
+  currentSessionId: z.string().nullable(),
+  linkedTaskId: z.string().nullable(),
+  linkedTagId: z.string().nullable(),
+  completedSessions: z.number(),
+})
+
+export type PersistedTimerState = z.infer<typeof persistedTimerStateSchema>
 
 const COMPLETED_SESSIONS_KEY = "poromodo_completed_sessions"
 const TIMER_STATE_KEY = "poromodo_timer_state"
@@ -50,7 +56,13 @@ export function loadTimerState(): PersistedTimerState | null {
   try {
     const raw = localStorage.getItem(TIMER_STATE_KEY)
     if (!raw) return null
-    return JSON.parse(raw) as PersistedTimerState
+    const parsed = JSON.parse(raw)
+    const result = persistedTimerStateSchema.safeParse(parsed)
+    if (!result.success) {
+      clearTimerState()
+      return null
+    }
+    return result.data
   } catch {
     return null
   }

@@ -15,7 +15,10 @@
       "Bash(yes \"\")",
       "Bash(sqlite3 local.db \"ALTER TABLE settings ADD COLUMN auto_breathing_after_break integer DEFAULT 0;\")",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:1000)",
-      "Bash(curl -sL http://localhost:1000)"
+      "Bash(curl -sL http://localhost:1000)",
+      "Bash(npx vitest *)",
+      "Bash(node_modules/.bin/vitest run *)",
+      "Bash(npm install *)"
     ]
   }
 }

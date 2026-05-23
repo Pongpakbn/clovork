@@ -56,7 +56,7 @@ export function useSettings() {
   const debouncedUpdate = useCallback((key: string, value: unknown) => {
     if (debounceTimersRef.current[key]) clearTimeout(debounceTimersRef.current[key])
     debounceTimersRef.current[key] = setTimeout(() => updateSettings.mutate({ [key]: value }), 500)
-  }, [])
+  }, [updateSettings])
 
   const [workDuration, setWorkDuration] = useState(25)
   const [shortBreak, setShortBreak] = useState(5)

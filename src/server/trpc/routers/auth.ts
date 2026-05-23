@@ -12,9 +12,9 @@ import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
 export const authRouter = router({
   register: publicProcedure
     .input(z.object({
-      name: z.string().min(1),
+      name: z.string().min(1).max(100),
       email: z.string().email(),
-      password: z.string().min(8),
+      password: z.string().min(8).max(72),
     }))
     .mutation(async ({ ctx, input }) => {
       if (rateLimit(ctx.ip, 3, 60_000)) {
