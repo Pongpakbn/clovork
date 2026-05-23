@@ -23,6 +23,14 @@ const PHASES = [
 const CIRCLE_MIN = 80
 const CIRCLE_MAX = 220
 
+function scaleForPhase(p: BreathPhase, prog: number): number {
+  if (p === "idle") return 0
+  if (p === "inhale") return CIRCLE_MIN + (CIRCLE_MAX - CIRCLE_MIN) * prog
+  if (p === "hold")   return CIRCLE_MAX
+  if (p === "exhale") return CIRCLE_MAX - (CIRCLE_MAX - CIRCLE_MIN) * prog
+  return 0
+}
+
 export function BreathingExercise({
   defaultCycles = 4,
   onComplete,
@@ -32,6 +40,7 @@ export function BreathingExercise({
   const [cycle, setCycle] = useState(1)
   const [totalCycles, setTotalCycles] = useState(defaultCycles)
   const [scale, setScale] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const totalCyclesRef = useRef(defaultCycles)
   const onCompleteRef = useRef(onComplete)
@@ -41,15 +50,7 @@ export function BreathingExercise({
     ? (currentPhaseDef.seconds - secondsLeft) / currentPhaseDef.seconds
     : 0
 
-  const scaleForPhase = (p: BreathPhase, prog: number) => {
-    if (p === "idle") return 0
-    if (p === "inhale") return CIRCLE_MIN + (CIRCLE_MAX - CIRCLE_MIN) * prog
-    if (p === "hold")   return CIRCLE_MAX
-    if (p === "exhale") return CIRCLE_MAX - (CIRCLE_MAX - CIRCLE_MIN) * prog
-    return 0
-  }
-
-  // Keep refs in sync with props/state
+  // Keep refs in sync with props
   useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
 
   const clearBreathing = useCallback(() => {
@@ -59,11 +60,13 @@ export function BreathingExercise({
     }
   }, [])
 
-  const runPhase = useCallback((phaseIndex: number, cycleNum: number) => {
+  const runPhase = useCallback((phaseIndex: number, cycleNum: number, startSeconds?: number) => {
     const def = PHASES[phaseIndex]
+    const initialSeconds = startSeconds ?? def.seconds
     setPhase(def.phase)
-    setSecondsLeft(def.seconds)
-    setScale(scaleForPhase(def.phase, 0))
+    setSecondsLeft(initialSeconds)
+    const initialProg = (def.seconds - initialSeconds) / def.seconds
+    setScale(scaleForPhase(def.phase, initialProg))
 
     clearBreathing()
     intervalRef.current = setInterval(() => {
@@ -84,6 +87,7 @@ export function BreathingExercise({
               setPhase("idle")
               setScale(0)
               setCycle(1)
+              setIsPaused(false)
               playAlarm("gong").catch(() => {})
               toast.success("Breathing exercise complete! Feel refreshed.")
               setTimeout(() => onCompleteRef.current?.(), 0)
@@ -97,18 +101,27 @@ export function BreathingExercise({
         return newVal
       })
     }, 1000)
-  }, [clearBreathing, scaleForPhase])
+  }, [clearBreathing])
 
   const start = () => {
     totalCyclesRef.current = defaultCycles
     setTotalCycles(defaultCycles)
     setCycle(1)
+    setIsPaused(false)
     runPhase(0, 1)
   }
 
   const pause = () => {
     clearBreathing()
-    setPhase("idle")
+    setIsPaused(true)
+  }
+
+  const resume = () => {
+    setIsPaused(false)
+    const phaseIndex = PHASES.findIndex(p => p.phase === phase)
+    if (phaseIndex >= 0) {
+      runPhase(phaseIndex, cycle, secondsLeft)
+    }
   }
 
   const reset = () => {
@@ -117,11 +130,14 @@ export function BreathingExercise({
     setSecondsLeft(0)
     setScale(0)
     setCycle(1)
+    setIsPaused(false)
   }
 
   useEffect(() => {
     return clearBreathing
   }, [clearBreathing])
+
+  const isActive = phase !== "idle" && !isPaused
 
   return (
     <div className="flex flex-col items-center gap-6">
@@ -131,9 +147,9 @@ export function BreathingExercise({
           "text-2xl font-semibold uppercase tracking-widest transition-all duration-300",
           phase === "idle" && "text-muted-foreground"
         )}
-        style={{ color: currentPhaseDef?.color }}
+        style={{ color: isPaused ? undefined : currentPhaseDef?.color }}
       >
-        {phase === "idle" ? "Ready" : currentPhaseDef?.label}
+        {isPaused ? "Paused" : phase === "idle" ? "Ready" : currentPhaseDef?.label}
       </p>
 
       {/* Animated circle */}
@@ -146,7 +162,7 @@ export function BreathingExercise({
               width: scale + 20,
               height: scale + 20,
               background: `radial-gradient(circle, ${currentPhaseDef?.color}22, transparent)`,
-              opacity: 0.5,
+              opacity: isPaused ? 0.3 : 0.5,
             }}
           />
         )}
@@ -182,10 +198,28 @@ export function BreathingExercise({
 
       {/* Controls */}
       <div className="flex items-center gap-3">
-        {phase === "idle" ? (
+        {phase === "idle" && !isPaused ? (
           <Button size="lg" onClick={start} className="gap-2 rounded-full px-8">
             <Play className="h-5 w-5" /> Start
           </Button>
+        ) : isPaused ? (
+          <>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-12 w-12 rounded-full"
+              onClick={reset}
+            >
+              <RotateCcw className="h-5 w-5" />
+            </Button>
+            <Button
+              size="lg"
+              className="gap-2 rounded-full px-8"
+              onClick={resume}
+            >
+              <Play className="h-5 w-5" /> Resume
+            </Button>
+          </>
         ) : (
           <>
             <Button

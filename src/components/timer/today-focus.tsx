@@ -82,7 +82,7 @@ export function TodayFocus() {
     <div className="select-none space-y-3">
       {/* Clock + Greeting */}
       <div className="flex flex-col">
-        <span className="text-7xl font-extralight tracking-tighter text-foreground/80 tabular-nums drop-shadow-2xl">
+        <span className="text-4xl sm:text-5xl md:text-7xl font-extralight tracking-tighter text-foreground/80 tabular-nums drop-shadow-2xl">
           {time ?? " "}
         </span>
         <div className="flex items-center gap-3 mt-2">

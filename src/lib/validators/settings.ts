@@ -1,12 +1,12 @@
 import { z } from "zod"
 
 export const updateSettingsSchema = z.object({
-  workDuration: z.number().min(1).max(120).optional(),
+  workDuration: z.number().min(5).max(120).optional(),
   shortBreakDuration: z.number().min(1).max(60).optional(),
-  longBreakDuration: z.number().min(1).max(60).optional(),
+  longBreakDuration: z.number().min(5).max(60).optional(),
   sessionsBeforeLongBreak: z.number().min(1).max(10).optional(),
   theme: z.enum(["light", "dark", "system"]).optional(),
-  timerTheme: z.enum(["default"]).optional(),
+  timerTheme: z.enum(["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"]).optional(),
   lofiEnabled: z.boolean().optional(),
   lofiVolume: z.number().min(0).max(100).optional(),
   rainEnabled: z.boolean().optional(),
@@ -28,4 +28,5 @@ export const updateSettingsSchema = z.object({
   clockFormat: z.enum(["12h", "24h"]).optional(),
   sessionNoteFrequency: z.enum(["off", "occasionally", "always"]).optional(),
   mascot: z.enum(["party_blob", "cat_tap", "mario_yoshi", "duck"]).optional(),
+  autoBreathingAfterBreak: z.boolean().optional(),
 })

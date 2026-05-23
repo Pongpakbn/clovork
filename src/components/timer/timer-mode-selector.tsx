@@ -28,7 +28,7 @@ export function TimerModeSelector({
   const durations = { workDuration, shortBreakDuration, longBreakDuration }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
       {MODES.map(m => {
         const mins = durations[m.durationKey]
         return (
@@ -36,7 +36,7 @@ export function TimerModeSelector({
             key={m.key}
             variant={mode === m.key ? "default" : "outline"}
             size="sm"
-            className="text-sm rounded-full px-6 py-2 h-10"
+            className="text-xs sm:text-sm rounded-full px-4 sm:px-6 py-1.5 sm:py-2 h-8 sm:h-10"
             onClick={() => {
               const secs = m.key === "work" ? workDuration * 60
                 : m.key === "short_break" ? shortBreakDuration * 60

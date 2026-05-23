@@ -30,7 +30,7 @@ export const tasks = sqliteTable("tasks", {
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
-  taskId: text("task_id").references(() => tasks.id, { onDelete: "cascade" }),
+  taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
   type: text("type", { enum: ["work", "short_break", "long_break"] }).notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
   startedAt: integer("started_at", { mode: "timestamp" }).notNull(),
@@ -78,6 +78,7 @@ export const settings = sqliteTable("settings", {
   clockFormat: text("clock_format", { enum: ["12h", "24h"] }).default("24h"),
   sessionNoteFrequency: text("session_note_frequency", { enum: ["off", "occasionally", "always"] }).default("occasionally"),
   mascot: text("mascot").default("mario_yoshi"),
+  autoBreathingAfterBreak: integer("auto_breathing_after_break", { mode: "boolean" }).default(false),
 })
 
 export const columns = sqliteTable("columns", {

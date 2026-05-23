@@ -26,4 +26,5 @@ export const DEFAULT_SETTINGS = {
   clockFormat: "24h" as const,
   sessionNoteFrequency: "occasionally" as const,
   mascot: "mario_yoshi" as const,
+  autoBreathingAfterBreak: false,
 } as const;

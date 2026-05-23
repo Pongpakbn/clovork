@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { timerTheme } from "@/lib/themes"
+import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
 import { FlipDigit } from "./flip-digit"
 
 interface FlipTimerProps {
@@ -9,6 +9,7 @@ interface FlipTimerProps {
   mode: "work" | "short_break" | "long_break"
   isRunning?: boolean
   showLabel?: boolean
+  timerTheme?: TimerThemeType
 }
 
 export function FlipTimer({
@@ -16,6 +17,7 @@ export function FlipTimer({
   mode,
   isRunning = false,
   showLabel = true,
+  timerTheme = "default",
 }: FlipTimerProps) {
   const displayMinutes = Math.floor(timeRemaining / 60)
   const displaySeconds = timeRemaining % 60
@@ -31,13 +33,15 @@ export function FlipTimer({
   const sec1 = Math.floor(displaySeconds / 10)
   const sec2 = displaySeconds % 10
 
+  const theme = getTimerTheme(timerTheme)
+
   return (
     <div className="flex flex-col items-center gap-6">
       {showLabel && (
         <span
           className={cn(
             "text-xs font-semibold uppercase tracking-[0.25em] text-center",
-            timerTheme.label
+            theme.label
           )}
         >
           {modeLabels[mode]}
@@ -45,8 +49,8 @@ export function FlipTimer({
       )}
 
       <div className="flex items-center justify-center gap-2 md:gap-3">
-        <FlipDigit value={min1} theme={timerTheme} />
-        <FlipDigit value={min2} theme={timerTheme} />
+        <FlipDigit value={min1} theme={theme} />
+        <FlipDigit value={min2} theme={theme} />
 
         <div className="flex flex-col items-center justify-center gap-3 px-1 md:px-2">
           <div
@@ -54,7 +58,7 @@ export function FlipTimer({
             style={{
               width: "clamp(4px, 0.6vw, 8px)",
               height: "clamp(4px, 0.6vw, 8px)",
-              backgroundColor: timerTheme.digitColor,
+              backgroundColor: theme.digitColor,
               opacity: isRunning ? 1 : 0.4,
             }}
           />
@@ -63,14 +67,14 @@ export function FlipTimer({
             style={{
               width: "clamp(4px, 0.6vw, 8px)",
               height: "clamp(4px, 0.6vw, 8px)",
-              backgroundColor: timerTheme.digitColor,
+              backgroundColor: theme.digitColor,
               opacity: isRunning ? 1 : 0.4,
             }}
           />
         </div>
 
-        <FlipDigit value={sec1} theme={timerTheme} />
-        <FlipDigit value={sec2} theme={timerTheme} />
+        <FlipDigit value={sec1} theme={theme} />
+        <FlipDigit value={sec2} theme={theme} />
       </div>
     </div>
   )

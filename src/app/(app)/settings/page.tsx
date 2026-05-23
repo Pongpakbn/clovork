@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
+import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
 import { Play, Download, Upload, LogOut } from "lucide-react"
@@ -125,9 +126,29 @@ export default function SettingsPage() {
                   <Switch checked={s.autoStartTimer} onCheckedChange={s.setAutoStartTimer} />
                 </div>
                 <div className="flex items-center justify-between">
+                  <Label className="text-sm">Breathing after break</Label>
+                  <Switch checked={s.autoBreathingAfterBreak} onCheckedChange={s.setAutoBreathingAfterBreak} />
+                </div>
+                <div className="flex items-center justify-between">
                   <Label className="text-sm">Browser Notifications</Label>
                   <Switch checked={s.notificationsEnabled} onCheckedChange={s.setNotificationsEnabled} />
                 </div>
+                {s.notificationsEnabled && (
+                  <div className="pl-4 space-y-3 border-l-2 border-primary/20">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm text-muted-foreground">Work complete</Label>
+                      <Switch checked={s.notifyWorkComplete} onCheckedChange={s.setNotifyWorkComplete} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm text-muted-foreground">Break complete</Label>
+                      <Switch checked={s.notifyBreakComplete} onCheckedChange={s.setNotifyBreakComplete} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm text-muted-foreground">Idle reminder</Label>
+                      <Switch checked={s.notifyIdleReminder} onCheckedChange={s.setNotifyIdleReminder} />
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <Label className="text-sm">Session Feedback</Label>
                   <div className="grid grid-cols-3 gap-1 bg-muted rounded-md p-0.5">
@@ -156,6 +177,31 @@ export default function SettingsPage() {
       {tab === "appearance" && (
         <div className="space-y-4">
           <Card>
+            <CardContent className="pt-5 space-y-4">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Theme</h3>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { value: "light" as const, emoji: "☀️", label: "Light" },
+                  { value: "dark" as const, emoji: "🌙", label: "Dark" },
+                  { value: "system" as const, emoji: "💻", label: "System" },
+                ]).map(t => (
+                  <button
+                    key={t.value}
+                    onClick={() => s.setTheme(t.value)}
+                    className={cn(
+                      "flex flex-col items-center gap-1 p-3 rounded-lg border-2 transition-all text-xs",
+                      s.theme === t.value ? "border-primary" : "border-border hover:border-primary/50"
+                    )}
+                  >
+                    <span className="text-lg">{t.emoji}</span>
+                    <span className="font-medium">{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
             <CardContent className="pt-5 space-y-5">
               <div className="space-y-3">
                 <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Alert Sound</h3>
@@ -174,6 +220,30 @@ export default function SettingsPage() {
                     </button>
                   ))}
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="pt-5 space-y-3">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Timer Theme</h3>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {(Object.entries(TIMER_THEMES) as [TimerThemeType, typeof TIMER_THEMES[TimerThemeType]][]).map(([id, theme]) => (
+                  <button
+                    key={id}
+                    onClick={() => s.setTimerTheme(id)}
+                    className={cn(
+                      "flex flex-col items-center gap-1 p-2.5 rounded-lg border-2 transition-all text-xs",
+                      s.timerTheme === id ? "border-primary" : "border-border hover:border-primary/50"
+                    )}
+                  >
+                    <span
+                      className="w-8 h-8 rounded-lg"
+                      style={{ backgroundColor: theme.digitBg, border: `2px solid ${theme.digitColor}` }}
+                    />
+                    <span className="font-medium">{theme.emoji} {theme.name}</span>
+                  </button>
+                ))}
               </div>
             </CardContent>
           </Card>
@@ -200,7 +270,7 @@ export default function SettingsPage() {
           <Card>
             <CardContent className="pt-5 space-y-3">
               <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Companion</h3>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {MASCOT_OPTIONS.map(m => (
                   <button
                     key={m.id}

@@ -4,10 +4,10 @@ import { useState, useMemo } from "react"
 import { format, startOfMonth, endOfMonth } from "date-fns"
 import { trpc } from "@/lib/trpc"
 import { MonthGrid, type CalendarTask } from "@/components/calendar/month-grid"
-import { DayDetail } from "@/components/calendar/day-detail"
+import { DayDetail, type CalendarSession } from "@/components/calendar/day-detail"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ChevronLeft, ChevronRight, CalendarDays, Target } from "lucide-react"
+import { ChevronLeft, ChevronRight, CalendarDays, Target, Flame } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 
 export default function CalendarPage() {
@@ -24,6 +24,15 @@ export default function CalendarPage() {
     endDate: format(monthEnd, "yyyy-MM-dd"),
   })
 
+  const { data: rangeSessions = [] } = trpc.sessions.getByDateRange.useQuery({
+    startDate: format(monthStart, "yyyy-MM-dd"),
+    endDate: format(monthEnd, "yyyy-MM-dd"),
+  })
+
+  const { data: settings } = trpc.settings.get.useQuery(undefined, {
+    staleTime: 60_000,
+  })
+
   const tasks: CalendarTask[] = useMemo(() =>
     rangeTasks.map(t => ({
       id: t.id,
@@ -36,19 +45,56 @@ export default function CalendarPage() {
     [rangeTasks]
   )
 
+  const sessionsByDate = useMemo(() => {
+    const map = new Map<string, CalendarSession[]>()
+    for (const s of rangeSessions) {
+      const dateVal = new Date(s.startedAt as unknown as string)
+      const key = format(dateVal, "yyyy-MM-dd")
+      const existing = map.get(key) ?? []
+      existing.push({
+        id: s.id,
+        type: s.type as "work" | "short_break" | "long_break",
+        durationMinutes: s.durationMinutes,
+        startedAt: dateVal,
+        completedAt: s.completedAt ? new Date(s.completedAt as unknown as string) : null,
+      })
+      map.set(key, existing)
+    }
+    return map
+  }, [rangeSessions])
+
+  const workSessionsByDate = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const s of rangeSessions) {
+      if (s.type === "work") {
+        const key = format(new Date(s.startedAt), "yyyy-MM-dd")
+        map.set(key, (map.get(key) ?? 0) + 1)
+      }
+    }
+    return map
+  }, [rangeSessions])
+
   const selectedDateTasks = useMemo(() => {
     if (!selectedDate) return []
     const key = format(selectedDate, "yyyy-MM-dd")
     return tasks.filter(t => t.dueDate === key)
   }, [selectedDate, tasks])
 
+  const selectedDateSessions = useMemo(() => {
+    if (!selectedDate) return []
+    const key = format(selectedDate, "yyyy-MM-dd")
+    return sessionsByDate.get(key) ?? []
+  }, [selectedDate, sessionsByDate])
+
   const totalEstimated = tasks.reduce((sum, t) => sum + (t.pomodorosEstimate ?? 0), 0)
   const totalCompleted = tasks.reduce((sum, t) => sum + (t.pomodorosCompleted ?? 0), 0)
+  const totalSessions = rangeSessions.filter(s => s.type === "work").length
+  const dailyGoal = settings?.dailyPomodoroGoal ?? 8
 
   return (
     <div className="space-y-4">
       {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Card>
           <CardContent className="pt-3">
             <div className="flex items-center gap-2 text-muted-foreground mb-1">
@@ -70,10 +116,10 @@ export default function CalendarPage() {
         <Card>
           <CardContent className="pt-3">
             <div className="flex items-center gap-2 text-muted-foreground mb-1">
-              <Target className="h-3.5 w-3.5 text-green-500" />
-              <span className="text-xs">Done</span>
+              <Flame className="h-3.5 w-3.5 text-green-500" />
+              <span className="text-xs">Sessions</span>
             </div>
-            <p className="text-xl font-bold">{totalCompleted}<span className="text-sm text-muted-foreground font-normal">/{totalEstimated}</span></p>
+            <p className="text-xl font-bold">{totalSessions}</p>
           </CardContent>
         </Card>
       </div>
@@ -102,11 +148,11 @@ export default function CalendarPage() {
 
       <Card>
         <CardContent className="p-4">
-          {tasks.length === 0 && (
+          {tasks.length === 0 && rangeSessions.length === 0 && (
             <EmptyState
               icon={<CalendarDays className="h-8 w-8 text-muted-foreground" />}
-              title="No tasks scheduled"
-              description="Add tasks with due dates to see them on your calendar."
+              title="No activity this month"
+              description="Complete sessions to see them on your calendar."
               className="py-6"
             />
           )}
@@ -114,6 +160,8 @@ export default function CalendarPage() {
             year={displayMonth.getFullYear()}
             month={displayMonth.getMonth()}
             tasks={tasks}
+            workSessionsByDate={workSessionsByDate}
+            dailyGoal={dailyGoal}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
           />
@@ -123,6 +171,7 @@ export default function CalendarPage() {
       <DayDetail
         date={selectedDate}
         tasks={selectedDateTasks}
+        sessions={selectedDateSessions}
         open={selectedDate !== null}
         onClose={() => setSelectedDate(null)}
       />
