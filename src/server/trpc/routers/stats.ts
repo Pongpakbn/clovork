@@ -4,10 +4,11 @@ import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { dailyStats, sessions, tags } from "@/server/db/schema"
 import { computeStreak } from "@/server/lib/streak"
+import { getLocalDateStr } from "@/lib/utils"
 
 export const statsRouter = router({
   getToday: protectedProcedure.query(async ({ ctx }) => {
-    const today = new Date().toISOString().split("T")[0]
+    const today = getLocalDateStr()
     const statId = `${ctx.user.id}_${today}`
     const existing = await ctx.db.select().from(dailyStats)
       .where(and(eq(dailyStats.id, statId), eq(dailyStats.userId, ctx.user.id)))
@@ -30,7 +31,7 @@ export const statsRouter = router({
     const stats = await ctx.db.select().from(dailyStats)
       .where(and(
         eq(dailyStats.userId, ctx.user.id),
-        gte(dailyStats.date, weekAgo.toISOString().split("T")[0])
+        gte(dailyStats.date, getLocalDateStr(weekAgo))
       ))
       .orderBy(dailyStats.date)
 
@@ -38,7 +39,7 @@ export const statsRouter = router({
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today)
       d.setDate(d.getDate() - i)
-      const dateStr = d.toISOString().split("T")[0]
+      const dateStr = getLocalDateStr(d)
       const found = stats.find(s => s.date === dateStr)
       result.push(found ?? {
         id: `${ctx.user.id}_${dateStr}`,
@@ -56,7 +57,7 @@ export const statsRouter = router({
     const sixtyDaysAgo = new Date()
     sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 59)
     sixtyDaysAgo.setHours(0, 0, 0, 0)
-    const sixtyDaysAgoStr = sixtyDaysAgo.toISOString().split("T")[0]
+    const sixtyDaysAgoStr = getLocalDateStr(sixtyDaysAgo)
 
     const rows = await ctx.db.select({
       date: dailyStats.date,
@@ -85,7 +86,7 @@ export const statsRouter = router({
 
       const startDate = new Date(year, month, 1)
       const lastDay = new Date(year, month + 1, 0)
-      const startDateStr = startDate.toISOString().split("T")[0]
+      const startDateStr = getLocalDateStr(startDate)
 
       const rows = await ctx.db.select().from(dailyStats)
         .where(and(
@@ -98,7 +99,7 @@ export const statsRouter = router({
       // Fill all days in the month
       return Array.from({ length: lastDay.getDate() }, (_, i) => {
         const d = new Date(year, month, i + 1)
-        const dateStr = d.toISOString().split("T")[0]
+        const dateStr = getLocalDateStr(d)
         const found = byDate.get(dateStr)
         return found ?? {
           id: `${ctx.user.id}_${dateStr}`,
@@ -150,7 +151,7 @@ export const statsRouter = router({
     const weekAgo = new Date(today)
     weekAgo.setDate(weekAgo.getDate() - 6)
     weekAgo.setHours(0, 0, 0, 0)
-    const weekAgoStr = weekAgo.toISOString().split("T")[0]
+    const weekAgoStr = getLocalDateStr(weekAgo)
 
     const rows = await ctx.db.select().from(dailyStats)
       .where(and(
@@ -194,8 +195,8 @@ export const statsRouter = router({
     prevWeekEnd.setDate(prevWeekEnd.getDate() - 1)
     const prevWeekStart = new Date(prevWeekEnd)
     prevWeekStart.setDate(prevWeekStart.getDate() - 6)
-    const prevWeekStartStr = prevWeekStart.toISOString().split("T")[0]
-    const prevWeekEndStr = prevWeekEnd.toISOString().split("T")[0]
+    const prevWeekStartStr = getLocalDateStr(prevWeekStart)
+    const prevWeekEndStr = getLocalDateStr(prevWeekEnd)
 
     const prevRows = await ctx.db.select().from(dailyStats)
       .where(and(

@@ -1,5 +1,7 @@
+import { getLocalDateStr } from "@/lib/utils"
+
 export function computeStreak(sessionDates: Set<string>): { streak: number; hasSessionsToday: boolean } {
-  const today = new Date().toISOString().split("T")[0]
+  const today = getLocalDateStr()
   const hasSessionsToday = sessionDates.has(today)
 
   let streak = 0
@@ -14,7 +16,7 @@ export function computeStreak(sessionDates: Set<string>): { streak: number; hasS
 
   // Loop only until we hit a day without sessions (max 60 iterations as per current data fetch)
   for (let i = 0; i < 60; i++) {
-    const dateStr = currentDate.toISOString().split("T")[0]
+    const dateStr = getLocalDateStr(currentDate)
     if (sessionDates.has(dateStr)) {
       streak++
       currentDate.setDate(currentDate.getDate() - 1)

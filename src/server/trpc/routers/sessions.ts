@@ -6,6 +6,7 @@ import { router, protectedProcedure } from "../context"
 import { sessions, tasks, dailyStats, tags } from "@/server/db/schema"
 import { startSessionSchema, completeSessionSchema } from "@/lib/validators/session"
 import { checkAndUnlockAchievements } from "./achievements"
+import { getLocalDateStr } from "@/lib/utils"
 
 export const sessionsRouter = router({
   start: protectedProcedure
@@ -49,17 +50,19 @@ export const sessionsRouter = router({
 
       const now = new Date()
 
-      if (session.taskId && session.type === "work") {
+      if (session.type === "work") {
         await ctx.db.transaction(async (tx) => {
           await tx.update(sessions)
             .set({ completed: true, completedAt: now })
             .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
 
-          await tx.update(tasks)
-            .set({ pomodorosCompleted: sql`${tasks.pomodorosCompleted} + 1` })
-            .where(and(eq(tasks.id, session.taskId!), eq(tasks.userId, ctx.user.id)))
+          if (session.taskId) {
+            await tx.update(tasks)
+              .set({ pomodorosCompleted: sql`${tasks.pomodorosCompleted} + 1` })
+              .where(and(eq(tasks.id, session.taskId!), eq(tasks.userId, ctx.user.id)))
+          }
 
-          const today = now.toISOString().split("T")[0]
+          const today = getLocalDateStr(now)
           const statId = `${ctx.user.id}_${today}`
           const existing = await tx.select().from(dailyStats)
             .where(and(eq(dailyStats.id, statId), eq(dailyStats.userId, ctx.user.id)))
@@ -92,6 +95,13 @@ export const sessionsRouter = router({
       }
 
       return ctx.db.select().from(sessions).where(eq(sessions.id, input.id)).get()
+    }),
+
+  abandon: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      return ctx.db.delete(sessions)
+        .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
     }),
 
   addNote: protectedProcedure
@@ -144,6 +154,35 @@ export const sessionsRouter = router({
       ))
       .orderBy(sessions.startedAt)
   }),
+
+  getByDateRange: protectedProcedure
+    .input(z.object({
+      startDate: z.string(),
+      endDate: z.string(),
+    }))
+    .query(async ({ ctx, input }) => {
+      const start = new Date(input.startDate)
+      start.setHours(0, 0, 0, 0)
+      const end = new Date(input.endDate)
+      end.setHours(23, 59, 59, 999)
+
+      return ctx.db.select({
+        id: sessions.id,
+        type: sessions.type,
+        durationMinutes: sessions.durationMinutes,
+        completed: sessions.completed,
+        startedAt: sessions.startedAt,
+        completedAt: sessions.completedAt,
+        taskId: sessions.taskId,
+      }).from(sessions)
+        .where(and(
+          eq(sessions.userId, ctx.user.id),
+          eq(sessions.completed, true),
+          gte(sessions.startedAt, start),
+          lte(sessions.startedAt, end),
+        ))
+        .orderBy(sessions.startedAt)
+    }),
 
   exportCSV: protectedProcedure
     .input(z.object({

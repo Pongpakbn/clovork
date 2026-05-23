@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
-import { saveGuestSession, completeGuestSession, getGuestCompletedCount } from "@/lib/guest-storage"
+import { saveGuestSession, completeGuestSession, abandonGuestSession, getGuestCompletedCount, onGuestStorageChange, getGuestSessions } from "@/lib/guest-storage"
 import {
   type TimerMode,
   type PersistedTimerState,
@@ -24,20 +24,23 @@ interface UseTimerOptions {
   isGuest?: boolean
   onComplete?: () => void
   onSessionComplete?: (sessionId: string) => void
+  onBreakComplete?: () => void
 }
 
 function getDurationFromSettings(
   mode: TimerMode,
   settings: { workDuration?: number | null; shortBreakDuration?: number | null; longBreakDuration?: number | null } | null | undefined,
 ): number {
+  let seconds: number
   switch (mode) {
-    case "work": return (settings?.workDuration ?? 25) * 60
-    case "short_break": return (settings?.shortBreakDuration ?? 5) * 60
-    case "long_break": return (settings?.longBreakDuration ?? 15) * 60
+    case "work": seconds = (settings?.workDuration ?? 25) * 60; break
+    case "short_break": seconds = (settings?.shortBreakDuration ?? 5) * 60; break
+    case "long_break": seconds = (settings?.longBreakDuration ?? 15) * 60; break
   }
+  return Math.max(60, seconds)
 }
 
-export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOptions = {}) {
+export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComplete }: UseTimerOptions = {}) {
   const utils = trpc.useUtils()
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
@@ -47,6 +50,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
 
   const startSession = trpc.sessions.start.useMutation()
   const completeSession = trpc.sessions.complete.useMutation()
+  const abandonSession = trpc.sessions.abandon.useMutation()
   const checkAchievements = trpc.achievements.check.useMutation()
   const { data: streakData } = trpc.stats.getStreak.useQuery(undefined, {
     enabled: !isGuest,
@@ -100,6 +104,18 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
         saveCompletedSessions(guestCount)
       }
     }
+  }, [isGuest])
+
+  // ── Guest multi-tab sync ──
+  useEffect(() => {
+    if (!isGuest) return
+    return onGuestStorageChange((sessions) => {
+      const completedWork = sessions.filter(s => s.completed && s.type === "work").length
+      if (completedWork !== completedSessionsRef.current) {
+        completedSessionsRef.current = completedWork
+        saveCompletedSessions(completedWork)
+      }
+    })
   }, [isGuest])
 
   // Sync timer with settings on first load
@@ -207,6 +223,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
       setTimeRemaining(getDuration("work"))
       setElapsed(0)
       setDurationOverride(null)
+      onBreakComplete?.()
     }
 
     if (currentSessionId && onSessionComplete) {
@@ -221,7 +238,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     }
   }, [
     clearTimer, currentSessionId, completeSession, utils, mode, getDuration,
-    settings, isGuest, onComplete, onSessionComplete, checkAchievements,
+    settings, isGuest, onComplete, onSessionComplete, onBreakComplete, checkAchievements,
   ])
 
   // Reset completion guard when starting a new session
@@ -278,10 +295,25 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     return clearTimer
   }, [isRunning, clearTimer, handleComplete, timeRemaining, elapsed])
 
-  // Sleep/wake recovery
+  // Sleep/wake recovery + guest localStorage clear detection
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState !== "visible" || !isRunning) return
+
+      // Guest: detect if localStorage was cleared while away
+      if (isGuest) {
+        const hasTimerState = localStorage.getItem("poromodo_timer_state")
+        const hasSessions = localStorage.getItem("poromodo_guest_sessions")
+        if (!hasTimerState && !hasSessions) {
+          clearTimer()
+          setIsRunning(false)
+          setCurrentSessionId(null)
+          clearTimerState()
+          toast.success("Session state was lost. Starting fresh.")
+          return
+        }
+      }
+
       const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
       const nextRemaining = baseTimeRef.current - deltaSeconds
       if (nextRemaining <= 0) {
@@ -377,15 +409,29 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
   }, [mode, timeRemaining, currentSessionId, linkedTaskId, linkedTagId])
 
   const reset = useCallback(() => {
+    if (currentSessionId) {
+      if (isGuest) {
+        abandonGuestSession(currentSessionId)
+      } else {
+        abandonSession.mutate({ id: currentSessionId })
+      }
+    }
     clearTimer()
     setIsRunning(false)
     setCurrentSessionId(null)
     setTimeRemaining(getDuration(mode))
     setElapsed(0)
     clearTimerState()
-  }, [clearTimer, getDuration, mode])
+  }, [clearTimer, getDuration, mode, currentSessionId, isGuest, abandonSession])
 
   const skip = useCallback(() => {
+    if (currentSessionId) {
+      if (isGuest) {
+        abandonGuestSession(currentSessionId)
+      } else {
+        abandonSession.mutate({ id: currentSessionId })
+      }
+    }
     clearTimer()
     setIsRunning(false)
     setCurrentSessionId(null)
@@ -394,14 +440,21 @@ export function useTimer({ isGuest, onComplete, onSessionComplete }: UseTimerOpt
     setMode(nextMode)
     setTimeRemaining(getDuration(nextMode))
     clearTimerState()
-  }, [clearTimer, mode, settings, getDuration])
+  }, [clearTimer, mode, settings, getDuration, currentSessionId, isGuest, abandonSession])
 
   const stop = useCallback(() => {
+    if (currentSessionId) {
+      if (isGuest) {
+        abandonGuestSession(currentSessionId)
+      } else {
+        abandonSession.mutate({ id: currentSessionId })
+      }
+    }
     clearTimer()
     setIsRunning(false)
     setCurrentSessionId(null)
     clearTimerState()
-  }, [clearTimer])
+  }, [clearTimer, currentSessionId, isGuest, abandonSession])
 
   // Guest→Auth transition
   const prevIsGuestRef = useRef(isGuest)

@@ -54,6 +54,17 @@ export const tasksRouter = router({
   create: protectedProcedure
     .input(createTaskSchema)
     .mutation(async ({ ctx, input }) => {
+      // Cap recurring tasks at 20
+      if (input.recurrence && input.recurrence !== "none") {
+        const [{ count }] = await ctx.db
+          .select({ count: sql<number>`count(*)` })
+          .from(tasks)
+          .where(and(eq(tasks.userId, ctx.user.id), ne(tasks.recurrence, "none")))
+        if (count >= 20) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Maximum 20 recurring tasks reached" })
+        }
+      }
+
       const column = await ctx.db.select().from(columns)
         .where(and(eq(columns.id, input.columnId), eq(columns.userId, ctx.user.id)))
         .get()

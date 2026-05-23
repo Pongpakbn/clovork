@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { RefreshCw, Check } from "lucide-react"
+import { RefreshCw, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -57,14 +57,19 @@ interface BreakSuggestionsProps {
 
 export function BreakSuggestions({ mode, onDismiss }: BreakSuggestionsProps) {
   const [suggestion, setSuggestion] = useState<BreakSuggestion | null>(null)
-  const [done, setDone] = useState(false)
+  const [visible, setVisible] = useState(true)
 
   const pickNew = useCallback(() => {
     const list = mode === "long_break" ? LONG_BREAK_SUGGESTIONS : SHORT_BREAK_SUGGESTIONS
     const next = list[Math.floor(Math.random() * list.length)]
     setSuggestion(next)
-    setDone(false)
+    setVisible(true)
   }, [mode])
+
+  const handleDismiss = useCallback(() => {
+    setVisible(false)
+    if (onDismiss) onDismiss()
+  }, [onDismiss])
 
   useEffect(() => {
     pickNew()
@@ -74,74 +79,79 @@ export function BreakSuggestions({ mode, onDismiss }: BreakSuggestionsProps) {
 
   return (
     <AnimatePresence mode="wait">
-      <motion.div
-        key={suggestion.label}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -6 }}
-        transition={{ duration: 0.25 }}
-        className="flex flex-col items-center gap-2 max-w-60 mx-auto"
-      >
-        <p className="text-[10px] text-muted-foreground/60">
-          {mode === "long_break" ? "break idea" : "quick break idea"}
-        </p>
-
-        <div
-          className={cn(
-            "w-full rounded-xl px-3 py-2.5 border backdrop-blur-2xl bg-background/60 border-border transition-all shadow-2xl",
-            done && "bg-green-500/10 border-green-500/20"
-          )}
+      {visible && (
+        <motion.div
+          key={suggestion.label}
+          initial={{ opacity: 0, y: 10, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.95 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="w-72"
         >
-          <div className="flex items-center gap-3">
-            <span className="text-xl" role="img" aria-hidden="true">
-              {done ? "✅" : suggestion.emoji}
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium leading-tight">{done ? "Nice work!" : suggestion.label}</p>
-              {!done && (
-                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                  {suggestion.description}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {!done ? (
-            <>
+          <div className="rounded-2xl border backdrop-blur-2xl bg-background/70 border-border shadow-2xl overflow-hidden">
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 pt-3 pb-1">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground/60 font-medium uppercase tracking-wider">
+                  {mode === "long_break" ? "Break Idea" : "Quick Break"}
+                </span>
+                <span className={cn(
+                  "text-[10px] font-medium px-1.5 py-0.5 rounded-full border",
+                  categoryColors[suggestion.category]
+                )}>
+                  {categoryLabels[suggestion.category]}
+                </span>
+              </div>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9"
-                onClick={() => setDone(true)}
-                aria-label="Mark as done"
+                className="h-6 w-6 text-muted-foreground/40 hover:text-foreground"
+                onClick={handleDismiss}
+                aria-label="Dismiss"
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+
+            {/* Content */}
+            <div className="px-4 py-3">
+              <div className="flex items-start gap-3">
+                <span className="text-2xl mt-0.5" role="img" aria-hidden="true">
+                  {suggestion.emoji}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium leading-snug">{suggestion.label}</p>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    {suggestion.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center border-t border-border/50 px-2 py-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs gap-1.5 text-muted-foreground hover:text-green-600 hover:bg-green-500/10"
+                onClick={handleDismiss}
               >
                 <Check className="h-3.5 w-3.5" />
+                Done
               </Button>
               <Button
                 variant="ghost"
-                size="icon"
-                className="h-9 w-9"
+                size="sm"
+                className="h-8 text-xs gap-1.5 text-muted-foreground hover:text-foreground ml-auto"
                 onClick={pickNew}
-                aria-label="Next suggestion"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3 w-3" />
+                Next
               </Button>
-            </>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9"
-              onClick={pickNew}
-              aria-label="Next suggestion"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-            </Button>
-          )}
-        </div>
-      </motion.div>
+            </div>
+          </div>
+        </motion.div>
+      )}
     </AnimatePresence>
   )
 }

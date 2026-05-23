@@ -8,8 +8,8 @@ interface ShortcutHandlers {
   onPause?: () => void
   onReset?: () => void
   onSkip?: () => void
-  onToggleFocus?: () => void
-  onToggleMute?: () => void
+  onToggleFullscreen?: () => void
+  onTogglePip?: () => void
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -42,11 +42,11 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
           break
         case "f":
           e.preventDefault()
-          handlers.onToggleFocus?.()
+          handlers.onToggleFullscreen?.()
           break
         case "m":
           e.preventDefault()
-          handlers.onToggleMute?.()
+          handlers.onTogglePip?.()
           break
       }
     }

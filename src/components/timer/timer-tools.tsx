@@ -32,6 +32,7 @@ interface TimerToolsProps {
   onToggleDisplayStyle: () => void
   onOpenBreathing: () => void
   isGuest: boolean
+  onMasterVolumeChange?: (volume: number) => void
 }
 
 export function TimerTools({
@@ -41,6 +42,7 @@ export function TimerTools({
   onToggleDisplayStyle,
   onOpenBreathing,
   isGuest,
+  onMasterVolumeChange,
 }: TimerToolsProps) {
   return (
     <Sheet>
@@ -126,7 +128,7 @@ export function TimerTools({
                 <Music2 className="h-4 w-4 text-muted-foreground" />
                 <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Atmosphere</h3>
               </div>
-              <SoundMixer muted={muted} isGuest={isGuest} />
+              <SoundMixer muted={muted} isGuest={isGuest} onMasterVolumeChange={onMasterVolumeChange} />
             </section>
 
 

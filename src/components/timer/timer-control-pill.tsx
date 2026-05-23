@@ -58,7 +58,7 @@ export function TimerControlPill({
   const router = useRouter()
 
   return (
-    <div className="fixed bottom-8 right-8 z-40 flex items-center gap-3">
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
       {/* Navigation Pill */}
       <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
         {!isGuest && (
@@ -73,29 +73,29 @@ export function TimerControlPill({
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+              className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
               onClick={() => router.push("/calendar")}
               aria-label="Calendar"
             >
-              <CalendarDays className="h-5 w-5" />
+              <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+              className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
               onClick={() => router.push("/stats")}
               aria-label="Statistics"
             >
-              <BarChart3 className="h-5 w-5" />
+              <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+              className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
               onClick={() => router.push("/settings")}
               aria-label="Settings"
             >
-              <Cog className="h-5 w-5" />
+              <Cog className="h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
           </>
         )}
@@ -134,33 +134,33 @@ export function TimerControlPill({
           <Button
             variant="ghost"
             size="icon"
-            className={`h-11 w-11 rounded-xl transition-all ${isFullscreen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+            className={`h-9 w-9 sm:h-11 sm:w-11 rounded-xl transition-all ${isFullscreen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
             onClick={toggleFullscreen}
             aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
           >
-            <Maximize2 className="h-5 w-5" />
+            <Maximize2 className="h-4 w-4 sm:h-5 sm:w-5" />
           </Button>
         )}
         {pipSupported && (
           <Button
             variant="ghost"
             size="icon"
-            className={`h-11 w-11 rounded-xl transition-all ${isPipOpen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+            className={`h-9 w-9 sm:h-11 sm:w-11 rounded-xl transition-all ${isPipOpen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
             onClick={togglePip}
             aria-label={isPipOpen ? "Close Picture in Picture" : "Picture in Picture"}
           >
-            <PictureInPicture2 className="h-5 w-5" />
+            <PictureInPicture2 className="h-4 w-4 sm:h-5 sm:w-5" />
           </Button>
         )}
         {isInstallable && (
           <Button
             variant="ghost"
             size="icon"
-            className="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+            className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
             onClick={promptInstall}
             aria-label="Install App"
           >
-            <Download className="h-5 w-5" />
+            <Download className="h-4 w-4 sm:h-5 sm:w-5" />
           </Button>
         )}
       </div>

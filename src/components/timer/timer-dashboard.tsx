@@ -20,6 +20,7 @@ import { TaskPromptDialog } from "@/components/timer/task-prompt-dialog"
 import { SessionNoteDialog } from "@/components/timer/session-note-dialog"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
+import { SessionQuote } from "@/components/timer/session-quote"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
 import { usePipTimer } from "@/hooks/use-pip-timer"
@@ -81,7 +82,12 @@ export function TimerDashboard() {
       if (todayCount <= 1 || todayCount % 4 === 0) {
         setNoteDialogOpen(true)
       }
-    }
+    },
+    onBreakComplete: () => {
+      if (settings?.autoBreathingAfterBreak && !breathingOpen) {
+        setBreathingOpen(true)
+      }
+    },
   })
 
   const totalTime = useMemo(() =>
@@ -92,7 +98,7 @@ export function TimerDashboard() {
 
   const linkedTask = tasks.find(t => t.id === linkedTaskId)
   const pipBackgroundUrl = getBackgroundUrl(settings?.backgroundId, settings?.customBackgroundUrl)
-  const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported } = useFullscreen()
+  const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported, isFullscreenIdle } = useFullscreen()
 
   const handleStart = useCallback(() => {
     if (!isGuest && mode === "work" && !linkedTaskId && !isRunning) {
@@ -133,8 +139,8 @@ export function TimerDashboard() {
     onStart: isRunning ? pause : handleStart,
     onReset: reset,
     onSkip: skip,
-    onToggleFocus: () => setFocusMode(f => !f),
-    onToggleMute: () => setMuted(m => !m),
+    onToggleFullscreen: toggleFullscreen,
+    onTogglePip: togglePip,
   })
 
   useAmbientSounds(muted, isGuest)
@@ -144,7 +150,32 @@ export function TimerDashboard() {
   useEffect(() => {
     if (isRunning) return
     if (isGuest || settings?.notifyIdleReminder === false) return
-    const timer = setTimeout(() => {
+
+    let idleTimer: ReturnType<typeof setTimeout>
+    let repeatTimer: ReturnType<typeof setInterval>
+    let activityDetected = false
+
+    const resetIdle = () => {
+      activityDetected = true
+      clearTimeout(idleTimer)
+      clearInterval(repeatTimer)
+      scheduleIdleReminder()
+    }
+
+    const scheduleIdleReminder = () => {
+      activityDetected = false
+      idleTimer = setTimeout(() => {
+        if (!activityDetected) {
+          sendIdleNotification()
+          repeatTimer = setInterval(() => {
+            if (!activityDetected) sendIdleNotification()
+            activityDetected = false
+          }, 10 * 60 * 1000)
+        }
+      }, 5 * 60 * 1000)
+    }
+
+    const sendIdleNotification = () => {
       if ("Notification" in window && Notification.permission === "granted") {
         new Notification("Ready to focus?", {
           body: "You've been idle for a while. Start a pomodoro session!",
@@ -152,39 +183,43 @@ export function TimerDashboard() {
           tag: "poromodo-idle",
         })
       }
-    }, 5 * 60 * 1000)
-    return () => clearTimeout(timer)
+    }
+
+    scheduleIdleReminder()
+
+    const events = ["mousemove", "keydown", "mousedown", "touchstart", "scroll"] as const
+    events.forEach(e => window.addEventListener(e, resetIdle, { passive: true }))
+
+    return () => {
+      clearTimeout(idleTimer)
+      clearInterval(repeatTimer)
+      events.forEach(e => window.removeEventListener(e, resetIdle))
+    }
   }, [isRunning, isGuest, settings?.notifyIdleReminder])
 
   return (
-    <div className="relative min-h-screen" id="timer-main">
+    <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
+      <SessionQuote mode={mode} isRunning={isRunning} />
       {!focusMode && (
-        <div className="fixed top-8 left-8 z-30 space-y-3">
+        <div className="hidden md:block fixed top-8 left-8 z-30 space-y-3">
           <TodayFocus />
         </div>
       )}
 
       {!focusMode && mode !== "work" && (
-        <div className="fixed top-8 right-8 z-30">
+        <div className="hidden md:block fixed top-8 right-8 z-30">
           <BreakSuggestions mode={mode as "short_break" | "long_break"} />
         </div>
       )}
 
       {!focusMode && !isGuest && mode === "work" && (
-        <div className="fixed top-8 right-8 z-30">
+        <div className="hidden md:block fixed top-8 right-8 z-30">
           <StreakDisplay />
         </div>
       )}
 
       {!focusMode && (
-        <div className="flex flex-col items-center justify-center gap-14 p-8 min-h-screen">
-          {linkedTask && (
-            <div className="flex items-center gap-2 -mb-10 text-muted-foreground">
-              <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
-              <span className="text-sm truncate max-w-60">{linkedTask.title}</span>
-            </div>
-          )}
-
+        <div className="flex flex-col items-center justify-center gap-6 sm:gap-10 md:gap-14 p-4 sm:p-8 min-h-screen">
           <TimerModeSelector
             mode={mode}
             isRunning={isRunning}
@@ -208,6 +243,7 @@ export function TimerDashboard() {
                 mode={mode}
                 isRunning={isRunning}
                 showLabel={true}
+                timerTheme={settings?.timerTheme as import("@/lib/themes").TimerThemeType ?? "default"}
               />
             )}
             <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} mascot={settings?.mascot ?? undefined} />
@@ -252,6 +288,8 @@ export function TimerDashboard() {
         mode={mode}
         isRunning={isRunning}
         taskTitle={linkedTask?.title}
+        pomodorosCompleted={linkedTask?.pomodorosCompleted}
+        pomodorosEstimate={linkedTask?.pomodorosEstimate}
         backgroundId={settings?.backgroundId}
         customBackgroundUrl={settings?.customBackgroundUrl}
         mascot={settings?.mascot ?? undefined}

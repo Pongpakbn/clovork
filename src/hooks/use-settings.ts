@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import type { AlarmType } from "@/lib/audio"
 import type { MascotType } from "@/lib/mascots"
+import type { TimerThemeType } from "@/lib/themes"
 
 export function useSettings() {
   const { data: settings, refetch } = trpc.settings.get.useQuery(undefined, {
@@ -29,7 +30,7 @@ export function useSettings() {
       a.download = `poromodo-backup-${new Date().toISOString().split("T")[0]}.json`
       a.click()
       URL.revokeObjectURL(url)
-      toast.success("Backup exported")
+      toast.success(`Backup exported: ${data.tasks.length} tasks, ${data.sessions.length} sessions, ${data.columns.length} columns`)
     },
     onError: () => toast.error("Export failed"),
   })
@@ -44,7 +45,10 @@ export function useSettings() {
       }
       refetch()
     },
-    onError: () => toast.error("Import failed"),
+    onError: (err) => {
+      const msg = err.message ?? "Import failed"
+      toast.error(msg, { duration: 8000 })
+    },
   })
 
   const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
@@ -73,6 +77,8 @@ export function useSettings() {
   const [clockFormat, setClockFormat] = useState<"12h" | "24h">("24h")
   const [sessionNoteFrequency, setSessionNoteFrequency] = useState<"off" | "occasionally" | "always">("occasionally")
   const [mascot, setMascot] = useState<MascotType>("mario_yoshi")
+  const [autoBreathingAfterBreak, setAutoBreathingAfterBreak] = useState(false)
+  const [timerTheme, setTimerThemeState] = useState<TimerThemeType>("default")
   const settingsSyncedRef = useRef(false)
 
   useEffect(() => {
@@ -97,6 +103,8 @@ export function useSettings() {
       setClockFormat((settings.clockFormat ?? "24h") as "12h" | "24h")
       setSessionNoteFrequency((settings.sessionNoteFrequency ?? "occasionally") as "off" | "occasionally" | "always")
       setMascot((settings.mascot ?? "mario_yoshi") as MascotType)
+      setAutoBreathingAfterBreak(settings.autoBreathingAfterBreak ?? false)
+      setTimerThemeState((settings.timerTheme ?? "default") as TimerThemeType)
     }
   }, [settings])
 
@@ -113,8 +121,33 @@ export function useSettings() {
   ]
 
   const importFile = (file: File) => {
+    if (!file.name.endsWith(".json")) {
+      toast.error("Please select a .json file")
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("File is too large (max 10 MB)")
+      return
+    }
     const reader = new FileReader()
-    reader.onload = () => importAll.mutate({ data: reader.result as string })
+    reader.onload = () => {
+      const text = reader.result as string
+      try {
+        const parsed = JSON.parse(text)
+        if (!parsed.version || typeof parsed.version !== "number") {
+          toast.error("Invalid backup file: missing version field")
+          return
+        }
+        if (!Array.isArray(parsed.tasks)) {
+          toast.error("Invalid backup file: missing tasks array")
+          return
+        }
+        importAll.mutate({ data: text })
+      } catch {
+        toast.error("File is not valid JSON. Make sure you selected a Poromodo backup file.")
+      }
+    }
+    reader.onerror = () => toast.error("Failed to read file")
     reader.readAsText(file)
   }
 
@@ -194,7 +227,27 @@ export function useSettings() {
     autoStartTimer,
     setAutoStartTimer: (v: boolean) => { setAutoStartTimer(v); updateSettings.mutate({ autoStartTimer: v }) },
     notificationsEnabled,
-    setNotificationsEnabled: (v: boolean) => { setNotificationsEnabled(v); updateSettings.mutate({ notificationsEnabled: v }) },
+    setNotificationsEnabled: (v: boolean) => {
+      if (v && typeof window !== "undefined" && "Notification" in window) {
+        if (Notification.permission === "denied") {
+          toast.error("Notifications blocked", { description: "Enable them in your browser's site settings (click the lock icon in the address bar)." })
+          return
+        }
+        if (Notification.permission === "default") {
+          Notification.requestPermission().then(result => {
+            if (result === "denied") {
+              toast.error("Notification permission denied")
+              return
+            }
+            setNotificationsEnabled(true)
+            updateSettings.mutate({ notificationsEnabled: true })
+          })
+          return
+        }
+      }
+      setNotificationsEnabled(v)
+      updateSettings.mutate({ notificationsEnabled: v })
+    },
     notifyWorkComplete,
     setNotifyWorkComplete: (v: boolean) => { setNotifyWorkComplete(v); updateSettings.mutate({ notifyWorkComplete: v }) },
     notifyBreakComplete,
@@ -207,5 +260,9 @@ export function useSettings() {
     setSessionNoteFrequency: (v: "off" | "occasionally" | "always") => { setSessionNoteFrequency(v); updateSettings.mutate({ sessionNoteFrequency: v }) },
     mascot,
     setMascot: (v: MascotType) => { setMascot(v); updateSettings.mutate({ mascot: v }) },
+    autoBreathingAfterBreak,
+    setAutoBreathingAfterBreak: (v: boolean) => { setAutoBreathingAfterBreak(v); updateSettings.mutate({ autoBreathingAfterBreak: v }) },
+    timerTheme,
+    setTimerTheme: (v: TimerThemeType) => { setTimerThemeState(v); updateSettings.mutate({ timerTheme: v }) },
   }
 }

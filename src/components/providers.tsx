@@ -1,12 +1,11 @@
 "use client"
-// NOTE: Token is stored in localStorage (not HttpOnly cookie).
-// Acceptable risk for a personal app with no XSS surface.
-// Not suitable for apps where XSS is a realistic threat vector.
 
 import { useState, useEffect, Component } from "react"
 import { useRouter } from "next/navigation"
 import { trpc } from "@/lib/trpc"
 import { createContext, useContext } from "react"
+import { clearTimerState } from "@/lib/timer-persistence"
+import { useQueryClient } from "@tanstack/react-query"
 
 const TOKEN_KEY = "auth_token"
 
@@ -65,8 +64,10 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBounda
   }
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+/** Inner component with access to tRPC utils for proper logout cleanup */
+function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
@@ -114,7 +115,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [isError])
 
   const logout = () => {
+    // Clear all cached tRPC/react-query data
+    queryClient.clear()
+    // Clear auth token from both storage locations
     localStorage.removeItem(TOKEN_KEY)
+    document.cookie = "auth_token=; path=/; max-age=0; SameSite=Strict"
+    // Clear timer persistence
+    clearTimerState()
     router.push("/login")
     router.refresh()
   }
@@ -122,10 +129,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const isGuest = !isPending && mounted && !data
 
   return (
+    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted, isGuest, logout }}>
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
     <ErrorBoundary>
-      <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted, isGuest, logout }}>
-        {children}
-      </AuthContext.Provider>
+      <AuthProvider>{children}</AuthProvider>
     </ErrorBoundary>
   )
 }

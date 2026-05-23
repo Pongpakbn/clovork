@@ -26,13 +26,16 @@ interface MonthGridProps {
   year: number
   month: number
   tasks: CalendarTask[]
+  workSessionsByDate: Map<string, number>
+  dailyGoal: number
   selectedDate: Date | null
   onSelectDate: (date: Date) => void
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const WEEKDAYS_FULL = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const WEEKDAYS_SHORT = ["M", "T", "W", "T", "F", "S", "S"]
 
-export function MonthGrid({ year, month, tasks, selectedDate, onSelectDate }: MonthGridProps) {
+export function MonthGrid({ year, month, tasks, workSessionsByDate, dailyGoal, selectedDate, onSelectDate }: MonthGridProps) {
   const weeks = useMemo(() => {
     const monthStart = startOfMonth(new Date(year, month))
     const calStart = startOfWeek(monthStart, { weekStartsOn: 1 })
@@ -71,9 +74,10 @@ export function MonthGrid({ year, month, tasks, selectedDate, onSelectDate }: Mo
     <div>
       {/* Weekday headers */}
       <div className="grid grid-cols-7 gap-1 mb-1">
-        {WEEKDAYS.map(d => (
-          <div key={d} className="text-center text-xs font-medium text-muted-foreground py-2">
-            {d}
+        {WEEKDAYS_FULL.map((d, i) => (
+          <div key={d} className="text-center text-xs font-medium text-muted-foreground py-1 sm:py-2">
+            <span className="hidden sm:inline">{d}</span>
+            <span className="sm:hidden">{WEEKDAYS_SHORT[i]}</span>
           </div>
         ))}
       </div>
@@ -85,6 +89,8 @@ export function MonthGrid({ year, month, tasks, selectedDate, onSelectDate }: Mo
             {week.map(day => {
               const dateKey = format(day, "yyyy-MM-dd")
               const dayTasks = tasksByDate.get(dateKey) ?? []
+              const workCount = workSessionsByDate.get(dateKey) ?? 0
+              const goalMet = workCount >= dailyGoal
               return (
                 <DayCell
                   key={dateKey}
@@ -92,6 +98,8 @@ export function MonthGrid({ year, month, tasks, selectedDate, onSelectDate }: Mo
                   isCurrentMonth={isSameMonth(day, monthStart)}
                   isToday={isSameDay(day, today)}
                   tasks={dayTasks}
+                  workSessionCount={workCount}
+                  goalMet={goalMet}
                   selected={selectedDate ? isSameDay(day, selectedDate) : false}
                   onClick={() => onSelectDate(day)}
                 />

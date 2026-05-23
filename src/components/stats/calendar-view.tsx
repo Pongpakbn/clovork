@@ -24,7 +24,7 @@ export function CalendarView({ year, month }: CalendarViewProps) {
   const monthEnd = endOfMonth(monthStart)
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
 
-  const startDayOfWeek = getDay(monthStart)
+  const startDayOfWeek = (getDay(monthStart) + 6) % 7
   const dataByDate = new Map(monthData.map(d => [d.date, d]))
 
   const getLevel = (count: number) => {
@@ -41,7 +41,7 @@ export function CalendarView({ year, month }: CalendarViewProps) {
     "bg-green-600 dark:bg-green-500",
   ]
 
-  const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+  const weekDays = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
   const totalPomodoros = monthData.reduce((sum, d) => sum + (d.totalPomodoros ?? 0), 0)
 
   return (

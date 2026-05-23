@@ -4,11 +4,20 @@ import { format } from "date-fns"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CalendarTask } from "./month-grid"
 import { cn } from "@/lib/utils"
-import { Timer, CheckCircle2 } from "lucide-react"
+import { Timer, CheckCircle2, Clock } from "lucide-react"
+
+export interface CalendarSession {
+  id: string
+  type: "work" | "short_break" | "long_break"
+  durationMinutes: number
+  startedAt: Date | string | null
+  completedAt: Date | string | null
+}
 
 interface DayDetailProps {
   date: Date | null
   tasks: CalendarTask[]
+  sessions: CalendarSession[]
   open: boolean
   onClose: () => void
   onTaskClick?: (taskId: string) => void
@@ -27,22 +36,68 @@ function getColumnLabel(columnId: string): string {
   return COLUMN_LABELS.todo
 }
 
-export function DayDetail({ date, tasks, open, onClose, onTaskClick }: DayDetailProps) {
+const SESSION_LABELS: Record<string, string> = {
+  work: "Focus",
+  short_break: "Short Break",
+  long_break: "Long Break",
+}
+
+export function DayDetail({ date, tasks, sessions, open, onClose, onTaskClick }: DayDetailProps) {
   if (!date) return null
+
+  const workSessions = sessions.filter(s => s.type === "work")
+  const totalFocusMinutes = workSessions.reduce((sum, s) => sum + s.durationMinutes, 0)
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{format(date, "EEEE, MMMM d, yyyy")}</DialogTitle>
         </DialogHeader>
 
-        {tasks.length === 0 ? (
+        {sessions.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-widest">
+              <Clock className="h-3 w-3" />
+              Focus Time: {totalFocusMinutes} min ({workSessions.length} session{workSessions.length !== 1 ? "s" : ""})
+            </div>
+            <div className="space-y-1.5">
+              {sessions.map(session => (
+                <div
+                  key={session.id}
+                  className="flex items-center justify-between p-2 rounded-lg bg-muted/50 text-sm"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={cn(
+                      "w-2 h-2 rounded-full",
+                      session.type === "work" ? "bg-primary" : "bg-muted-foreground/50"
+                    )} />
+                    <span className="text-xs font-medium">{SESSION_LABELS[session.type]}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>{session.durationMinutes} min</span>
+                    {session.startedAt && (
+                      <span>{format(new Date(session.startedAt), "HH:mm")}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(sessions.length > 0 && tasks.length > 0) && (
+          <div className="border-t pt-3 mt-2">
+            <h4 className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Tasks</h4>
+          </div>
+        )}
+
+        {tasks.length === 0 && sessions.length === 0 ? (
           <p className="text-sm text-muted-foreground py-4 text-center">
-            No tasks scheduled for this day
+            No activity on this day
           </p>
-        ) : (
-          <div className="space-y-2 max-h-80 overflow-y-auto">
+        ) : tasks.length === 0 ? null : (
+          <div className="space-y-2">
             {tasks.map(task => (
               <button
                 key={task.id}
@@ -69,7 +124,6 @@ export function DayDetail({ date, tasks, open, onClose, onTaskClick }: DayDetail
                   )}
                 </div>
 
-                {/* Pomodoro progress bar */}
                 {task.pomodorosEstimate && task.pomodorosEstimate > 0 && (
                   <div className="mt-2 h-1 bg-muted rounded-full overflow-hidden">
                     <div

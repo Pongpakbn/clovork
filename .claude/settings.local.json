@@ -11,7 +11,11 @@
       "Bash(sqlite3 local.db \"ALTER TABLE settings ADD mascot text DEFAULT 'mario_yoshi';\")",
       "Bash(node -e \"const Database = require\\('better-sqlite3'\\); const db = new Database\\('local.db'\\); db.exec\\(\\\\\"ALTER TABLE settings ADD mascot text DEFAULT 'mario_yoshi'\\\\\"\\); console.log\\('done'\\);\")",
       "Bash(node -e \"const { drizzle } = require\\('drizzle-orm/libsql'\\); console.log\\('ok'\\)\")",
-      "Bash(node -e ' *)"
+      "Bash(node -e ' *)",
+      "Bash(yes \"\")",
+      "Bash(sqlite3 local.db \"ALTER TABLE settings ADD COLUMN auto_breathing_after_break integer DEFAULT 0;\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:1000)",
+      "Bash(curl -sL http://localhost:1000)"
     ]
   }
 }

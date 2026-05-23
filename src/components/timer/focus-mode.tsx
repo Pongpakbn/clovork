@@ -9,6 +9,7 @@ import { TimerProgress } from "./timer-progress"
 import { AnimatedBackground } from "./animated-background"
 import { Button } from "@/components/ui/button"
 import { X, Volume2, VolumeX } from "lucide-react"
+import { PomodoroDots } from "@/components/timer/pomodoro-dots"
 
 interface FocusModeProps {
   open: boolean
@@ -18,6 +19,8 @@ interface FocusModeProps {
   mode: "work" | "short_break" | "long_break"
   isRunning: boolean
   taskTitle?: string | null
+  pomodorosCompleted?: number | null
+  pomodorosEstimate?: number | null
   backgroundId?: string | null
   customBackgroundUrl?: string | null
   mascot?: string
@@ -50,6 +53,8 @@ export function FocusMode({
   mode,
   isRunning,
   taskTitle,
+  pomodorosCompleted,
+  pomodorosEstimate,
   backgroundId,
   customBackgroundUrl,
   mascot,
@@ -92,9 +97,12 @@ export function FocusMode({
       </Button>
 
       {taskTitle && (
-        <p className="text-lg text-muted-foreground font-medium tracking-wide">
-          {taskTitle}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-lg text-foreground/80 font-medium tracking-wide">
+            {taskTitle}
+          </p>
+          <PomodoroDots completed={pomodorosCompleted} estimate={pomodorosEstimate} size="lg" />
+        </div>
       )}
 
       <FlipTimer

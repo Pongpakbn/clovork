@@ -71,6 +71,27 @@
       "when": 1777450000000,
       "tag": "0009_drop_templates_plants",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1777540000000,
+      "tag": "0010_add_session_note_frequency",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1777630000000,
+      "tag": "0011_add_mascot",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1777720000000,
+      "tag": "0012_set_null_task_fk",
+      "breakpoints": true
     }
   ]
 }

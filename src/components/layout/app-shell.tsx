@@ -10,6 +10,7 @@ import { TaskPanel } from "@/components/layout/task-panel"
 import { PageSheet } from "@/components/layout/page-sheet"
 import { LoadingScreen } from "@/components/layout/loading-screen"
 import { GuestCtaBanner } from "@/components/guest-cta-banner"
+import { GuestHint } from "@/components/guest-hint"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
@@ -109,6 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to timer
       </a>
       {isGuest && <GuestCtaBanner />}
+      {isGuest && <GuestHint />}
 
       {showOnboarding && (
         <Onboarding onComplete={() => setShowOnboarding(false)} />

@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef } from "react"
+import { useRef, useState, useEffect } from "react"
 import { useSoundSettings } from "@/hooks/use-sound-settings"
 import { setVolume as setWebVolume } from "@/lib/audio"
 import { Slider } from "@/components/ui/slider"
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 interface SoundMixerProps {
   muted: boolean
   isGuest: boolean
+  onMasterVolumeChange?: (volume: number) => void
 }
 
 const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
@@ -21,14 +22,43 @@ const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
   lofi:  { icon: "🎵", label: "Lofi Music" },
 }
 
-export function SoundMixer({ muted, isGuest }: SoundMixerProps) {
+const MASTER_VOLUME_KEY = "poromodo-master-volume"
+
+function getStoredMasterVolume(): number {
+  try {
+    const v = localStorage.getItem(MASTER_VOLUME_KEY)
+    return v ? parseInt(v, 10) : 100
+  } catch {
+    return 100
+  }
+}
+
+export function SoundMixer({ muted, isGuest, onMasterVolumeChange }: SoundMixerProps) {
   const { isEnabled, getVolume, toggle, setVolume: saveVolume } = useSoundSettings(isGuest)
+  const [masterVolume, setMasterVolume] = useState(getStoredMasterVolume)
 
   const volumeTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
+  useEffect(() => {
+    onMasterVolumeChange?.(masterVolume)
+  }, [masterVolume, onMasterVolumeChange])
+
+  const handleMasterVolume = (v: number[]) => {
+    const vol = v[0]
+    setMasterVolume(vol)
+    try { localStorage.setItem(MASTER_VOLUME_KEY, String(vol)) } catch {}
+    if (!muted) {
+      SOUNDS.forEach(key => {
+        if (isEnabled(key)) {
+          setWebVolume(key, (getVolume(key) / 100) * (vol / 100))
+        }
+      })
+    }
+  }
+
   const handleVolume = (key: SoundKey, v: number[]) => {
     if (isEnabled(key) && !muted) {
-      setWebVolume(key, v[0] / 100)
+      setWebVolume(key, (v[0] / 100) * (masterVolume / 100))
     }
     if (volumeTimerRef.current[key]) clearTimeout(volumeTimerRef.current[key])
     volumeTimerRef.current[key] = setTimeout(() => {
@@ -44,6 +74,20 @@ export function SoundMixer({ muted, isGuest }: SoundMixerProps) {
         <h3 className="text-sm font-semibold">Ambient Sounds</h3>
         {muted && <Badge variant="secondary">Muted</Badge>}
         {!muted && allEnabled && <Badge>Playing</Badge>}
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-muted-foreground">Master Volume</span>
+          <span className="text-xs text-muted-foreground font-mono">{masterVolume}%</span>
+        </div>
+        <Slider
+          value={[masterVolume]}
+          onValueChange={handleMasterVolume}
+          max={100}
+          step={5}
+          disabled={muted}
+        />
       </div>
 
       {SOUNDS.map(key => (
