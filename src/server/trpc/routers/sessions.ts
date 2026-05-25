@@ -13,17 +13,17 @@ export const sessionsRouter = router({
     .input(startSessionSchema)
     .mutation(async ({ ctx, input }) => {
       if (input.taskId) {
-        const task = await ctx.db.select().from(tasks)
+        const [task] = await ctx.db.select().from(tasks)
           .where(and(eq(tasks.id, input.taskId), eq(tasks.userId, ctx.user.id)))
-          .get()
+          .limit(1)
         if (!task) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" })
         }
       }
       if (input.tagId) {
-        const tag = await ctx.db.select().from(tags)
+        const [tag] = await ctx.db.select().from(tags)
           .where(and(eq(tags.id, input.tagId), eq(tags.userId, ctx.user.id)))
-          .get()
+          .limit(1)
         if (!tag) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Tag not found" })
         }
@@ -43,9 +43,9 @@ export const sessionsRouter = router({
   complete: protectedProcedure
     .input(completeSessionSchema)
     .mutation(async ({ ctx, input }) => {
-      const session = await ctx.db.select().from(sessions)
+      const [session] = await ctx.db.select().from(sessions)
         .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
-        .get()
+        .limit(1)
       if (!session) return null
 
       const now = new Date()
@@ -64,9 +64,9 @@ export const sessionsRouter = router({
 
           const today = getLocalDateStr(now)
           const statId = `${ctx.user.id}_${today}`
-          const existing = await tx.select().from(dailyStats)
+          const [existing] = await tx.select().from(dailyStats)
             .where(and(eq(dailyStats.id, statId), eq(dailyStats.userId, ctx.user.id)))
-            .get()
+            .limit(1)
 
           if (existing) {
             await tx.update(dailyStats)
@@ -94,7 +94,8 @@ export const sessionsRouter = router({
           .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
       }
 
-      return ctx.db.select().from(sessions).where(eq(sessions.id, input.id)).get()
+      const [updated] = await ctx.db.select().from(sessions).where(eq(sessions.id, input.id)).limit(1)
+      return updated ?? null
     }),
 
   abandon: protectedProcedure

@@ -4,9 +4,9 @@ import { z } from "zod"
 import { TRPCError } from "@trpc/server"
 import { router, publicProcedure } from "../context"
 import { users, settings, columns } from "@/server/db/schema"
-import { hashPassword, verifyPassword } from "@/server/auth/password"
-import { signToken } from "@/server/auth/jwt"
+import { hashPassword } from "@/server/auth/password"
 import { rateLimit } from "@/lib/rate-limit"
+import { normalizeEmail } from "@/lib/normalize-email"
 import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
 
 export const authRouter = router({
@@ -23,10 +23,13 @@ export const authRouter = router({
           message: "Too many registration attempts. Please wait a moment.",
         })
       }
-      const existing = await ctx.db.select()
+
+      const email = normalizeEmail(input.email)
+
+      const [existing] = await ctx.db.select()
         .from(users)
-        .where(eq(users.email, input.email))
-        .get()
+        .where(eq(users.email, email))
+        .limit(1)
 
       if (existing) {
         throw new TRPCError({
@@ -41,7 +44,7 @@ export const authRouter = router({
 
       await ctx.db.insert(users).values({
         id: userId,
-        email: input.email,
+        email,
         password: hashedPassword,
         name: input.name,
         createdAt: now,
@@ -64,57 +67,17 @@ export const authRouter = router({
       }
 
       return {
-        token: signToken(userId),
-        user: { id: userId, email: input.email, name: input.name },
-      }
-    }),
-
-  login: publicProcedure
-    .input(z.object({
-      email: z.string().email(),
-      password: z.string(),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      if (rateLimit(ctx.ip, 5, 60_000)) {
-        throw new TRPCError({
-          code: "TOO_MANY_REQUESTS",
-          message: "Too many login attempts. Please wait a moment.",
-        })
-      }
-
-      const user = await ctx.db.select()
-        .from(users)
-        .where(eq(users.email, input.email))
-        .get()
-
-      if (!user) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: "Invalid email or password",
-        })
-      }
-
-      const valid = await verifyPassword(input.password, user.password)
-      if (!valid) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: "Invalid email or password",
-        })
-      }
-
-      return {
-        token: signToken(user.id),
-        user: { id: user.id, email: user.email, name: user.name },
+        user: { id: userId, email, name: input.name },
       }
     }),
 
   me: publicProcedure.query(async ({ ctx }) => {
     if (!ctx.user) return null
-    const user = await ctx.db.select({
+    const [user] = await ctx.db.select({
       id: users.id,
       email: users.email,
       name: users.name,
-    }).from(users).where(eq(users.id, ctx.user.id)).get()
+    }).from(users).where(eq(users.id, ctx.user.id)).limit(1)
     return user ?? null
   }),
 })

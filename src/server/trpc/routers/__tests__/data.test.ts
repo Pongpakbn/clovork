@@ -7,7 +7,6 @@ const { mockDb } = vi.hoisted(() => {
     innerJoin: vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue([]),
     }),
-    get: vi.fn().mockResolvedValue(undefined),
   }
   return {
     mockDb: {

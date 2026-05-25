@@ -1,0 +1,14 @@
+services:          # รายการโปรแกรมที่จะรัน
+  db:              # ชื่อ service (ตั้งชื่อเองได้ แต่ "db" อ่านง่าย)
+    image: postgres:16-alpine   # โหลด PostgreSQL เวอร์ชัน 16 เวอร์ชันเบา (Alpine)
+    ports:
+      - "5432:5432"    # "เครื่องเรา:ใน container" = เชื่อม port เข้าด้วยกัน
+    environment:       # ตั้งค่า environment variables ให้ PostgreSQL
+      POSTGRES_USER: poromodo         # username สำหรับเชื่อมต่อ
+      POSTGRES_PASSWORD: poromodo     # password
+      POSTGRES_DB: poromodo           # ชื่อ database ที่สร้างอัตโนมัติ
+    volumes:           # ข้อมูลถาวร (ถ้าไม่มี ปิด container ข้อมูลหาย)
+      - pgdata:/var/lib/postgresql/data
+
+volumes:           # ประกาศ volume ชื่อ pgdata
+  pgdata:
