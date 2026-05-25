@@ -1,41 +1,41 @@
-import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core"
+import { pgTable, text, varchar, integer, boolean, timestamp, doublePrecision, index, uniqueIndex } from "drizzle-orm/pg-core"
 import { relations } from "drizzle-orm"
 
-export const users = sqliteTable("users", {
+export const users = pgTable("users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   name: text("name"),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
 })
 
-export const tasks = sqliteTable("tasks", {
+export const tasks = pgTable("tasks", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   title: text("title").notNull(),
   description: text("description"),
   columnId: text("column_id").notNull(),
-  position: real("position").notNull(),
+  position: doublePrecision("position").notNull(),
   pomodorosEstimate: integer("pomodoros_estimate").default(1),
   pomodorosCompleted: integer("pomodoros_completed").default(0),
   dueDate: text("due_date"),
   recurrence: text("recurrence", { enum: ["none", "daily", "weekly"] }).default("none"),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 }, (table) => [
   index("tasks_user_id_idx").on(table.userId),
   index("tasks_column_id_idx").on(table.columnId),
 ])
 
-export const sessions = sqliteTable("sessions", {
+export const sessions = pgTable("sessions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
   type: text("type", { enum: ["work", "short_break", "long_break"] }).notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
-  startedAt: integer("started_at", { mode: "timestamp" }).notNull(),
-  completedAt: integer("completed_at", { mode: "timestamp" }),
-  completed: integer("completed", { mode: "boolean" }).default(false).notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  completed: boolean("completed").default(false).notNull(),
   note: text("note"),
   mood: text("mood"),
   tagId: text("tag_id").references(() => tags.id, { onDelete: "set null" }),
@@ -47,7 +47,7 @@ export const sessions = sqliteTable("sessions", {
   index("sessions_user_started_idx").on(table.userId, table.startedAt),
 ])
 
-export const settings = sqliteTable("settings", {
+export const settings = pgTable("settings", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id).unique(),
   workDuration: integer("work_duration").default(25),
@@ -58,41 +58,42 @@ export const settings = sqliteTable("settings", {
   timerTheme: text("timer_theme", {
     enum: ["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"]
   }).default("default").notNull(),
-  lofiEnabled: integer("lofi_enabled", { mode: "boolean" }).default(false),
+  lofiEnabled: boolean("lofi_enabled").default(false),
   lofiVolume: integer("lofi_volume").default(50),
-  rainEnabled: integer("rain_enabled", { mode: "boolean" }).default(false),
+  rainEnabled: boolean("rain_enabled").default(false),
   rainVolume: integer("rain_volume").default(50),
-  cafeEnabled: integer("cafe_enabled", { mode: "boolean" }).default(false),
+  cafeEnabled: boolean("cafe_enabled").default(false),
   cafeVolume: integer("cafe_volume").default(50),
-  fireEnabled: integer("fire_enabled", { mode: "boolean" }).default(false),
+  fireEnabled: boolean("fire_enabled").default(false),
   fireVolume: integer("fire_volume").default(50),
   dailyPomodoroGoal: integer("daily_pomodoro_goal").default(8),
   weeklyPomodoroGoal: integer("weekly_pomodoro_goal").default(40),
   alarmSound: text("alarm_sound").default("chime"),
   backgroundId: text("background_id").default("cozy-room"),
   customBackgroundUrl: text("custom_background_url"),
-  autoStartTimer: integer("auto_start_timer", { mode: "boolean" }).default(false),
-  notificationsEnabled: integer("notifications_enabled", { mode: "boolean" }).default(true),
-  notifyWorkComplete: integer("notify_work_complete", { mode: "boolean" }).default(true),
-  notifyBreakComplete: integer("notify_break_complete", { mode: "boolean" }).default(true),
-  notifyIdleReminder: integer("notify_idle_reminder", { mode: "boolean" }).default(true),
+  autoStartTimer: boolean("auto_start_timer").default(false),
+  notificationsEnabled: boolean("notifications_enabled").default(true),
+  notifyWorkComplete: boolean("notify_work_complete").default(true),
+  notifyBreakComplete: boolean("notify_break_complete").default(true),
+  notifyIdleReminder: boolean("notify_idle_reminder").default(true),
   clockFormat: text("clock_format", { enum: ["12h", "24h"] }).default("24h"),
   sessionNoteFrequency: text("session_note_frequency", { enum: ["off", "occasionally", "always"] }).default("occasionally"),
   mascot: text("mascot").default("mario_yoshi"),
-  autoBreathingAfterBreak: integer("auto_breathing_after_break", { mode: "boolean" }).default(false),
+  autoBreathingAfterBreak: boolean("auto_breathing_after_break").default(false),
 })
 
-export const columns = sqliteTable("columns", {
+export const columns = pgTable("columns", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   title: text("title").notNull(),
   position: integer("position").notNull(),
+
   color: text("color"),
 }, (table) => [
   index("columns_user_id_idx").on(table.userId),
 ])
 
-export const dailyStats = sqliteTable("daily_stats", {
+export const dailyStats = pgTable("daily_stats", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   date: text("date").notNull(),
@@ -103,25 +104,25 @@ export const dailyStats = sqliteTable("daily_stats", {
   index("daily_stats_date_idx").on(table.date),
 ])
 
-export const tags = sqliteTable("tags", {
+export const tags = pgTable("tags", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   name: text("name").notNull(),
   color: text("color").notNull(),
 })
 
-export const taskTags = sqliteTable("task_tags", {
+export const taskTags = pgTable("task_tags", {
   taskId: text("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
 }, (table) => [
-  index("task_tags_unique_idx").on(table.taskId, table.tagId),
+  uniqueIndex("task_tags_unique_idx").on(table.taskId, table.tagId),
 ])
 
-export const achievements = sqliteTable("achievements", {
+export const achievements = pgTable("achievements", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   badgeId: text("badge_id").notNull(),
-  unlockedAt: integer("unlocked_at", { mode: "timestamp" }).notNull(),
+  unlockedAt: timestamp("unlocked_at", { withTimezone: true }).notNull(),
 }, (table) => [
   index("achievements_user_id_idx").on(table.userId),
 ])

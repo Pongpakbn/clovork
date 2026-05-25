@@ -14,7 +14,6 @@ export const columnsRouter = router({
   upsertDefault: protectedProcedure.mutation(async ({ ctx }) => {
     const existing = await ctx.db.select().from(columns)
       .where(eq(columns.userId, ctx.user.id))
-      .all()
 
     if (existing.length > 0) return existing
 

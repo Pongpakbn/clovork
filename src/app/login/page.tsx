@@ -3,11 +3,12 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { signIn } from "next-auth/react"
+import { trpc } from "@/lib/trpc"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { trpc } from "@/lib/trpc"
 import { getGuestSessions, clearGuestData, getGuestSoundSettings } from "@/lib/guest-storage"
 import { toast } from "sonner"
 
@@ -17,19 +18,28 @@ export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
 
-  const login = trpc.auth.login.useMutation({
-    onSuccess: async (data) => {
-      // Set httpOnly cookie via server endpoint (prevents XSS token theft)
-      await fetch("/api/auth/cookie", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: data.token }),
-        credentials: "include",
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+    setLoading(true)
+
+    try {
+      const result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
       })
-      utils.auth.me.setData(undefined, data.user)
 
-      // Migrate guest sessions (cookie is now set, credentials: "include" sends it)
+      if (result?.error) {
+        setError("Invalid email or password")
+        return
+      }
+
+      await utils.auth.me.invalidate()
+
+      // Migrate guest sessions (Auth.js cookie is now set)
       const guestSessions = getGuestSessions()
       if (guestSessions.length > 0) {
         try {
@@ -60,16 +70,11 @@ export default function LoginPage() {
       }
 
       router.push("/timer")
-    },
-    onError: (err) => {
-      setError(err.message)
-    },
-  })
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-    login.mutate({ email, password })
+    } catch {
+      setError("Something went wrong. Please try again.")
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -113,8 +118,8 @@ export default function LoginPage() {
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={login.isPending}>
-              {login.isPending ? "Signing in..." : "Sign In"}
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Signing in..." : "Sign In"}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
