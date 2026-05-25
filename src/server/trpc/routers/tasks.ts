@@ -65,9 +65,9 @@ export const tasksRouter = router({
         }
       }
 
-      const column = await ctx.db.select().from(columns)
+      const [column] = await ctx.db.select().from(columns)
         .where(and(eq(columns.id, input.columnId), eq(columns.userId, ctx.user.id)))
-        .get()
+        .limit(1)
       if (!column) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Column not found" })
       }

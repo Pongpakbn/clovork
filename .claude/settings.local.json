@@ -18,7 +18,15 @@
       "Bash(curl -sL http://localhost:1000)",
       "Bash(npx vitest *)",
       "Bash(node_modules/.bin/vitest run *)",
-      "Bash(npm install *)"
+      "Bash(npm install *)",
+      "Bash(npm uninstall *)",
+      "Bash(npx tsx -e ' *)",
+      "Bash(sqlite3 local.db \".tables\")",
+      "Bash(sqlite3 local.db \"SELECT id, email, name, created_at FROM users;\")",
+      "Bash(PGPASSWORD=poromodo psql -h localhost -U poromodo -d poromodo -c 'SELECT id, email, name, created_at FROM users;')",
+      "Bash(docker exec *)",
+      "Bash(npm ls *)",
+      "Bash(ls node_modules/dotenv)"
     ]
   }
 }

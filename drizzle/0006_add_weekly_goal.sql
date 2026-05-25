@@ -1,1 +1,0 @@
-ALTER TABLE `settings` ADD `weekly_pomodoro_goal` integer DEFAULT 40;

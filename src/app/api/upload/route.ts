@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { writeFile, mkdir } from "fs/promises"
 import path from "path"
-import { verifyToken } from "@/server/auth/jwt"
+import { auth } from "@/server/auth/auth"
 
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -46,14 +46,12 @@ function validateMagicBytes(buffer: Buffer, mimeType: string): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get("authorization")
-  const token = authHeader?.replace("Bearer ", "") ?? req.cookies.get("auth_token")?.value
-  const payload = token ? verifyToken(token) : null
-  if (!payload) {
+  const session = await auth()
+  if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  const safeUserId = sanitizeUserId(payload.userId)
+  const safeUserId = sanitizeUserId(session.user.id)
   if (!safeUserId) {
     return NextResponse.json({ error: "Invalid user" }, { status: 400 })
   }

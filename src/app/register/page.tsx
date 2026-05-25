@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { signIn } from "next-auth/react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -13,22 +14,30 @@ import { toast } from "sonner"
 
 export default function RegisterPage() {
   const router = useRouter()
+  const utils = trpc.useUtils()
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
 
   const register = trpc.auth.register.useMutation({
-    onSuccess: async (data) => {
-      // Set httpOnly cookie via server endpoint (prevents XSS token theft)
-      await fetch("/api/auth/cookie", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: data.token }),
-        credentials: "include",
+    onSuccess: async () => {
+      // Sign in via Auth.js (sets session cookie automatically)
+      const result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
       })
 
-      // Migrate guest sessions (cookie is now set, credentials: "include" sends it)
+      if (result?.error) {
+        setError("Account created but sign-in failed. Please log in manually.")
+        router.push("/login")
+        return
+      }
+
+      await utils.auth.me.invalidate()
+
+      // Migrate guest sessions (Auth.js cookie is now set)
       const guestSessions = getGuestSessions()
       if (guestSessions.length > 0) {
         try {

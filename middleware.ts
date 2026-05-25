@@ -1,32 +1,28 @@
 import { NextResponse } from "next/server"
-import type { NextRequest } from "next/server"
-import { verifyToken } from "@/server/auth/jwt"
+import { auth } from "@/server/auth/auth"
 
 const PROTECTED_PATHS = ["/stats", "/settings", "/calendar"]
 const AUTH_PATHS = ["/login", "/register"]
 
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl
-
-  const token = request.cookies.get("auth_token")?.value
-  const payload = token ? verifyToken(token) : null
-  const isAuthenticated = !!payload
+export default auth((req) => {
+  const { pathname } = req.nextUrl
+  const isAuthenticated = !!req.auth
 
   const isProtected = PROTECTED_PATHS.some(p => pathname.startsWith(p))
   const isAuthPath = AUTH_PATHS.some(p => pathname.startsWith(p))
 
   if (isProtected && !isAuthenticated) {
-    const loginUrl = new URL("/login", request.url)
+    const loginUrl = new URL("/login", req.url)
     loginUrl.searchParams.set("redirect", pathname)
     return NextResponse.redirect(loginUrl)
   }
 
   if (isAuthPath && isAuthenticated) {
-    return NextResponse.redirect(new URL("/timer", request.url))
+    return NextResponse.redirect(new URL("/timer", req.url))
   }
 
   return NextResponse.next()
-}
+})
 
 export const config = {
   matcher: [

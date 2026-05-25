@@ -3,11 +3,8 @@ import { eq, and, gte, sql } from "drizzle-orm"
 import { router, protectedProcedure } from "../context"
 import { achievements, dailyStats, sessions } from "@/server/db/schema"
 
-// Helper: compute local hour from stored UTC Unix epoch timestamp
-// SQLite stores timestamps as Unix epochs; strftime('%H', ...) on epoch requires 'unixepoch' modifier
-// but for local time we need to offset by the server's timezone offset.
-// Using datetime(epoch, 'unixepoch', 'localtime') converts to local time first.
-const localHour = sql`cast(strftime('%H', datetime(${sessions.completedAt}, 'unixepoch', 'localtime')) as integer)`
+// Helper: compute local hour from stored timestamptz
+const localHour = sql`extract(hour from ${sessions.completedAt} at time zone current_setting('TIMEZONE'))`
 
 export const BADGES = [
   { id: "first_pomodoro",    name: "First Step",         description: "Complete your first pomodoro",  icon: "🌱" },
@@ -34,9 +31,9 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
   const [
     unlockedRows,
     recentStats,
-    totalWorkCount,
-    earlyBirdSession,
-    nightOwlSession,
+    totalWorkRows,
+    earlyBirdRows,
+    nightOwlRows,
   ] = await Promise.all([
     // Already unlocked badges
     db.select({ badgeId: achievements.badgeId }).from(achievements)
@@ -50,7 +47,7 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
     // Total completed work sessions count
     db.select({ count: sql<number>`count(*)` }).from(sessions)
       .where(and(eq(sessions.userId, userId), eq(sessions.type, "work"), eq(sessions.completed, true)))
-      .get(),
+      .limit(1),
 
     // Any session completed before 7 AM (local time)
     db.select({ id: sessions.id }).from(sessions)
@@ -58,7 +55,7 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
         eq(sessions.userId, userId),
         eq(sessions.completed, true),
         sql`${localHour} < 7`,
-      )).get(),
+      )).limit(1),
 
     // Any session completed after 11 PM (local time)
     db.select({ id: sessions.id }).from(sessions)
@@ -66,11 +63,11 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
         eq(sessions.userId, userId),
         eq(sessions.completed, true),
         sql`${localHour} >= 23`,
-      )).get(),
+      )).limit(1),
   ])
 
   const unlocked = new Set(unlockedRows.map(r => r.badgeId))
-  const totalAllTimePomodoros = totalWorkCount?.count ?? 0
+  const totalAllTimePomodoros = totalWorkRows[0]?.count ?? 0
   const sessionDates = new Set(recentStats.filter(s => s.totalPomodoros > 0).map(s => s.date))
   const { computeStreak } = await import("@/server/lib/streak")
   const { streak } = computeStreak(sessionDates)
@@ -81,8 +78,8 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
   if (!unlocked.has("streak_7")           && streak >= 7)                   toUnlock.push("streak_7")
   if (!unlocked.has("streak_30")          && streak >= 30)                  toUnlock.push("streak_30")
   if (!unlocked.has("hundred_pomodoros")  && totalAllTimePomodoros >= 100)  toUnlock.push("hundred_pomodoros")
-  if (!unlocked.has("early_bird")         && !!earlyBirdSession)            toUnlock.push("early_bird")
-  if (!unlocked.has("night_owl")          && !!nightOwlSession)             toUnlock.push("night_owl")
+  if (!unlocked.has("early_bird")         && !!earlyBirdRows[0])            toUnlock.push("early_bird")
+  if (!unlocked.has("night_owl")          && !!nightOwlRows[0])             toUnlock.push("night_owl")
 
   if (toUnlock.length === 0) return toUnlock
 

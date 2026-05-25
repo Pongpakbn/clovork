@@ -10,9 +10,9 @@ export const statsRouter = router({
   getToday: protectedProcedure.query(async ({ ctx }) => {
     const today = getLocalDateStr()
     const statId = `${ctx.user.id}_${today}`
-    const existing = await ctx.db.select().from(dailyStats)
+    const [existing] = await ctx.db.select().from(dailyStats)
       .where(and(eq(dailyStats.id, statId), eq(dailyStats.userId, ctx.user.id)))
-      .get()
+      .limit(1)
     return existing ?? {
       id: statId,
       userId: ctx.user.id,

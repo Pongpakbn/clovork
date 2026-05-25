@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { initTRPC } from "@trpc/server"
 
 const { mockDb } = vi.hoisted(() => {
-  // Build a thenable chain so `where` supports both await and .get()
+  // Build a thenable chain so `where` supports both await and .limit(1)
   function createThenableChain() {
     const chain: any = {}
-    chain.get = vi.fn().mockResolvedValue(undefined)
+    chain.limit = vi.fn().mockResolvedValue([])
     chain.where = vi.fn().mockImplementation(() => {
       // Make the returned value both thenable and chainable
       const result: any = {
-        get: chain.get,
+        limit: chain.limit,
         then: (resolve: any, reject?: any) => Promise.resolve([]).then(resolve, reject),
       }
       return result
@@ -80,7 +80,7 @@ describe("achievementsRouter.list", () => {
     vi.clearAllMocks()
     // Restore the chainable where implementation
     mockDb.__chain.where.mockImplementation(() => ({
-      get: mockDb.__chain.get,
+      limit: mockDb.__chain.limit,
       then: (resolve: any) => Promise.resolve([]).then(resolve),
     }))
   })
@@ -97,7 +97,7 @@ describe("achievementsRouter.list", () => {
 
   it("marks unlocked badges correctly", async () => {
     mockDb.__chain.where.mockImplementation(() => ({
-      get: mockDb.__chain.get,
+      limit: mockDb.__chain.limit,
       then: (resolve: any) => Promise.resolve([
         { badgeId: "first_pomodoro", unlockedAt: new Date() },
       ]).then(resolve),
@@ -115,18 +115,18 @@ describe("achievementsRouter.check", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockDb.__chain.where.mockImplementation(() => ({
-      get: mockDb.__chain.get,
+      limit: mockDb.__chain.limit,
       then: (resolve: any) => Promise.resolve([]).then(resolve),
     }))
-    mockDb.__chain.get.mockResolvedValue(undefined)
+    mockDb.__chain.limit.mockResolvedValue([])
   })
 
   it("unlocks first_pomodoro when user has 1+ completed work sessions", async () => {
-    // .get() is called 3 times: totalWorkCount, earlyBirdSession, nightOwlSession
-    mockDb.__chain.get
-      .mockResolvedValueOnce({ count: 1 })   // totalWorkCount
-      .mockResolvedValueOnce(undefined)       // earlyBirdSession
-      .mockResolvedValueOnce(undefined)       // nightOwlSession
+    // .limit(1) is called 3 times: totalWorkRows, earlyBirdRows, nightOwlRows
+    mockDb.__chain.limit
+      .mockResolvedValueOnce([{ count: 1 }])   // totalWorkRows
+      .mockResolvedValueOnce([])                 // earlyBirdRows
+      .mockResolvedValueOnce([])                 // nightOwlRows
 
     const caller = createCaller()
     const result = await caller.achievements.check()
@@ -135,10 +135,10 @@ describe("achievementsRouter.check", () => {
   })
 
   it("returns empty array when no new achievements", async () => {
-    mockDb.__chain.get
-      .mockResolvedValueOnce({ count: 0 })   // totalWorkCount
-      .mockResolvedValueOnce(undefined)       // earlyBirdSession
-      .mockResolvedValueOnce(undefined)       // nightOwlSession
+    mockDb.__chain.limit
+      .mockResolvedValueOnce([{ count: 0 }])   // totalWorkRows
+      .mockResolvedValueOnce([])                 // earlyBirdRows
+      .mockResolvedValueOnce([])                 // nightOwlRows
 
     const caller = createCaller()
     const result = await caller.achievements.check()
@@ -148,17 +148,17 @@ describe("achievementsRouter.check", () => {
   it("does not re-unlock already unlocked badges", async () => {
     let callCount = 0
     mockDb.__chain.where.mockImplementation(() => ({
-      get: mockDb.__chain.get,
+      limit: mockDb.__chain.limit,
       then: (resolve: any) => {
         callCount++
         if (callCount === 1) return Promise.resolve([{ badgeId: "first_pomodoro" }]).then(resolve)
         return Promise.resolve([]).then(resolve)
       },
     }))
-    mockDb.__chain.get
-      .mockResolvedValueOnce({ count: 5 })   // totalWorkCount
-      .mockResolvedValueOnce(undefined)       // earlyBirdSession
-      .mockResolvedValueOnce(undefined)       // nightOwlSession
+    mockDb.__chain.limit
+      .mockResolvedValueOnce([{ count: 5 }])   // totalWorkRows
+      .mockResolvedValueOnce([])                 // earlyBirdRows
+      .mockResolvedValueOnce([])                 // nightOwlRows
 
     const caller = createCaller()
     const result = await caller.achievements.check()

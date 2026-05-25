@@ -6,6 +6,7 @@ import { trpc } from "@/lib/trpc"
 import { createContext, useContext } from "react"
 import { clearTimerState } from "@/lib/timer-persistence"
 import { useQueryClient } from "@tanstack/react-query"
+import { signOut } from "next-auth/react"
 
 interface User {
   id: string
@@ -112,11 +113,11 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isError])
 
-  const logout = () => {
+  const logout = async () => {
     // Clear all cached tRPC/react-query data
     queryClient.clear()
-    // Clear httpOnly auth cookie
-    document.cookie = "auth_token=; path=/; max-age=0; SameSite=Strict"
+    // Sign out via Auth.js (clears session cookie)
+    await signOut({ redirect: false })
     // Clear timer persistence
     clearTimerState()
     router.push("/login")

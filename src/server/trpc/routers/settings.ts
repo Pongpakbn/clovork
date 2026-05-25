@@ -7,9 +7,9 @@ import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
 
 export const settingsRouter = router({
   get: protectedProcedure.query(async ({ ctx }) => {
-    const existing = await ctx.db.select().from(settings)
+    const [existing] = await ctx.db.select().from(settings)
       .where(eq(settings.userId, ctx.user.id))
-      .get()
+      .limit(1)
 
     if (existing) return existing
 
@@ -21,7 +21,7 @@ export const settingsRouter = router({
     await ctx.db.insert(settings).values(defaults).onConflictDoNothing()
     return (await ctx.db.select().from(settings)
       .where(eq(settings.userId, ctx.user.id))
-      .get()) ?? defaults
+      .limit(1))[0] ?? defaults
   }),
 
   update: protectedProcedure
