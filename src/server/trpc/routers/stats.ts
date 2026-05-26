@@ -1,6 +1,5 @@
 import { z } from "zod"
 import { eq, gte, and, lte, sql } from "drizzle-orm"
-import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { dailyStats, sessions, tags } from "@/server/db/schema"
 import { computeStreak } from "@/server/lib/streak"
@@ -28,10 +27,12 @@ export const statsRouter = router({
     weekAgo.setDate(weekAgo.getDate() - 6)
     weekAgo.setHours(0, 0, 0, 0)
 
+    const todayStr = getLocalDateStr(today)
     const stats = await ctx.db.select().from(dailyStats)
       .where(and(
         eq(dailyStats.userId, ctx.user.id),
-        gte(dailyStats.date, getLocalDateStr(weekAgo))
+        gte(dailyStats.date, getLocalDateStr(weekAgo)),
+        lte(dailyStats.date, todayStr)
       ))
       .orderBy(dailyStats.date)
 
@@ -59,13 +60,15 @@ export const statsRouter = router({
     sixtyDaysAgo.setHours(0, 0, 0, 0)
     const sixtyDaysAgoStr = getLocalDateStr(sixtyDaysAgo)
 
+    const todayStr = getLocalDateStr(new Date())
     const rows = await ctx.db.select({
       date: dailyStats.date,
       totalPomodoros: dailyStats.totalPomodoros,
     }).from(dailyStats)
       .where(and(
         eq(dailyStats.userId, ctx.user.id),
-        gte(dailyStats.date, sixtyDaysAgoStr)
+        gte(dailyStats.date, sixtyDaysAgoStr),
+        lte(dailyStats.date, todayStr)
       ))
       .orderBy(dailyStats.date)
 
@@ -75,23 +78,22 @@ export const statsRouter = router({
   }),
 
   getMonth: protectedProcedure
-    .input(z.object({ year: z.number().optional(), month: z.number().optional() }))
+    .input(z.object({ year: z.number().optional(), month: z.number().min(0).max(11).optional() }))
     .query(async ({ ctx, input }) => {
       const now = new Date()
       const year = input.year ?? now.getFullYear()
       const month = input.month ?? now.getMonth() // 0-indexed
-      if (month < 0 || month > 11) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Month must be 0-11" })
-      }
 
       const startDate = new Date(year, month, 1)
       const lastDay = new Date(year, month + 1, 0)
       const startDateStr = getLocalDateStr(startDate)
+      const endDateStr = getLocalDateStr(lastDay)
 
       const rows = await ctx.db.select().from(dailyStats)
         .where(and(
           eq(dailyStats.userId, ctx.user.id),
-          gte(dailyStats.date, startDateStr)
+          gte(dailyStats.date, startDateStr),
+          lte(dailyStats.date, endDateStr)
         ))
 
       const byDate = new Map(rows.map(r => [r.date, r]))
@@ -169,25 +171,22 @@ export const statsRouter = router({
       ? rows.reduce((best, r) => r.totalPomodoros > best.totalPomodoros ? r : best, rows[0])
       : null
 
-    // Best hour from sessions
-    const sessionHourCounts: Record<number, number> = {}
-    const weekSessions = await ctx.db.select({ startedAt: sessions.startedAt, type: sessions.type })
-      .from(sessions)
+    // Best hour from sessions — aggregated at DB level
+    const peakRows = await ctx.db.select({
+      hour: sql<number>`extract(hour from ${sessions.startedAt} at time zone current_setting('TIMEZONE'))`.as("hour"),
+      count: sql<number>`count(*)`.as("count"),
+    }).from(sessions)
       .where(and(
         eq(sessions.userId, ctx.user.id),
         eq(sessions.completed, true),
+        eq(sessions.type, "work"),
         gte(sessions.startedAt, weekAgo)
       ))
-    for (const s of weekSessions) {
-      if (s.type === "work") {
-        const h = new Date(s.startedAt).getHours()
-        sessionHourCounts[h] = (sessionHourCounts[h] ?? 0) + 1
-      }
-    }
-    const peakHour = Object.entries(sessionHourCounts)
-      .sort((a, b) => b[1] - a[1])[0]
-    const peakHourLabel = peakHour
-      ? `${peakHour[0].padStart(2, "0")}:00 - ${(parseInt(peakHour[0]) + 1).toString().padStart(2, "0")}:00`
+      .groupBy(sql`extract(hour from ${sessions.startedAt} at time zone current_setting('TIMEZONE'))`)
+      .orderBy(sql`count(*) desc`)
+      .limit(1)
+    const peakHourLabel = peakRows[0]
+      ? `${String(peakRows[0].hour).padStart(2, "0")}:00 - ${String(peakRows[0].hour + 1).padStart(2, "0")}:00`
       : null
 
     // Previous week comparison
@@ -239,42 +238,38 @@ export const statsRouter = router({
     weekAgo.setDate(weekAgo.getDate() - 6)
     weekAgo.setHours(0, 0, 0, 0)
 
-    const rows = await ctx.db.select({
-      tagId: sessions.tagId,
-      tagName: tags.name,
-      tagColor: tags.color,
-      durationMinutes: sessions.durationMinutes,
-    }).from(sessions)
-      .leftJoin(tags, eq(sessions.tagId, tags.id))
-      .where(and(
-        eq(sessions.userId, ctx.user.id),
-        eq(sessions.completed, true),
-        eq(sessions.type, "work"),
-        gte(sessions.startedAt, weekAgo),
-      ))
+    const conditions = and(
+      eq(sessions.userId, ctx.user.id),
+      eq(sessions.completed, true),
+      eq(sessions.type, "work"),
+      gte(sessions.startedAt, weekAgo),
+    )
 
-    const grouped = new Map<string, { name: string; color: string; minutes: number }>()
-    let untaggedMinutes = 0
+    const [taggedRows, untaggedRows] = await Promise.all([
+      ctx.db.select({
+        tagId: tags.id,
+        tagName: tags.name,
+        tagColor: tags.color,
+        totalMinutes: sql<number>`sum(${sessions.durationMinutes})`,
+      }).from(sessions)
+        .innerJoin(tags, eq(sessions.tagId, tags.id))
+        .where(conditions)
+        .groupBy(tags.id, tags.name, tags.color),
 
-    for (const row of rows) {
-      if (row.tagId && row.tagName) {
-        const existing = grouped.get(row.tagId)
-        if (existing) {
-          existing.minutes += row.durationMinutes
-        } else {
-          grouped.set(row.tagId, { name: row.tagName, color: row.tagColor ?? "#888", minutes: row.durationMinutes })
-        }
-      } else {
-        untaggedMinutes += row.durationMinutes
-      }
-    }
+      ctx.db.select({
+        totalMinutes: sql<number>`coalesce(sum(${sessions.durationMinutes}), 0)`,
+      }).from(sessions)
+        .where(and(conditions, sql`${sessions.tagId} is null`)),
+    ])
 
-    const result: { tagId: string | null; name: string; color: string; minutes: number }[] = Array.from(grouped.entries()).map(([id, data]) => ({
-      tagId: id,
-      ...data,
+    const result: { tagId: string | null; name: string; color: string; minutes: number }[] = taggedRows.map(r => ({
+      tagId: r.tagId,
+      name: r.tagName,
+      color: r.tagColor ?? "#888",
+      minutes: r.totalMinutes,
     }))
-    if (untaggedMinutes > 0) {
-      result.push({ tagId: null, name: "Untagged", color: "#9ca3af", minutes: untaggedMinutes })
+    if (untaggedRows[0]?.totalMinutes > 0) {
+      result.push({ tagId: null, name: "Untagged", color: "#9ca3af", minutes: untaggedRows[0].totalMinutes })
     }
     return result
   }),

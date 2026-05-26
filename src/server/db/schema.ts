@@ -1,4 +1,4 @@
-import { pgTable, text, varchar, integer, boolean, timestamp, doublePrecision, index, uniqueIndex } from "drizzle-orm/pg-core"
+import { pgTable, text, integer, boolean, timestamp, doublePrecision, index, uniqueIndex } from "drizzle-orm/pg-core"
 import { relations } from "drizzle-orm"
 
 export const users = pgTable("users", {
@@ -109,7 +109,9 @@ export const tags = pgTable("tags", {
   userId: text("user_id").notNull().references(() => users.id),
   name: text("name").notNull(),
   color: text("color").notNull(),
-})
+}, (table) => [
+  index("tags_user_id_idx").on(table.userId),
+])
 
 export const taskTags = pgTable("task_tags", {
   taskId: text("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
@@ -125,6 +127,7 @@ export const achievements = pgTable("achievements", {
   unlockedAt: timestamp("unlocked_at", { withTimezone: true }).notNull(),
 }, (table) => [
   index("achievements_user_id_idx").on(table.userId),
+  uniqueIndex("achievements_user_badge_idx").on(table.userId, table.badgeId),
 ])
 
 export const taskTagsRelations = relations(taskTags, ({ one }) => ({

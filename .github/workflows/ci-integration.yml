@@ -1,0 +1,59 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Unit tests
+        run: npx vitest run
+        env:
+          # Integration tests will skip — this is expected
+          # Skipped count is NOT a failure
+
+  integration:
+    runs-on: ubuntu-latest
+    # Only runs when unit tests pass
+    needs: unit
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: poromodo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Push schema
+        run: npx drizzle-kit push
+        env:
+          DATABASE_URL: postgres://test:REDACTED@localhost:5432/poromodo_test
+      - name: Integration tests
+        run: npx vitest run --testNamePattern integration
+        env:
+          DATABASE_URL_TEST: postgres://test:REDACTED@localhost:5432/poromodo_test

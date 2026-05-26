@@ -44,11 +44,13 @@ export function BreathingExercise({
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const totalCyclesRef = useRef(defaultCycles)
   const onCompleteRef = useRef(onComplete)
+  const secondsLeftRef = useRef(0)
+  const phaseRef = useRef<BreathPhase>("idle")
+  const cycleRef = useRef(1)
+  const unmountedRef = useRef(false)
+  const runPhaseRef = useRef<((phaseIndex: number, cycleNum: number, startSeconds?: number) => void) | undefined>(undefined)
 
   const currentPhaseDef = PHASES.find(p => p.phase === phase)
-  const progress = currentPhaseDef && secondsLeft < currentPhaseDef.seconds
-    ? (currentPhaseDef.seconds - secondsLeft) / currentPhaseDef.seconds
-    : 0
 
   // Keep refs in sync with props
   useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
@@ -61,51 +63,61 @@ export function BreathingExercise({
   }, [])
 
   const runPhase = useCallback((phaseIndex: number, cycleNum: number, startSeconds?: number) => {
+    if (unmountedRef.current) return
+    // Guard: clear any leftover interval before starting a new one
+    if (intervalRef.current) clearBreathing()
     const def = PHASES[phaseIndex]
-    const initialSeconds = startSeconds ?? def.seconds
+    let seconds = startSeconds ?? def.seconds
+    phaseRef.current = def.phase
     setPhase(def.phase)
-    setSecondsLeft(initialSeconds)
-    const initialProg = (def.seconds - initialSeconds) / def.seconds
+    secondsLeftRef.current = seconds
+    setSecondsLeft(seconds)
+    const initialProg = (def.seconds - seconds) / def.seconds
     setScale(scaleForPhase(def.phase, initialProg))
 
-    clearBreathing()
     intervalRef.current = setInterval(() => {
-      setSecondsLeft(prev => {
-        const newVal = prev - 1
-        const prog = (def.seconds - newVal) / def.seconds
-        setScale(scaleForPhase(def.phase, prog))
+      if (unmountedRef.current) { clearBreathing(); return }
+      seconds -= 1
+      const prog = (def.seconds - seconds) / def.seconds
+      setScale(scaleForPhase(def.phase, prog))
+      secondsLeftRef.current = seconds
+      setSecondsLeft(seconds)
 
-        if (newVal <= 0) {
-          clearBreathing()
-          const nextPhaseIndex = phaseIndex + 1
-          if (nextPhaseIndex < PHASES.length) {
-            runPhase(nextPhaseIndex, cycleNum)
+      if (seconds <= 0) {
+        clearBreathing()
+        const nextPhaseIndex = phaseIndex + 1
+        if (nextPhaseIndex < PHASES.length) {
+          runPhaseRef.current?.(nextPhaseIndex, cycleNum)
+        } else {
+          // Cycle complete
+          if (cycleNum >= totalCyclesRef.current) {
+            phaseRef.current = "idle"
+            setPhase("idle")
+            setScale(0)
+            cycleRef.current = 1
+            setCycle(1)
+            setIsPaused(false)
+            playAlarm("gong").catch((err) => console.error("[breathing] Audio playback failed:", err))
+            toast.success("Breathing exercise complete! Feel refreshed.")
+            onCompleteRef.current?.()
           } else {
-            // Cycle complete
-            if (cycleNum >= totalCyclesRef.current) {
-              // All done
-              setPhase("idle")
-              setScale(0)
-              setCycle(1)
-              setIsPaused(false)
-              playAlarm("gong").catch(() => {})
-              toast.success("Breathing exercise complete! Feel refreshed.")
-              setTimeout(() => onCompleteRef.current?.(), 0)
-            } else {
-              setCycle(c => c + 1)
-              runPhase(0, cycleNum + 1)
-            }
+            setCycle(c => {
+              cycleRef.current = c + 1
+              return c + 1
+            })
+            runPhaseRef.current?.(0, cycleNum + 1)
           }
-          return 0
         }
-        return newVal
-      })
+      }
     }, 1000)
   }, [clearBreathing])
+
+  useEffect(() => { runPhaseRef.current = runPhase }, [runPhase])
 
   const start = () => {
     totalCyclesRef.current = defaultCycles
     setTotalCycles(defaultCycles)
+    cycleRef.current = 1
     setCycle(1)
     setIsPaused(false)
     runPhase(0, 1)
@@ -118,26 +130,30 @@ export function BreathingExercise({
 
   const resume = () => {
     setIsPaused(false)
-    const phaseIndex = PHASES.findIndex(p => p.phase === phase)
+    const phaseIndex = PHASES.findIndex(p => p.phase === phaseRef.current)
     if (phaseIndex >= 0) {
-      runPhase(phaseIndex, cycle, secondsLeft)
+      runPhase(phaseIndex, cycleRef.current, secondsLeftRef.current)
     }
   }
 
   const reset = () => {
     clearBreathing()
+    phaseRef.current = "idle"
     setPhase("idle")
+    secondsLeftRef.current = 0
     setSecondsLeft(0)
     setScale(0)
+    cycleRef.current = 1
     setCycle(1)
     setIsPaused(false)
   }
 
   useEffect(() => {
-    return clearBreathing
+    return () => {
+      unmountedRef.current = true
+      clearBreathing()
+    }
   }, [clearBreathing])
-
-  const isActive = phase !== "idle" && !isPaused
 
   return (
     <div className="flex flex-col items-center gap-6">

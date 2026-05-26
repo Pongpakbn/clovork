@@ -4,6 +4,10 @@ import { auth } from "@/server/auth/auth"
 const PROTECTED_PATHS = ["/stats", "/settings", "/calendar"]
 const AUTH_PATHS = ["/login", "/register"]
 
+function isSafeRedirect(path: string): boolean {
+  return path.startsWith("/") && !path.startsWith("//")
+}
+
 export default auth((req) => {
   const { pathname } = req.nextUrl
   const isAuthenticated = !!req.auth
@@ -18,7 +22,9 @@ export default auth((req) => {
   }
 
   if (isAuthPath && isAuthenticated) {
-    return NextResponse.redirect(new URL("/timer", req.url))
+    const redirect = req.nextUrl.searchParams.get("redirect")
+    const safeRedirect = redirect && isSafeRedirect(redirect) ? redirect : "/timer"
+    return NextResponse.redirect(new URL(safeRedirect, req.url))
   }
 
   return NextResponse.next()

@@ -12,8 +12,8 @@ export function useSettings() {
   const utils = trpc.useUtils()
   const updateSettings = trpc.settings.update.useMutation({
     onSuccess: (data) => {
-      if (data?.[0]) {
-        utils.settings.get.setData(undefined, data[0])
+      if (data) {
+        utils.settings.get.setData(undefined, data)
       }
       utils.settings.get.invalidate()
     },

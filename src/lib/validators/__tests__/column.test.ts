@@ -34,6 +34,43 @@ describe("createColumnSchema", () => {
     const result = createColumnSchema.safeParse({ title: "A" })
     expect(result.success).toBe(false)
   })
+
+  it("rejects title over 50 chars", () => {
+    const result = createColumnSchema.safeParse({
+      id: "col_1",
+      title: "x".repeat(51),
+      position: 0,
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects invalid hex color", () => {
+    const result = createColumnSchema.safeParse({
+      id: "col_1",
+      title: "Test",
+      position: 0,
+      color: "red",
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects negative position", () => {
+    const result = createColumnSchema.safeParse({
+      id: "col_1",
+      title: "Test",
+      position: -1,
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects id over 50 chars", () => {
+    const result = createColumnSchema.safeParse({
+      id: "x".repeat(51),
+      title: "Test",
+      position: 0,
+    })
+    expect(result.success).toBe(false)
+  })
 })
 
 describe("updateColumnSchema", () => {
@@ -64,6 +101,30 @@ describe("updateColumnSchema", () => {
     const result = updateColumnSchema.safeParse({
       id: "col_1",
       title: "",
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects invalid hex color", () => {
+    const result = updateColumnSchema.safeParse({
+      id: "col_1",
+      color: "#gggggg",
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects title over 50 chars", () => {
+    const result = updateColumnSchema.safeParse({
+      id: "col_1",
+      title: "x".repeat(51),
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects negative position", () => {
+    const result = updateColumnSchema.safeParse({
+      id: "col_1",
+      position: -1,
     })
     expect(result.success).toBe(false)
   })

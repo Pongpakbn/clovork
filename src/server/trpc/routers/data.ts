@@ -4,8 +4,13 @@ import { nanoid } from "nanoid"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { tasks, sessions, columns, tags, taskTags, dailyStats, settings, achievements } from "@/server/db/schema"
+import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
+import { auditLog } from "@/server/lib/audit-log"
 
 const CURRENT_IMPORT_VERSION = 1
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Invalid hex color")
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (expected YYYY-MM-DD)")
 
 // Strict schemas for imported entities
 const importColumnSchema = z.object({
@@ -17,8 +22,8 @@ const importColumnSchema = z.object({
 
 const importTagSchema = z.object({
   id: z.string(),
-  name: z.string().min(1).max(50),
-  color: z.string().min(1),
+  name: z.string().min(1).max(20),
+  color: hexColor,
 })
 
 const importTaskSchema = z.object({
@@ -29,9 +34,9 @@ const importTaskSchema = z.object({
   position: z.number(),
   pomodorosEstimate: z.number().nullable().optional(),
   pomodorosCompleted: z.number().nullable().optional(),
-  dueDate: z.string().nullable().optional(),
+  dueDate: dateStr.nullable().optional(),
   recurrence: z.enum(["none", "daily", "weekly"]).optional(),
-  createdAt: z.string(),
+  createdAt: z.string().datetime({ offset: true }),
 })
 
 const importTaskTagSchema = z.object({
@@ -43,26 +48,26 @@ const importSessionSchema = z.object({
   id: z.string().optional(),
   taskId: z.string().nullable().optional(),
   type: z.enum(["work", "short_break", "long_break"]),
-  durationMinutes: z.number(),
-  startedAt: z.string(),
-  completedAt: z.string().nullable().optional(),
+  durationMinutes: z.number().min(1).max(120),
+  startedAt: z.string().datetime({ offset: true }),
+  completedAt: z.string().datetime({ offset: true }).nullable().optional(),
   completed: z.boolean().optional(),
 })
 
 const importDailyStatSchema = z.object({
-  date: z.string(),
-  totalPomodoros: z.number(),
-  totalWorkMinutes: z.number(),
+  date: dateStr,
+  totalPomodoros: z.number().min(0),
+  totalWorkMinutes: z.number().min(0),
 })
 
 const importSchema = z.object({
   version: z.number(),
-  tasks: z.array(importTaskSchema),
-  columns: z.array(importColumnSchema).optional(),
-  tags: z.array(importTagSchema).optional(),
-  taskTags: z.array(importTaskTagSchema).optional(),
-  sessions: z.array(importSessionSchema).optional(),
-  dailyStats: z.array(importDailyStatSchema).optional(),
+  tasks: z.array(importTaskSchema).max(500),
+  columns: z.array(importColumnSchema).max(100).optional(),
+  tags: z.array(importTagSchema).max(200).optional(),
+  taskTags: z.array(importTaskTagSchema).max(1000).optional(),
+  sessions: z.array(importSessionSchema).max(1000).optional(),
+  dailyStats: z.array(importDailyStatSchema).max(500).optional(),
 })
 
 export const dataRouter = router({
@@ -99,6 +104,12 @@ export const dataRouter = router({
       data: z.string().max(10_000_000, "Import data too large (max 10MB)"),
     }))
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.DATA_IMPORT, `data:import:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "data_import", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       let raw: unknown
       try {
         raw = JSON.parse(input.data)
@@ -123,104 +134,109 @@ export const dataRouter = router({
       }
       const parsed = validation.data
       const userId = ctx.user.id
-      const idMap = new Map<string, string>()
 
-      // Columns — bulk insert
-      if (parsed.columns?.length) {
-        const values = parsed.columns.map(col => {
-          const newId = nanoid()
-          idMap.set(col.id, newId)
-          return { id: newId, userId, title: col.title, position: col.position, color: col.color ?? null }
-        })
-        await ctx.db.insert(columns).values(values).onConflictDoNothing()
-      }
+      const result = await ctx.db.transaction(async (tx) => {
+        const idMap = new Map<string, string>()
 
-      // Tags — bulk insert
-      if (parsed.tags?.length) {
-        const values = parsed.tags.map(tag => {
-          const newId = nanoid()
-          idMap.set(tag.id, newId)
-          return { id: newId, userId, name: tag.name, color: tag.color }
-        })
-        await ctx.db.insert(tags).values(values).onConflictDoNothing()
-      }
-
-      // Tasks — bulk insert
-      if (parsed.tasks.length) {
-        const now = new Date()
-        const values = parsed.tasks.map(task => {
-          const newId = nanoid()
-          idMap.set(task.id, newId)
-          return {
-            id: newId,
-            userId,
-            title: task.title,
-            description: task.description ?? null,
-            columnId: idMap.get(task.columnId) ?? task.columnId,
-            position: task.position,
-            pomodorosEstimate: task.pomodorosEstimate ?? 1,
-            pomodorosCompleted: task.pomodorosCompleted ?? 0,
-            dueDate: task.dueDate ?? null,
-            recurrence: task.recurrence ?? "none",
-            createdAt: new Date(task.createdAt),
-            updatedAt: now,
-          }
-        })
-        await ctx.db.insert(tasks).values(values).onConflictDoNothing()
-      }
-
-      // Task tags — bulk insert (count skipped)
-      let skippedTaskTags = 0
-      if (parsed.taskTags?.length) {
-        const valid: { taskId: string; tagId: string }[] = []
-        for (const tt of parsed.taskTags) {
-          const taskId = idMap.get(tt.taskId)
-          const tagId = idMap.get(tt.tagId)
-          if (taskId && tagId) {
-            valid.push({ taskId, tagId })
-          } else {
-            skippedTaskTags++
-          }
-        }
-        if (valid.length) {
-          await ctx.db.insert(taskTags).values(valid).onConflictDoNothing()
-        }
-      }
-
-      // Sessions — bulk insert
-      if (parsed.sessions?.length) {
-        const values = parsed.sessions.map(session => ({
-          id: nanoid(),
-          userId,
-          taskId: session.taskId ? (idMap.get(session.taskId) ?? null) : null,
-          type: session.type,
-          durationMinutes: session.durationMinutes,
-          startedAt: new Date(session.startedAt),
-          completedAt: session.completedAt ? new Date(session.completedAt) : null,
-          completed: session.completed ?? false,
-        }))
-        await ctx.db.insert(sessions).values(values).onConflictDoNothing()
-      }
-
-      // Daily stats — bulk insert with conflict merge
-      if (parsed.dailyStats?.length) {
-        const values = parsed.dailyStats.map(stat => ({
-          id: `${userId}_${stat.date}`,
-          userId,
-          date: stat.date,
-          totalPomodoros: stat.totalPomodoros,
-          totalWorkMinutes: stat.totalWorkMinutes,
-        }))
-        await ctx.db.insert(dailyStats).values(values)
-          .onConflictDoUpdate({
-            target: dailyStats.id,
-            set: {
-              totalPomodoros: sql`MAX(${dailyStats.totalPomodoros}, excluded.total_pomodoros)`,
-              totalWorkMinutes: sql`MAX(${dailyStats.totalWorkMinutes}, excluded.total_work_minutes)`,
-            },
+        // Columns — bulk insert
+        if (parsed.columns?.length) {
+          const values = parsed.columns.map(col => {
+            const newId = nanoid()
+            idMap.set(col.id, newId)
+            return { id: newId, userId, title: col.title, position: col.position, color: col.color ?? null }
           })
-      }
+          await tx.insert(columns).values(values)
+        }
 
-      return { success: true, imported: { tasks: parsed.tasks.length, sessions: parsed.sessions?.length ?? 0, skippedTaskTags } }
+        // Tags — bulk insert
+        if (parsed.tags?.length) {
+          const values = parsed.tags.map(tag => {
+            const newId = nanoid()
+            idMap.set(tag.id, newId)
+            return { id: newId, userId, name: tag.name, color: tag.color }
+          })
+          await tx.insert(tags).values(values)
+        }
+
+        // Tasks — bulk insert
+        if (parsed.tasks.length) {
+          const now = new Date()
+          const values = parsed.tasks.map(task => {
+            const newId = nanoid()
+            idMap.set(task.id, newId)
+            return {
+              id: newId,
+              userId,
+              title: task.title,
+              description: task.description ?? null,
+              columnId: idMap.get(task.columnId) ?? task.columnId,
+              position: task.position,
+              pomodorosEstimate: task.pomodorosEstimate ?? 1,
+              pomodorosCompleted: task.pomodorosCompleted ?? 0,
+              dueDate: task.dueDate ?? null,
+              recurrence: task.recurrence ?? "none",
+              createdAt: new Date(task.createdAt),
+              updatedAt: now,
+            }
+          })
+          await tx.insert(tasks).values(values)
+        }
+
+        // Task tags — bulk insert (count skipped)
+        let skippedTaskTags = 0
+        if (parsed.taskTags?.length) {
+          const valid: { taskId: string; tagId: string }[] = []
+          for (const tt of parsed.taskTags) {
+            const taskId = idMap.get(tt.taskId)
+            const tagId = idMap.get(tt.tagId)
+            if (taskId && tagId) {
+              valid.push({ taskId, tagId })
+            } else {
+              skippedTaskTags++
+            }
+          }
+          if (valid.length) {
+            await tx.insert(taskTags).values(valid)
+          }
+        }
+
+        // Sessions — bulk insert
+        if (parsed.sessions?.length) {
+          const values = parsed.sessions.map(session => ({
+            id: nanoid(),
+            userId,
+            taskId: session.taskId ? (idMap.get(session.taskId) ?? null) : null,
+            type: session.type,
+            durationMinutes: session.durationMinutes,
+            startedAt: new Date(session.startedAt),
+            completedAt: session.completedAt ? new Date(session.completedAt) : null,
+            completed: session.completed ?? false,
+          }))
+          await tx.insert(sessions).values(values)
+        }
+
+        // Daily stats — bulk insert with conflict merge
+        if (parsed.dailyStats?.length) {
+          const values = parsed.dailyStats.map(stat => ({
+            id: `${userId}_${stat.date}`,
+            userId,
+            date: stat.date,
+            totalPomodoros: stat.totalPomodoros,
+            totalWorkMinutes: stat.totalWorkMinutes,
+          }))
+          await tx.insert(dailyStats).values(values)
+            .onConflictDoUpdate({
+              target: dailyStats.id,
+              set: {
+                totalPomodoros: sql`GREATEST(${dailyStats.totalPomodoros}, excluded.total_pomodoros)`,
+                totalWorkMinutes: sql`GREATEST(${dailyStats.totalWorkMinutes}, excluded.total_work_minutes)`,
+              },
+            })
+        }
+
+        return { success: true as const, imported: { tasks: parsed.tasks.length, sessions: parsed.sessions?.length ?? 0, skippedTaskTags } }
+      })
+
+      return result
     }),
 })

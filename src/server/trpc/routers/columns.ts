@@ -1,8 +1,12 @@
 import { z } from "zod"
-import { eq, and } from "drizzle-orm"
+import { eq, and, asc } from "drizzle-orm"
+import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
-import { columns } from "@/server/db/schema"
+import { columns, tasks } from "@/server/db/schema"
 import { createColumnSchema, updateColumnSchema } from "@/lib/validators/column"
+import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
+import { auditLog } from "@/server/lib/audit-log"
+import { assertFound } from "@/server/lib/ownership"
 
 export const columnsRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -35,6 +39,12 @@ export const columnsRouter = router({
   create: protectedProcedure
     .input(createColumnSchema)
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.COLUMN_WRITE, `column:create:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "column_create", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       return ctx.db.insert(columns).values({
         ...input,
         userId: ctx.user.id,
@@ -44,17 +54,45 @@ export const columnsRouter = router({
   update: protectedProcedure
     .input(updateColumnSchema)
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.COLUMN_WRITE, `column:update:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "column_update", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       const { id, ...rest } = input
-      return ctx.db.update(columns)
+      const result = await ctx.db.update(columns)
         .set(rest)
         .where(and(eq(columns.id, id), eq(columns.userId, ctx.user.id)))
         .returning()
+      return assertFound(result, "Column")
     }),
 
   delete: protectedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.delete(columns)
+      const rl = checkRateLimit(POLICIES.COLUMN_WRITE, `column:delete:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "column_delete", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
+      const result = await ctx.db.delete(columns)
         .where(and(eq(columns.id, input.id), eq(columns.userId, ctx.user.id)))
+        .returning()
+      const deleted = assertFound(result, "Column")
+
+      // Move orphaned tasks to the first available column
+      const [firstCol] = await ctx.db.select({ id: columns.id }).from(columns)
+        .where(eq(columns.userId, ctx.user.id))
+        .orderBy(asc(columns.position))
+        .limit(1)
+      if (firstCol) {
+        await ctx.db.update(tasks)
+          .set({ columnId: firstCol.id, updatedAt: new Date() })
+          .where(and(eq(tasks.columnId, input.id), eq(tasks.userId, ctx.user.id)))
+      }
+
+      return deleted
     }),
 })

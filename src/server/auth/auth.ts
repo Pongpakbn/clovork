@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm"
 import { db } from "@/server/db"
 import { users } from "@/server/db/schema"
 import { verifyPassword } from "@/server/auth/password"
-import { rateLimit } from "@/lib/rate-limit"
+import { rateLimit } from "@/server/lib/rate-limit"
+import { auditLog } from "@/server/lib/audit-log"
 import { normalizeEmail } from "@/lib/normalize-email"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -19,7 +20,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           ?? request?.headers?.get("cf-connecting-ip")
           ?? "unknown"
 
-        if (rateLimit(ip, 5, 60_000)) {
+        const rl = rateLimit(`auth:login:${ip}`, 5, 60_000)
+        if (!rl.allowed) {
+          auditLog("rate_limit_hit", { action: "login", ip })
           throw new Error("Too many login attempts. Please wait a moment.")
         }
 
@@ -33,13 +36,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             .limit(1)
 
           if (!user) {
-            console.warn(`[auth] Login failed: no user found for email "${email}"`)
+            auditLog("auth_failure", { action: "login_no_user", ip })
             return null
           }
 
           const valid = await verifyPassword(password, user.password)
           if (!valid) {
-            console.warn(`[auth] Login failed: wrong password for user ${user.id}`)
+            auditLog("auth_failure", { action: "login_wrong_password", ip, userId: user.id })
             return null
           }
 

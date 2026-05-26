@@ -1,10 +1,13 @@
 import { z } from "zod"
-import { eq, and, asc, gt, ne, gte, lte, between, sql } from "drizzle-orm"
+import { eq, and, asc, gt, ne, gte, lte, sql, inArray } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { tasks, columns } from "@/server/db/schema"
 import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/validators/task"
+import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
+import { auditLog } from "@/server/lib/audit-log"
+import { assertFound } from "@/server/lib/ownership"
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
@@ -54,6 +57,12 @@ export const tasksRouter = router({
   create: protectedProcedure
     .input(createTaskSchema)
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:create:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "task_create", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       // Cap recurring tasks at 20
       if (input.recurrence && input.recurrence !== "none") {
         const [{ count }] = await ctx.db
@@ -91,30 +100,58 @@ export const tasksRouter = router({
   update: protectedProcedure
     .input(updateTaskSchema)
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:update:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "task_update", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       const { id, ...rest } = input
-      return ctx.db.update(tasks)
+      if (rest.columnId) {
+        const [col] = await ctx.db.select({ id: columns.id }).from(columns)
+          .where(and(eq(columns.id, rest.columnId), eq(columns.userId, ctx.user.id)))
+          .limit(1)
+        if (!col) throw new TRPCError({ code: "FORBIDDEN", message: "Column not found" })
+      }
+      const result = await ctx.db.update(tasks)
         .set({ ...rest, updatedAt: new Date() })
         .where(and(eq(tasks.id, id), eq(tasks.userId, ctx.user.id)))
         .returning()
+      return assertFound(result, "Task")
     }),
 
   delete: protectedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.delete(tasks)
+      const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:delete:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "task_delete", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
+      const result = await ctx.db.delete(tasks)
         .where(and(eq(tasks.id, input.id), eq(tasks.userId, ctx.user.id)))
+        .returning()
+      return assertFound(result, "Task")
     }),
 
   move: protectedProcedure
     .input(moveTaskSchema)
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.update(tasks)
+      const result = await ctx.db.update(tasks)
         .set({ columnId: input.columnId, position: input.position, updatedAt: new Date() })
         .where(and(eq(tasks.id, input.id), eq(tasks.userId, ctx.user.id)))
         .returning()
+      return assertFound(result, "Task")
     }),
 
   processRecurring: protectedProcedure.mutation(async ({ ctx }) => {
+    const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:recurring:${ctx.user.id}`)
+    if (!rl.allowed) {
+      auditLog("rate_limit_hit", { action: "task_recurring", userId: ctx.user.id })
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+    }
+
     const now = new Date()
     const recurring = await ctx.db.select().from(tasks)
       .where(and(
@@ -128,7 +165,7 @@ export const tasksRouter = router({
       .limit(1)
     const firstColumn = userColumns[0]
 
-    const updated: string[] = []
+    const toReset: string[] = []
     if (firstColumn) {
       for (const task of recurring) {
         const updatedAt = new Date(task.updatedAt)
@@ -138,25 +175,25 @@ export const tasksRouter = router({
             ? !isSameWeek(updatedAt, now)
             : false
 
-        if (needsReset) {
-          await ctx.db.update(tasks)
-            .set({
-              pomodorosCompleted: 0,
-              columnId: firstColumn.id,
-              updatedAt: now,
-            })
-            .where(eq(tasks.id, task.id))
-          updated.push(task.id)
-        }
+        if (needsReset) toReset.push(task.id)
       }
     }
-    return { processed: updated.length }
+    if (toReset.length > 0) {
+      await ctx.db.update(tasks)
+        .set({
+          pomodorosCompleted: 0,
+          columnId: firstColumn!.id,
+          updatedAt: now,
+        })
+        .where(and(eq(tasks.userId, ctx.user.id), inArray(tasks.id, toReset)))
+    }
+    return { processed: toReset.length }
   }),
 
   getByDateRange: protectedProcedure
     .input(z.object({
-      startDate: z.string(),
-      endDate: z.string(),
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (expected YYYY-MM-DD)"),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (expected YYYY-MM-DD)"),
     }))
     .query(async ({ ctx, input }) => {
       return ctx.db.select().from(tasks)

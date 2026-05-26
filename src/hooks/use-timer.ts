@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import { TRPCClientError } from "@trpc/client"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
@@ -147,7 +148,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
     setIsRunning(false)
 
     const alarmType = (settings?.alarmSound as AlarmType) ?? "chime"
-    playAlarm(alarmType).catch(() => {})
+    playAlarm(alarmType).catch((err) => console.error("[timer] Alarm playback failed:", err))
 
     const notificationsEnabled = settings?.notificationsEnabled ?? true
     let earnedBadges: { id: string; name: string; icon: string }[] = []
@@ -171,7 +172,9 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
                   description: badge.name,
                 })
               }
-            } catch {}
+            } catch (err) {
+                console.error("[timer] Failed to check achievements:", err)
+              }
           }
         } catch {
           toast.error("Failed to save session — your session may not be recorded")
@@ -282,12 +285,13 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
         const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
         const nextRemaining = baseTimeRef.current - deltaSeconds
         if (nextRemaining <= 0) {
+          clearTimer()
           setTimeRemaining(0)
           handleComplete()
         } else {
           setTimeRemaining(nextRemaining)
         }
-      }, 250)
+      }, 1000)
     } else {
       clearTimer()
       startTimeRef.current = 0
@@ -319,6 +323,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
       const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
       const nextRemaining = baseTimeRef.current - deltaSeconds
       if (nextRemaining <= 0) {
+        clearTimer()
         setTimeRemaining(0)
         handleComplete()
       } else {
@@ -375,6 +380,8 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
     }
 
     let sessionId: string | null = null
+    let finalTaskId = effectiveTaskId
+    let finalTagId = linkedTagId
     try {
       const result = await startSession.mutateAsync({
         taskId: effectiveTaskId ?? undefined,
@@ -386,15 +393,36 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
         sessionId = result[0].id
         setCurrentSessionId(sessionId)
       }
-    } catch {
-      toast.error("Failed to start session")
-      return
+    } catch (err: unknown) {
+      const code = err instanceof TRPCClientError ? err.data?.code : undefined
+      if (code === "NOT_FOUND" && (effectiveTaskId || linkedTagId)) {
+        finalTaskId = null
+        finalTagId = null
+        setLinkedTaskId(null)
+        setLinkedTagId(null)
+        try {
+          const retryResult = await startSession.mutateAsync({
+            type: mode,
+            durationMinutes: Math.ceil(duration / 60),
+          })
+          if (retryResult[0]) {
+            sessionId = retryResult[0].id
+            setCurrentSessionId(sessionId)
+          }
+        } catch {
+          toast.error("Failed to start session")
+          return
+        }
+      } else {
+        toast.error("Failed to start session")
+        return
+      }
     }
 
     setIsRunning(true)
     saveTimerState({
       mode, isRunning: true, startTime: Date.now(), baseTimeRemaining: duration,
-      currentSessionId: sessionId, linkedTaskId: effectiveTaskId, linkedTagId,
+      currentSessionId: sessionId, linkedTaskId: finalTaskId, linkedTagId: finalTagId,
       completedSessions: completedSessionsRef.current,
     })
   }, [isRunning, getDuration, mode, linkedTaskId, linkedTagId, isGuest, startSession])

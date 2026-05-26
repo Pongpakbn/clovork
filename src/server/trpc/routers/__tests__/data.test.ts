@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { initTRPC } from "@trpc/server"
+import { resetRateLimiterForTesting } from "@/server/lib/rate-limit"
 
 const { mockDb } = vi.hoisted(() => {
   const chain = {
@@ -14,9 +15,18 @@ const { mockDb } = vi.hoisted(() => {
         from: vi.fn().mockReturnValue(chain),
       }),
       insert: vi.fn().mockReturnValue({
-        values: vi.fn().mockReturnValue({
-          onConflictDoNothing: vi.fn().mockResolvedValue(undefined),
-        }),
+        values: vi.fn().mockResolvedValue(undefined),
+      }),
+      transaction: vi.fn().mockImplementation(async (cb: any) => {
+        const tx = {
+          insert: vi.fn().mockReturnValue({
+            values: vi.fn().mockResolvedValue(undefined),
+            onConflictDoUpdate: vi.fn().mockReturnValue({
+              values: vi.fn().mockResolvedValue(undefined),
+            }),
+          }),
+        }
+        return cb(tx)
       }),
       __chain: chain,
     },
@@ -26,6 +36,9 @@ const { mockDb } = vi.hoisted(() => {
 vi.mock("@/server/db", () => ({
   db: mockDb,
 }))
+
+import { mockAuth } from "./helpers/mock-auth"
+mockAuth()
 
 import { dataRouter } from "@/server/trpc/routers/data"
 
@@ -75,6 +88,7 @@ describe("dataRouter.exportAll", () => {
 describe("dataRouter.importAll", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetRateLimiterForTesting()
     mockDb.__chain.where.mockResolvedValue([])
   })
 
@@ -113,7 +127,7 @@ describe("dataRouter.importAll", () => {
     }
     const result = await caller.data.importAll({ data: JSON.stringify(backup) })
     expect(result.imported.tasks).toBe(1)
-    expect(mockDb.insert).toHaveBeenCalled()
+    expect(mockDb.transaction).toHaveBeenCalled()
   })
 
   it("imports sessions from backup", async () => {
@@ -159,6 +173,69 @@ describe("dataRouter.importAll", () => {
         durationMinutes: 30,
         startedAt: new Date().toISOString(),
       }],
+    }
+    await expect(
+      caller.data.importAll({ data: JSON.stringify(backup) })
+    ).rejects.toThrow()
+  })
+
+  it("rejects tags with invalid hex color", async () => {
+    const caller = createCaller()
+    const backup = {
+      version: 1,
+      tasks: [],
+      tags: [{ id: "t1", name: "Work", color: "red" }],
+    }
+    await expect(
+      caller.data.importAll({ data: JSON.stringify(backup) })
+    ).rejects.toThrow()
+  })
+
+  it("rejects tag name over 20 chars", async () => {
+    const caller = createCaller()
+    const backup = {
+      version: 1,
+      tasks: [],
+      tags: [{ id: "t1", name: "x".repeat(21), color: "#ff0000" }],
+    }
+    await expect(
+      caller.data.importAll({ data: JSON.stringify(backup) })
+    ).rejects.toThrow()
+  })
+
+  it("rejects tasks array exceeding max length", async () => {
+    const caller = createCaller()
+    const tasks = Array.from({ length: 501 }, (_, i) => ({
+      id: `t${i}`,
+      title: `Task ${i}`,
+      columnId: "c1",
+      position: i,
+      createdAt: new Date().toISOString(),
+    }))
+    const backup = { version: 1, tasks }
+    await expect(
+      caller.data.importAll({ data: JSON.stringify(backup) })
+    ).rejects.toThrow()
+  })
+
+  it("rejects invalid date format in dailyStats", async () => {
+    const caller = createCaller()
+    const backup = {
+      version: 1,
+      tasks: [],
+      dailyStats: [{ date: "not-a-date", totalPomodoros: 5, totalWorkMinutes: 125 }],
+    }
+    await expect(
+      caller.data.importAll({ data: JSON.stringify(backup) })
+    ).rejects.toThrow()
+  })
+
+  it("rejects negative pomodoros in dailyStats", async () => {
+    const caller = createCaller()
+    const backup = {
+      version: 1,
+      tasks: [],
+      dailyStats: [{ date: "2024-01-01", totalPomodoros: -1, totalWorkMinutes: 25 }],
     }
     await expect(
       caller.data.importAll({ data: JSON.stringify(backup) })

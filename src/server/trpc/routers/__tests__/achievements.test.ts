@@ -36,6 +36,9 @@ vi.mock("@/server/db", () => ({
   db: mockDb,
 }))
 
+import { mockAuth } from "./helpers/mock-auth"
+mockAuth()
+
 vi.mock("@/server/lib/streak", () => ({
   computeStreak: vi.fn().mockReturnValue({ streak: 0, hasSessionsToday: false }),
 }))

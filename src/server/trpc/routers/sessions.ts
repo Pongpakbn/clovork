@@ -7,11 +7,19 @@ import { sessions, tasks, dailyStats, tags } from "@/server/db/schema"
 import { startSessionSchema, completeSessionSchema } from "@/lib/validators/session"
 import { checkAndUnlockAchievements } from "./achievements"
 import { getLocalDateStr } from "@/lib/utils"
+import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
+import { auditLog } from "@/server/lib/audit-log"
 
 export const sessionsRouter = router({
   start: protectedProcedure
     .input(startSessionSchema)
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.SESSION_WRITE, `session:start:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "session_start", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       if (input.taskId) {
         const [task] = await ctx.db.select().from(tasks)
           .where(and(eq(tasks.id, input.taskId), eq(tasks.userId, ctx.user.id)))
@@ -43,10 +51,19 @@ export const sessionsRouter = router({
   complete: protectedProcedure
     .input(completeSessionSchema)
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.SESSION_WRITE, `session:complete:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "session_complete", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       const [session] = await ctx.db.select().from(sessions)
         .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
         .limit(1)
       if (!session) return null
+
+      // Idempotent: already completed sessions return as-is
+      if (session.completed) return session
 
       const now = new Date()
 
@@ -64,26 +81,21 @@ export const sessionsRouter = router({
 
           const today = getLocalDateStr(now)
           const statId = `${ctx.user.id}_${today}`
-          const [existing] = await tx.select().from(dailyStats)
-            .where(and(eq(dailyStats.id, statId), eq(dailyStats.userId, ctx.user.id)))
-            .limit(1)
 
-          if (existing) {
-            await tx.update(dailyStats)
-              .set({
-                totalPomodoros: existing.totalPomodoros + 1,
-                totalWorkMinutes: existing.totalWorkMinutes + session.durationMinutes,
-              })
-              .where(and(eq(dailyStats.id, statId), eq(dailyStats.userId, ctx.user.id)))
-          } else {
-            await tx.insert(dailyStats).values({
-              id: statId,
-              userId: ctx.user.id,
-              date: today,
-              totalPomodoros: 1,
-              totalWorkMinutes: session.durationMinutes,
-            })
-          }
+          // Atomic upsert — prevents double count on concurrent retries
+          await tx.insert(dailyStats).values({
+            id: statId,
+            userId: ctx.user.id,
+            date: today,
+            totalPomodoros: 1,
+            totalWorkMinutes: session.durationMinutes,
+          }).onConflictDoUpdate({
+            target: dailyStats.id,
+            set: {
+              totalPomodoros: sql`${dailyStats.totalPomodoros} + 1`,
+              totalWorkMinutes: sql`${dailyStats.totalWorkMinutes} + ${session.durationMinutes}`,
+            },
+          })
 
         })
 
@@ -101,6 +113,12 @@ export const sessionsRouter = router({
   abandon: protectedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      const rl = checkRateLimit(POLICIES.SESSION_WRITE, `session:abandon:${ctx.user.id}`)
+      if (!rl.allowed) {
+        auditLog("rate_limit_hit", { action: "session_abandon", userId: ctx.user.id })
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+      }
+
       return ctx.db.delete(sessions)
         .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
     }),
@@ -121,24 +139,43 @@ export const sessionsRouter = router({
     .input(z.object({
       taskId: z.string().optional(),
       date: z.string().optional(),
+      cursor: z.string().optional(),
+      limit: z.number().min(1).max(200).optional(),
     }).optional())
     .query(async ({ ctx, input }) => {
-      if (!input) {
-        return ctx.db.select().from(sessions).where(eq(sessions.userId, ctx.user.id))
-      }
-
+      const limit = input?.limit ?? 50
       const conditions = [eq(sessions.userId, ctx.user.id)]
-      if (input.taskId) conditions.push(eq(sessions.taskId, input.taskId))
-      if (input.date) {
-        const start = new Date(input.date)
-        start.setHours(0, 0, 0, 0)
-        const end = new Date(input.date)
-        end.setHours(23, 59, 59, 999)
-        conditions.push(gte(sessions.startedAt, start))
-        conditions.push(lte(sessions.startedAt, end))
+
+      if (input?.taskId) conditions.push(eq(sessions.taskId, input.taskId))
+      if (input?.date) {
+        const d = new Date(input.date)
+        if (!isNaN(d.getTime())) {
+          const start = new Date(d)
+          start.setHours(0, 0, 0, 0)
+          const end = new Date(d)
+          end.setHours(23, 59, 59, 999)
+          conditions.push(gte(sessions.startedAt, start))
+          conditions.push(lte(sessions.startedAt, end))
+        }
+      }
+      if (input?.cursor) {
+        const cursorDate = new Date(input.cursor)
+        if (!isNaN(cursorDate.getTime())) {
+          conditions.push(lte(sessions.startedAt, cursorDate))
+        }
       }
 
-      return ctx.db.select().from(sessions).where(and(...conditions))
+      const rows = await ctx.db.select().from(sessions)
+        .where(and(...conditions))
+        .orderBy(sessions.startedAt)
+        .limit(limit + 1)
+
+      const hasMore = rows.length > limit
+      const items = hasMore ? rows.slice(0, -1) : rows
+      const lastItem = items[items.length - 1]
+      const nextCursor = hasMore && lastItem ? lastItem.startedAt.toISOString() : undefined
+
+      return { items, nextCursor }
     }),
 
   listToday: protectedProcedure.query(async ({ ctx }) => {
@@ -158,8 +195,8 @@ export const sessionsRouter = router({
 
   getByDateRange: protectedProcedure
     .input(z.object({
-      startDate: z.string(),
-      endDate: z.string(),
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format"),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format"),
     }))
     .query(async ({ ctx, input }) => {
       const start = new Date(input.startDate)

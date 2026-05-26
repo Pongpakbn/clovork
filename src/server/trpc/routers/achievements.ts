@@ -1,7 +1,10 @@
 import { nanoid } from "nanoid"
 import { eq, and, gte, sql } from "drizzle-orm"
+import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { achievements, dailyStats, sessions } from "@/server/db/schema"
+import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
+import { auditLog } from "@/server/lib/audit-log"
 
 // Helper: compute local hour from stored timestamptz
 const localHour = sql`extract(hour from ${sessions.completedAt} at time zone current_setting('TIMEZONE'))`
@@ -85,7 +88,9 @@ export async function checkAndUnlockAchievements(db: typeof import("@/server/db"
 
   const now = new Date()
   const values = toUnlock.map(badgeId => ({ id: nanoid(), userId, badgeId, unlockedAt: now }))
-  await db.insert(achievements).values(values)
+  await db.insert(achievements).values(values).onConflictDoNothing({
+    target: [achievements.userId, achievements.badgeId],
+  })
 
   return toUnlock
 }
@@ -107,6 +112,12 @@ export const achievementsRouter = router({
   }),
 
   check: protectedProcedure.mutation(async ({ ctx }) => {
+    const rl = checkRateLimit(POLICIES.ACHIEVEMENT_CHECK, `achievement:check:${ctx.user.id}`)
+    if (!rl.allowed) {
+      auditLog("rate_limit_hit", { action: "achievement_check", userId: ctx.user.id })
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+    }
+
     const toUnlock = await checkAndUnlockAchievements(ctx.db, ctx.user.id)
     return toUnlock.map((id: string) => BADGES.find(b => b.id === id)!).filter(Boolean)
   }),
