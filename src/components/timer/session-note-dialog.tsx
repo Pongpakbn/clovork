@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { trpc } from "@/lib/trpc"
@@ -50,6 +50,7 @@ export function SessionNoteDialog({ open, onClose, sessionId }: SessionNoteDialo
       <DialogContent className="max-w-sm bg-background/95 backdrop-blur-2xl border-border">
         <DialogHeader>
           <DialogTitle className="text-center text-base">How was that session?</DialogTitle>
+          <DialogDescription className="sr-only">Rate your mood and add a note about this session</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">

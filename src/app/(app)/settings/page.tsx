@@ -177,31 +177,6 @@ export default function SettingsPage() {
       {tab === "appearance" && (
         <div className="space-y-4">
           <Card>
-            <CardContent className="pt-5 space-y-4">
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Theme</h3>
-              <div className="grid grid-cols-3 gap-2">
-                {([
-                  { value: "light" as const, emoji: "☀️", label: "Light" },
-                  { value: "dark" as const, emoji: "🌙", label: "Dark" },
-                  { value: "system" as const, emoji: "💻", label: "System" },
-                ]).map(t => (
-                  <button
-                    key={t.value}
-                    onClick={() => s.setTheme(t.value)}
-                    className={cn(
-                      "flex flex-col items-center gap-1 p-3 rounded-lg border-2 transition-all text-xs",
-                      s.theme === t.value ? "border-primary" : "border-border hover:border-primary/50"
-                    )}
-                  >
-                    <span className="text-lg">{t.emoji}</span>
-                    <span className="font-medium">{t.label}</span>
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
             <CardContent className="pt-5 space-y-5">
               <div className="space-y-3">
                 <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Alert Sound</h3>
@@ -238,10 +213,10 @@ export default function SettingsPage() {
                     )}
                   >
                     <span
-                      className="w-8 h-8 rounded-lg"
+                      className="w-8 h-8 rounded-full"
                       style={{ backgroundColor: theme.digitBg, border: `2px solid ${theme.digitColor}` }}
                     />
-                    <span className="font-medium">{theme.emoji} {theme.name}</span>
+                    <span className="font-medium">{theme.name}</span>
                   </button>
                 ))}
               </div>

@@ -83,7 +83,7 @@ export default function LoginPage() {
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">Welcome back</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            Sign in to your Poromodo account
+            Sign in to your Clovork account
           </p>
         </CardHeader>
         <CardContent>

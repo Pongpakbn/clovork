@@ -52,7 +52,6 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
   const startSession = trpc.sessions.start.useMutation()
   const completeSession = trpc.sessions.complete.useMutation()
   const abandonSession = trpc.sessions.abandon.useMutation()
-  const checkAchievements = trpc.achievements.check.useMutation()
   const { data: streakData } = trpc.stats.getStreak.useQuery(undefined, {
     enabled: !isGuest,
   })
@@ -158,25 +157,22 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
         completeGuestSession(currentSessionId)
       } else {
         try {
-          await completeSession.mutateAsync({ id: currentSessionId })
+          const result = await completeSession.mutateAsync({ id: currentSessionId })
           utils.tasks.list.invalidate()
           utils.sessions.listToday.invalidate()
           utils.stats.getToday.invalidate()
           utils.stats.getStreak.invalidate()
 
-          if (mode === "work") {
-            try {
-              earnedBadges = await checkAchievements.mutateAsync()
-              for (const badge of earnedBadges) {
-                toast.success(`${badge.icon} Achievement Unlocked: ${badge.name}!`, {
-                  description: badge.name,
-                })
-              }
-            } catch (err) {
-                console.error("[timer] Failed to check achievements:", err)
-              }
+          if (mode === "work" && result?.earnedBadges) {
+            earnedBadges = result.earnedBadges
+            for (const badge of earnedBadges) {
+              toast.success(`${badge.icon} Achievement Unlocked: ${badge.name}!`, {
+                description: badge.name,
+              })
+            }
           }
-        } catch {
+        } catch (err) {
+          console.error("[timer] Failed to complete session:", err)
           toast.error("Failed to save session — your session may not be recorded")
         }
       }
@@ -241,7 +237,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
     }
   }, [
     clearTimer, currentSessionId, completeSession, utils, mode, getDuration,
-    settings, isGuest, onComplete, onSessionComplete, onBreakComplete, checkAchievements,
+    settings, isGuest, onComplete, onSessionComplete, onBreakComplete,
   ])
 
   // Reset completion guard when starting a new session

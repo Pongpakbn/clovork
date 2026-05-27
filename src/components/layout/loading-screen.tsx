@@ -25,7 +25,7 @@ export function LoadingScreen() {
         transition={{ delay: 0.5 }}
         className="mt-6 text-sm font-medium text-muted-foreground tracking-widest"
       >
-        POROMODO
+        CLOVORK
       </motion.p>
     </div>
   )

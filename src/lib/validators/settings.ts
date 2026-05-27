@@ -5,7 +5,6 @@ export const updateSettingsSchema = z.object({
   shortBreakDuration: z.number().min(1).max(60).optional(),
   longBreakDuration: z.number().min(5).max(60).optional(),
   sessionsBeforeLongBreak: z.number().min(1).max(10).optional(),
-  theme: z.enum(["light", "dark", "system"]).optional(),
   timerTheme: z.enum(["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"]).optional(),
   lofiEnabled: z.boolean().optional(),
   lofiVolume: z.number().min(0).max(100).optional(),
@@ -19,7 +18,10 @@ export const updateSettingsSchema = z.object({
   weeklyPomodoroGoal: z.number().min(1).max(200).optional(),
   alarmSound: z.enum(["chime", "bell", "ding", "gong", "whistle"]).optional(),
   backgroundId: z.string().optional(),
-  customBackgroundUrl: z.string().url("Must be a valid URL").nullable().optional(),
+  customBackgroundUrl: z.string().refine(
+    (val) => val.startsWith("/") || val.startsWith("http://") || val.startsWith("https://"),
+    "Must be a valid URL or path"
+  ).nullable().optional(),
   autoStartTimer: z.boolean().optional(),
   notificationsEnabled: z.boolean().optional(),
   notifyWorkComplete: z.boolean().optional(),

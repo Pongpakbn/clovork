@@ -12,7 +12,7 @@ import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { StreakDisplay } from "@/components/timer/streak-display"
 import { TodayFocus } from "@/components/timer/today-focus"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
 import { TimerControlPill } from "@/components/timer/timer-control-pill"
 import { getBackgroundUrl } from "@/components/timer/animated-background"
@@ -45,7 +45,9 @@ export function TimerDashboard() {
   const [focusMode, setFocusMode] = useState(false)
   const [muted, setMuted] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
-  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">(loadDisplayStyle)
+  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">("circle")
+
+  useEffect(() => { setDisplayStyle(loadDisplayStyle()) }, [])
   const [taskPromptOpen, setTaskPromptOpen] = useState(false)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false)
   const [completedSessionId, setCompletedSessionId] = useState<string | null>(null)
@@ -306,6 +308,7 @@ export function TimerDashboard() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-center">Breathing Exercise</DialogTitle>
+            <DialogDescription className="sr-only">Follow the breathing pattern to relax</DialogDescription>
           </DialogHeader>
           <div className="flex justify-center py-4">
             <BreathingExercise onComplete={() => { setBreathingOpen(false); start() }} />

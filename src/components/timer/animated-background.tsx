@@ -16,7 +16,7 @@ export const BUILT_IN_BACKGROUNDS: BackgroundOption[] = [
     thumbnail: "",
     url: "",
   },
-  {
+  { 
     id: "cozy-room",
     name: "Cozy Room",
     thumbnail: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=400&q=60",
@@ -29,10 +29,10 @@ export const BUILT_IN_BACKGROUNDS: BackgroundOption[] = [
     url: "https://images.unsplash.com/photo-1501691223387-dd0500403074?w=1920&q=80",
   },
   {
-    id: "night-city",
-    name: "Night City",
-    thumbnail: "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=1920&q=80",
+    id: "night-lamp",
+    name: "Night Lamp",
+    thumbnail: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=400&q=60",
+    url: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1920&q=80",
   },
   {
     id: "mountain-fog",
@@ -61,20 +61,20 @@ export const BUILT_IN_BACKGROUNDS: BackgroundOption[] = [
   {
     id: "starry-sky",
     name: "Starry Sky",
-    thumbnail: "https://images.unsplash.com/photo-1475274047050-1d0c55b7b10c?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1475274047050-1d0c55b7b10c?w=1920&q=80",
+    thumbnail: "https://images.unsplash.com/photo-1736231166624-7dffe85dd8ab?w=400&q=60",
+    url: "https://images.unsplash.com/photo-1736231166624-7dffe85dd8ab?w=1920&q=80",
   },
   {
-    id: "snowy-cabin",
-    name: "Snowy Cabin",
-    thumbnail: "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=1920&q=80",
+    id: "autumn-study",
+    name: "Autumn Study",
+    thumbnail: "https://images.unsplash.com/photo-1759691398226-38861ae9999d?w=400&q=60",
+    url: "https://images.unsplash.com/photo-1759691398226-38861ae9999d?w=1920&q=80",
   },
   {
-    id: "autumn-leaves",
-    name: "Autumn Leaves",
-    thumbnail: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=1920&q=80",
+    id: "book-coffee",
+    name: "Book & Coffee",
+    thumbnail: "https://images.unsplash.com/photo-1519682577862-22b62b24e493?w=400&q=60",
+    url: "https://images.unsplash.com/photo-1519682577862-22b62b24e493?w=1920&q=80",
   },
   {
     id: "library",

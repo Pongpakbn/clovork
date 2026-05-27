@@ -4,7 +4,7 @@ import { trpc } from "@/lib/trpc"
 import { useMemo } from "react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Brain, Coffee, Clock, List } from "lucide-react"
 import { useState } from "react"
@@ -56,6 +56,7 @@ export function SessionBadge() {
             <DialogTitle className="text-center">
               Today&apos;s Sessions ({count})
             </DialogTitle>
+            <DialogDescription className="sr-only">Sessions completed today</DialogDescription>
           </DialogHeader>
           {count === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-6">

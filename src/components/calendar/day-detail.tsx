@@ -1,7 +1,7 @@
 "use client"
 
 import { format } from "date-fns"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CalendarTask } from "./month-grid"
 import { cn } from "@/lib/utils"
 import { Timer, CheckCircle2, Clock } from "lucide-react"
@@ -53,6 +53,7 @@ export function DayDetail({ date, tasks, sessions, open, onClose, onTaskClick }:
       <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{format(date, "EEEE, MMMM d, yyyy")}</DialogTitle>
+          <DialogDescription className="sr-only">Activity details for {format(date, "MMMM d")}</DialogDescription>
         </DialogHeader>
 
         {sessions.length > 0 && (

@@ -31,7 +31,7 @@ const steps = [
   {
     icon: Bell,
     title: "Stay on Track",
-    description: "Get notified when your timer ends, even when Poromodo is in the background.",
+    description: "Get notified when your timer ends, even when Clovork is in the background.",
     color: "text-blue-500",
     bg: "bg-blue-500/10",
   },

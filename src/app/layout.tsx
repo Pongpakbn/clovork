@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Script from "next/script"
 import { Geist, Geist_Mono, Bebas_Neue } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
@@ -26,19 +27,19 @@ const bebasNeue = Bebas_Neue({
 })
 
 export const metadata: Metadata = {
-  title: "Poromodo",
+  title: "Clovork",
   description: "Gamified Pomodoro timer with task management and productivity statistics",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Poromodo",
+    title: "Clovork",
   },
   icons: {
     icon: [
-      { url: "/duckangry.png", type: "image/png" },
+      { url: "/clovork.png", type: "image/png" },
     ],
-    apple: "/duckangry.png",
+    apple: "/clovork.png",
   },
   other: {
     "mobile-web-app-capable": "yes",
@@ -54,14 +55,14 @@ export default function RootLayout({
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#09090b" />
-        <script dangerouslySetInnerHTML={{ __html: `
+        <Script id="theme-init" strategy="beforeInteractive">{`
           try {
             var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.className = dark ? 'dark' : 'light';
           } catch(e) {
             document.documentElement.className = 'dark';
           }
-        `}} />
+        `}</Script>
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} h-screen overflow-hidden font-sans antialiased`}>
           <TRPCProvider>

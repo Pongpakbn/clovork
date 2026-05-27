@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo, useRef, useCallback } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -82,6 +82,7 @@ export function TaskPromptDialog({ open, onClose, onSelectTask, onStartWithout }
       <DialogContent className="max-w-sm bg-background/95 backdrop-blur-2xl border-border">
         <DialogHeader>
           <DialogTitle className="text-center">What are you working on?</DialogTitle>
+          <DialogDescription className="sr-only">Select or create a task for this session</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">

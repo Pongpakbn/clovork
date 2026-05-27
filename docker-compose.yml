@@ -2,7 +2,7 @@ services:          # รายการโปรแกรมที่จะร�
   db:              # ชื่อ service (ตั้งชื่อเองได้ แต่ "db" อ่านง่าย)
     image: postgres:16-alpine   # โหลด PostgreSQL เวอร์ชัน 16 เวอร์ชันเบา (Alpine)
     ports:
-      - "5432:5432"    # "เครื่องเรา:ใน container" = เชื่อม port เข้าด้วยกัน
+      - "5433:5432"    # "เครื่องเรา:ใน container" = เชื่อม port เข้าด้วยกัน
     environment:       # ตั้งค่า environment variables ให้ PostgreSQL
       POSTGRES_USER: poromodo         # username สำหรับเชื่อมต่อ
       POSTGRES_PASSWORD: poromodo     # password

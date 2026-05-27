@@ -68,7 +68,6 @@ export function useSettings() {
   const [backgroundId, setBackgroundId] = useState("none")
   const [customBackgroundUrl, setCustomBackgroundUrl] = useState("")
   const [customUrlInput, setCustomUrlInput] = useState("")
-  const [theme, setThemeState] = useState<"light" | "dark" | "system">("dark")
   const [autoStartTimer, setAutoStartTimer] = useState(false)
   const [notificationsEnabled, setNotificationsEnabled] = useState(true)
   const [notifyWorkComplete, setNotifyWorkComplete] = useState(true)
@@ -94,7 +93,6 @@ export function useSettings() {
       setBackgroundId(settings.backgroundId ?? "none")
       setCustomBackgroundUrl(settings.customBackgroundUrl ?? "")
       setCustomUrlInput(settings.customBackgroundUrl ?? "")
-      setThemeState((settings.theme ?? "dark") as "light" | "dark" | "system")
       setAutoStartTimer(settings.autoStartTimer ?? false)
       setNotificationsEnabled(settings.notificationsEnabled ?? true)
       setNotifyWorkComplete(settings.notifyWorkComplete ?? true)
@@ -144,7 +142,7 @@ export function useSettings() {
         }
         importAll.mutate({ data: text })
       } catch {
-        toast.error("File is not valid JSON. Make sure you selected a Poromodo backup file.")
+        toast.error("File is not valid JSON. Make sure you selected a Clovork backup file.")
       }
     }
     reader.onerror = () => toast.error("Failed to read file")
@@ -175,18 +173,6 @@ export function useSettings() {
     }
   }
 
-  const setTheme = (v: "light" | "dark" | "system") => {
-    setThemeState(v)
-    updateSettings.mutate({ theme: v })
-    localStorage.setItem("poromodo_theme", v)
-    if (v === "system") {
-      const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-      document.documentElement.className = isDark ? "dark" : "light"
-    } else {
-      document.documentElement.className = v
-    }
-  }
-
   return {
     // Timer
     durationSliders,
@@ -194,8 +180,6 @@ export function useSettings() {
     debouncedUpdate,
 
     // Appearance
-    theme,
-    setTheme,
     alarmSound,
     setAlarmSound: (v: AlarmType) => { setAlarmSound(v); updateSettings.mutate({ alarmSound: v }) },
     backgroundId,

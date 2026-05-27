@@ -5,7 +5,7 @@ import { TRPCError } from "@trpc/server"
 import { router, protectedProcedure } from "../context"
 import { sessions, tasks, dailyStats, tags } from "@/server/db/schema"
 import { startSessionSchema, completeSessionSchema } from "@/lib/validators/session"
-import { checkAndUnlockAchievements } from "./achievements"
+import { checkAndUnlockAchievements, BADGES } from "./achievements"
 import { getLocalDateStr } from "@/lib/utils"
 import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
 import { auditLog } from "@/server/lib/audit-log"
@@ -63,9 +63,10 @@ export const sessionsRouter = router({
       if (!session) return null
 
       // Idempotent: already completed sessions return as-is
-      if (session.completed) return session
+      if (session.completed) return { session, earnedBadges: [] }
 
       const now = new Date()
+      let earnedBadges: typeof BADGES[number][] = []
 
       if (session.type === "work") {
         await ctx.db.transaction(async (tx) => {
@@ -96,10 +97,10 @@ export const sessionsRouter = router({
               totalWorkMinutes: sql`${dailyStats.totalWorkMinutes} + ${session.durationMinutes}`,
             },
           })
-
         })
 
-        await checkAndUnlockAchievements(ctx.db, ctx.user.id)
+        const newBadgeIds = await checkAndUnlockAchievements(ctx.db, ctx.user.id)
+        earnedBadges = newBadgeIds.map((id: string) => BADGES.find(b => b.id === id)!).filter(Boolean)
       } else {
         await ctx.db.update(sessions)
           .set({ completed: true, completedAt: now })
@@ -107,7 +108,7 @@ export const sessionsRouter = router({
       }
 
       const [updated] = await ctx.db.select().from(sessions).where(eq(sessions.id, input.id)).limit(1)
-      return updated ?? null
+      return { session: updated ?? null, earnedBadges }
     }),
 
   abandon: protectedProcedure
