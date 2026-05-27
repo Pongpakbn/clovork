@@ -76,6 +76,8 @@ export function useSettings() {
   const [clockFormat, setClockFormat] = useState<"12h" | "24h">("24h")
   const [sessionNoteFrequency, setSessionNoteFrequency] = useState<"off" | "occasionally" | "always">("occasionally")
   const [mascot, setMascot] = useState<MascotType>("mario_yoshi")
+  const [customMascotUrl, setCustomMascotUrl] = useState("")
+  const [customMascotUrlInput, setCustomMascotUrlInput] = useState("")
   const [autoBreathingAfterBreak, setAutoBreathingAfterBreak] = useState(false)
   const [timerTheme, setTimerThemeState] = useState<TimerThemeType>("default")
   const settingsSyncedRef = useRef(false)
@@ -101,6 +103,8 @@ export function useSettings() {
       setClockFormat((settings.clockFormat ?? "24h") as "12h" | "24h")
       setSessionNoteFrequency((settings.sessionNoteFrequency ?? "occasionally") as "off" | "occasionally" | "always")
       setMascot((settings.mascot ?? "mario_yoshi") as MascotType)
+      setCustomMascotUrl(settings.customMascotUrl ?? "")
+      setCustomMascotUrlInput(settings.customMascotUrl ?? "")
       setAutoBreathingAfterBreak(settings.autoBreathingAfterBreak ?? false)
       setTimerThemeState((settings.timerTheme ?? "default") as TimerThemeType)
     }
@@ -244,6 +248,21 @@ export function useSettings() {
     setSessionNoteFrequency: (v: "off" | "occasionally" | "always") => { setSessionNoteFrequency(v); updateSettings.mutate({ sessionNoteFrequency: v }) },
     mascot,
     setMascot: (v: MascotType) => { setMascot(v); updateSettings.mutate({ mascot: v }) },
+    customMascotUrl,
+    customMascotUrlInput,
+    setCustomMascotUrlInput,
+    saveCustomMascotUrl: () => {
+      if (!customMascotUrlInput.trim()) {
+        toast.error("Please enter a URL")
+        return
+      }
+      setCustomMascotUrl(customMascotUrlInput)
+      setMascot("custom")
+      updateSettings.mutate(
+        { mascot: "custom", customMascotUrl: customMascotUrlInput },
+        { onSuccess: () => toast.success("Companion updated") },
+      )
+    },
     autoBreathingAfterBreak,
     setAutoBreathingAfterBreak: (v: boolean) => { setAutoBreathingAfterBreak(v); updateSettings.mutate({ autoBreathingAfterBreak: v }) },
     timerTheme,

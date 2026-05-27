@@ -79,6 +79,7 @@ export const settings = pgTable("settings", {
   clockFormat: text("clock_format", { enum: ["12h", "24h"] }).default("24h"),
   sessionNoteFrequency: text("session_note_frequency", { enum: ["off", "occasionally", "always"] }).default("occasionally"),
   mascot: text("mascot").default("mario_yoshi"),
+  customMascotUrl: text("custom_mascot_url"),
   autoBreathingAfterBreak: boolean("auto_breathing_after_break").default(false),
 })
 

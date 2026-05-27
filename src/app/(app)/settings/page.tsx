@@ -246,7 +246,7 @@ export default function SettingsPage() {
             <CardContent className="pt-5 space-y-3">
               <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest px-1">Companion</h3>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                {MASCOT_OPTIONS.map(m => (
+                {MASCOT_OPTIONS.filter(m => m.id !== "custom").map(m => (
                   <button
                     key={m.id}
                     onClick={() => s.setMascot(m.id)}
@@ -259,7 +259,39 @@ export default function SettingsPage() {
                     <span className="text-xs truncate w-full text-center">{m.name}</span>
                   </button>
                 ))}
+                <button
+                  onClick={() => s.setMascot("custom")}
+                  className={cn(
+                    "flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all",
+                    s.mascot === "custom" ? "border-primary" : "border-border hover:border-primary/50"
+                  )}
+                >
+                  {s.customMascotUrl ? (
+                    <img src={s.customMascotUrl} alt="Custom" className="w-10 h-10 object-contain" />
+                  ) : (
+                    <div className="w-10 h-10 rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">Link</div>
+                  )}
+                  <span className="text-xs truncate w-full text-center">Custom</span>
+                </button>
               </div>
+              {s.mascot === "custom" && (
+                <>
+                  <Separator />
+                  <div className="space-y-2">
+                    <Label className="text-xs">Paste image or GIF URL</Label>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={s.customMascotUrlInput}
+                        onChange={e => s.setCustomMascotUrlInput(e.target.value)}
+                        placeholder="https://..."
+                        className="flex-1 px-2 py-1.5 rounded-lg border bg-background text-xs"
+                      />
+                      <Button size="sm" className="text-xs h-8" onClick={s.saveCustomMascotUrl}>Save</Button>
+                    </div>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 

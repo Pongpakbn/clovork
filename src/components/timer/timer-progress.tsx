@@ -9,11 +9,14 @@ interface TimerProgressProps {
   mode: "work" | "short_break" | "long_break"
   isRunning?: boolean
   mascot?: string
+  customMascotUrl?: string
 }
 
-export function TimerProgress({ timeRemaining, totalTime, mode, isRunning, mascot }: TimerProgressProps) {
+export function TimerProgress({ timeRemaining, totalTime, mode, isRunning, mascot, customMascotUrl }: TimerProgressProps) {
   const progress = totalTime > 0 ? ((totalTime - timeRemaining) / totalTime) * 100 : 0
-  const mascotSrc = MASCOT_OPTIONS.find(m => m.id === mascot)?.src ?? "/img/mario-yoshi.gif"
+  const mascotSrc = mascot === "custom" && customMascotUrl
+    ? customMascotUrl
+    : MASCOT_OPTIONS.find(m => m.id === mascot)?.src ?? "/img/mario-yoshi.gif"
 
   const colorClass =
     mode === "work" ? "bg-primary" :
@@ -21,7 +24,7 @@ export function TimerProgress({ timeRemaining, totalTime, mode, isRunning, masco
     "bg-blue-500"
 
   const isNearEnd = progress > 80
-  const showMascot = isRunning && progress > 0
+  const showMascot = isRunning && progress > 0 && mascotSrc
 
   return (
     <div className="w-full max-w-xs mx-auto mt-4">

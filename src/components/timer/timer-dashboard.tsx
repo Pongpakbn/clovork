@@ -248,7 +248,7 @@ export function TimerDashboard() {
                 timerTheme={settings?.timerTheme as import("@/lib/themes").TimerThemeType ?? "default"}
               />
             )}
-            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} mascot={settings?.mascot ?? undefined} />
+            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} mascot={settings?.mascot ?? undefined} customMascotUrl={settings?.customMascotUrl ?? undefined} />
           </div>
 
           <div className="flex flex-col items-center gap-10">
@@ -295,6 +295,7 @@ export function TimerDashboard() {
         backgroundId={settings?.backgroundId}
         customBackgroundUrl={settings?.customBackgroundUrl}
         mascot={settings?.mascot ?? undefined}
+        customMascotUrl={settings?.customMascotUrl ?? undefined}
         elapsed={elapsed}
         onStart={handleStart}
         onPause={pause}

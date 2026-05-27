@@ -24,6 +24,7 @@ interface FocusModeProps {
   backgroundId?: string | null
   customBackgroundUrl?: string | null
   mascot?: string
+  customMascotUrl?: string
   elapsed?: number
   onStart: () => void
   onPause: () => void
@@ -58,6 +59,7 @@ export function FocusMode({
   backgroundId,
   customBackgroundUrl,
   mascot,
+  customMascotUrl,
   elapsed = 0,
   onStart,
   onPause,
@@ -111,7 +113,7 @@ export function FocusMode({
         isRunning={isRunning}
       />
 
-      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} mascot={mascot} />
+      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} mascot={mascot} customMascotUrl={customMascotUrl} />
 
       <StreakDisplay className="text-base" />
 
