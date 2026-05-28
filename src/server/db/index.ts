@@ -1,10 +1,22 @@
-import { drizzle } from "drizzle-orm/postgres-js"
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js"
 import postgres from "postgres"
 import * as schema from "./schema"
 
-if (!process.env.DATABASE_URL && process.env.NODE_ENV === "production") {
-  throw new Error("DATABASE_URL environment variable is required in production")
+let _db: PostgresJsDatabase<typeof schema> | undefined
+
+export function getDb() {
+  if (!_db) {
+    if (!process.env.DATABASE_URL) {
+      throw new Error("DATABASE_URL environment variable is required")
+    }
+    const client = postgres(process.env.DATABASE_URL)
+    _db = drizzle(client, { schema })
+  }
+  return _db
 }
 
-const client = postgres(process.env.DATABASE_URL!)
-export const db = drizzle(client, { schema })
+export const db = new Proxy({} as PostgresJsDatabase<typeof schema>, {
+  get(_, prop) {
+    return Reflect.get(getDb(), prop)
+  },
+})

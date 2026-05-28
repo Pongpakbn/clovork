@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { writeFile, mkdir } from "fs/promises"
-import path from "path"
+import { put } from "@vercel/blob"
 import { auth } from "@/server/auth/auth"
 
 const ALLOWED_TYPES = new Set([
@@ -79,19 +78,12 @@ export async function POST(req: NextRequest) {
   }
 
   const ext = EXT_MAP[file.type] ?? ".bin"
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`
-  const uploadDir = path.join(process.cwd(), "public", "uploads", safeUserId)
-  const filepath = path.join(uploadDir, filename)
+  const filename = `uploads/${safeUserId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`
 
-  // Verify resolved path stays within uploads directory
-  const resolvedPath = path.resolve(filepath)
-  const uploadsRoot = path.resolve(process.cwd(), "public", "uploads")
-  if (!resolvedPath.startsWith(uploadsRoot + path.sep)) {
-    return NextResponse.json({ error: "Invalid path" }, { status: 400 })
-  }
+  const blob = await put(filename, buffer, {
+    access: "public",
+    contentType: file.type,
+  })
 
-  await mkdir(uploadDir, { recursive: true })
-  await writeFile(filepath, buffer)
-
-  return NextResponse.json({ url: `/uploads/${safeUserId}/${filename}` })
+  return NextResponse.json({ url: blob.url })
 }
