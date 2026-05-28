@@ -1,22 +1,23 @@
 // Bump this version with each deploy to invalidate cached assets
-const CACHE_VERSION = "v2"
+const CACHE_VERSION = "v3"
 const CACHE_NAME = `poromodo-${CACHE_VERSION}`
 
 const STATIC_ASSETS = [
-  "/",
   "/timer",
-  "/stats",
-  "/settings",
-  "/icon.svg",
   "/manifest.json",
+  "/clovork.png",
 ]
 
-// Install: cache static shell
+// Install: cache static shell (tolerate individual failures)
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS.filter(Boolean))
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        STATIC_ASSETS.map((url) =>
+          cache.add(url).catch(() => {})
+        )
+      )
+    )
   )
   self.skipWaiting()
 })
@@ -51,7 +52,7 @@ self.addEventListener("fetch", (event) => {
         // Cache successful responses for static assets
         if (response.ok && (
           request.url.includes("/_next/static/") ||
-          request.url.includes("/icon") ||
+          request.url.includes("/clovork") ||
           request.url.includes("/manifest")
         )) {
           const clone = response.clone()
@@ -82,8 +83,8 @@ self.addEventListener("push", (event) => {
   const data = event.data.json()
   const options = {
     body: data.body || "Session complete!",
-    icon: "/icon.svg",
-    badge: "/icon.svg",
+    icon: "/clovork.png",
+    badge: "/clovork.png",
     vibrate: [200, 100, 200],
     data: {
       url: data.url || "/timer",

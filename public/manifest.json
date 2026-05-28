@@ -15,9 +15,9 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/clovork.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ],
@@ -28,14 +28,14 @@
       "short_name": "Timer",
       "description": "Open the Pomodoro timer",
       "url": "/timer",
-      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "icons": [{ "src": "/clovork.png", "sizes": "512x512", "type": "image/png" }]
     },
     {
       "name": "Statistics",
       "short_name": "Stats",
       "description": "View your focus statistics",
       "url": "/stats",
-      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "icons": [{ "src": "/clovork.png", "sizes": "512x512", "type": "image/png" }]
     }
   ]
 }
