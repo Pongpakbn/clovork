@@ -19,7 +19,6 @@ const MODES = [
 
 export function TimerModeSelector({
   mode,
-  isRunning,
   workDuration,
   shortBreakDuration,
   longBreakDuration,

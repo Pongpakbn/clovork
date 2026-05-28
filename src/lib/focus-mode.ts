@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useCallback } from "react"
-import { BellOff, Bell } from "lucide-react"
 
 export function useFocusMode() {
   const [isFocusModeActive, setIsFocusModeActive] = useState(false)

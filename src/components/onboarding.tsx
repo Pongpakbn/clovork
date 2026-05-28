@@ -102,7 +102,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               handleFinish()
             }}
           >
-            Let's go <ArrowRight className="h-4 w-4 ml-1" />
+            Let&apos;s go <ArrowRight className="h-4 w-4 ml-1" />
           </Button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 "use client"
 
+import { useMemo } from "react"
 import { trpc } from "@/lib/trpc"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Trophy, Clock, Target, TrendingUp, TrendingDown, Star, Zap, Lightbulb, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react"
@@ -22,6 +23,17 @@ function ChangeIndicator({ value }: { value: number }) {
 
 export function WeeklyReview() {
   const { data: review, isLoading } = trpc.stats.getWeekReview.useQuery()
+
+  const weekRange = useMemo(() => {
+    const now = new Date()
+    const start = new Date(now.getTime() - 6 * 86400000)
+    return {
+      start: format(start, "MMM d"),
+      end: format(now, "MMM d"),
+      startDay: format(start, "EEE"),
+      endDay: format(now, "EEE"),
+    }
+  }, [])
 
   if (isLoading || !review) {
     return (
@@ -137,7 +149,7 @@ export function WeeklyReview() {
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm">This Week</CardTitle>
           <span className="text-xs text-muted-foreground">
-            {format(new Date(Date.now() - 6 * 86400000), "MMM d")} – {format(new Date(), "MMM d")}
+            {weekRange.start} – {weekRange.end}
           </span>
         </div>
       </CardHeader>
@@ -209,8 +221,8 @@ export function WeeklyReview() {
               })}
             </div>
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>{format(new Date(Date.now() - 6 * 86400000), "EEE")}</span>
-              <span>{format(new Date(), "EEE")}</span>
+              <span>{weekRange.startDay}</span>
+              <span>{weekRange.endDay}</span>
             </div>
           </div>
         )}

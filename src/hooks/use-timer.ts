@@ -5,7 +5,7 @@ import { TRPCClientError } from "@trpc/client"
 import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
-import { saveGuestSession, completeGuestSession, abandonGuestSession, getGuestCompletedCount, onGuestStorageChange, getGuestSessions } from "@/lib/guest-storage"
+import { saveGuestSession, completeGuestSession, abandonGuestSession, getGuestCompletedCount, onGuestStorageChange } from "@/lib/guest-storage"
 import {
   type TimerMode,
   type PersistedTimerState,
@@ -328,7 +328,7 @@ export function useTimer({ isGuest, onComplete, onSessionComplete, onBreakComple
     }
     document.addEventListener("visibilitychange", handleVisibility)
     return () => document.removeEventListener("visibilitychange", handleVisibility)
-  }, [isRunning, handleComplete])
+  }, [isRunning, handleComplete, clearTimer, isGuest])
 
   // Tab close persistence
   useEffect(() => {

@@ -236,10 +236,6 @@ function startFire(ctx: AudioContext, gain: GainNode): AudioNode[] {
   return nodes
 }
 
-function startLofi(_ctx: AudioContext, _gain: GainNode): AudioNode[] {
-  return []
-}
-
 export function playSound(type: SoundType, volume: number): void {
   // Lofi uses HTML5 Audio stream instead of Web Audio API
   if (type === "lofi") {

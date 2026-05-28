@@ -8,7 +8,7 @@ declare module "@leenguyen/react-flip-clock-countdown" {
     hideOnComplete?: boolean
     containerProps?: React.HTMLAttributes<HTMLDivElement>
     onComplete?: () => void
-    onTick?: (timeDelta: any) => void
+    onTick?: (timeDelta: { days: number; hours: number; minutes: number; seconds: number }) => void
     renderMap?: [boolean, boolean, boolean, boolean]
     labels?: [string, string, string, string]
     showLabels?: boolean

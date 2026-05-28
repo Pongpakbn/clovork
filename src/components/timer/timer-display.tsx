@@ -9,7 +9,6 @@ interface TimerDisplayProps {
 
 export function TimerDisplay({
   timeRemaining,
-  mode,
 }: TimerDisplayProps) {
   const displayMinutes = Math.floor(timeRemaining / 60)
   const displaySeconds = timeRemaining % 60

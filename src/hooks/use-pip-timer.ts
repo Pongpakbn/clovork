@@ -82,7 +82,6 @@ export function usePipTimer({
   onStart,
   onPause,
   onReset,
-  onSkip,
 }: UsePipTimerProps) {
   const [isPipOpen, setIsPipOpen] = useState(false)
   const pipWindowRef = useRef<Window | null>(null)
@@ -126,7 +125,7 @@ export function usePipTimer({
     } catch {
       // User denied or unsupported
     }
-  }, [onStart, onPause, onReset, onSkip])
+  }, [onStart, onPause, onReset])
 
   const togglePip = useCallback(() => {
     if (isPipOpen) closePip()

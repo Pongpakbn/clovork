@@ -4,13 +4,15 @@ import { initTRPC } from "@trpc/server"
 const { mockDb } = vi.hoisted(() => {
   // Build a thenable chain so `where` supports both await and .limit(1)
   function createThenableChain() {
-    const chain: any = {}
-    chain.limit = vi.fn().mockResolvedValue([])
+    const chain: { limit: ReturnType<typeof vi.fn>; where: ReturnType<typeof vi.fn> } = {
+      limit: vi.fn().mockResolvedValue([]),
+      where: vi.fn(),
+    }
     chain.where = vi.fn().mockImplementation(() => {
       // Make the returned value both thenable and chainable
-      const result: any = {
+      const result: Record<string, unknown> = {
         limit: chain.limit,
-        then: (resolve: any, reject?: any) => Promise.resolve([]).then(resolve, reject),
+        then: (resolve?: ((value: unknown) => unknown) | null, reject?: (reason?: unknown) => unknown) => Promise.resolve([]).then(resolve ?? (() => {}), reject),
       }
       return result
     })
@@ -84,7 +86,7 @@ describe("achievementsRouter.list", () => {
     // Restore the chainable where implementation
     mockDb.__chain.where.mockImplementation(() => ({
       limit: mockDb.__chain.limit,
-      then: (resolve: any) => Promise.resolve([]).then(resolve),
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve([]).then(resolve),
     }))
   })
 
@@ -101,7 +103,7 @@ describe("achievementsRouter.list", () => {
   it("marks unlocked badges correctly", async () => {
     mockDb.__chain.where.mockImplementation(() => ({
       limit: mockDb.__chain.limit,
-      then: (resolve: any) => Promise.resolve([
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve([
         { badgeId: "first_pomodoro", unlockedAt: new Date() },
       ]).then(resolve),
     }))
@@ -119,7 +121,7 @@ describe("achievementsRouter.check", () => {
     vi.clearAllMocks()
     mockDb.__chain.where.mockImplementation(() => ({
       limit: mockDb.__chain.limit,
-      then: (resolve: any) => Promise.resolve([]).then(resolve),
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve([]).then(resolve),
     }))
     mockDb.__chain.limit.mockResolvedValue([])
   })
@@ -152,7 +154,7 @@ describe("achievementsRouter.check", () => {
     let callCount = 0
     mockDb.__chain.where.mockImplementation(() => ({
       limit: mockDb.__chain.limit,
-      then: (resolve: any) => {
+      then: (resolve: (value: unknown) => unknown) => {
         callCount++
         if (callCount === 1) return Promise.resolve([{ badgeId: "first_pomodoro" }]).then(resolve)
         return Promise.resolve([]).then(resolve)

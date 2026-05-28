@@ -60,11 +60,9 @@ export function FocusMode({
   customBackgroundUrl,
   mascot,
   customMascotUrl,
-  elapsed = 0,
   onStart,
   onPause,
   onReset,
-  onSkip,
   muted = false,
   onToggleMute,
 }: FocusModeProps) {

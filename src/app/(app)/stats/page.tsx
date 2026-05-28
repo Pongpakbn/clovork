@@ -40,8 +40,6 @@ export default function StatsPage() {
 
   const weeklyGoal = settings?.weeklyPomodoroGoal ?? 40
   const weeklyProgress = weeklyGoal > 0 ? Math.min((weekTotal / weeklyGoal) * 100, 100) : 0
-  const dailyGoal = settings?.dailyPomodoroGoal ?? 8
-
   return (
     <div className="space-y-4">
       {weekTotal === 0 && (today?.totalPomodoros ?? 0) === 0 && monthTotal === 0 && yearTotal === 0 ? (

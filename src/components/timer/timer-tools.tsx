@@ -1,13 +1,11 @@
 "use client"
 
-import { useState } from "react"
 import {
   Settings2,
   Wind,
   Volume2,
   VolumeX,
   FlipHorizontal,
-  Zap,
   Quote,
   Target,
   Flame,
@@ -23,7 +21,6 @@ import { StreakDisplay } from "./streak-display"
 import { DailyPlan } from "./daily-plan"
 
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { trpc } from "@/lib/trpc"
 
 interface TimerToolsProps {
   muted: boolean

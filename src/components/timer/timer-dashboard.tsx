@@ -45,9 +45,8 @@ export function TimerDashboard() {
   const [focusMode, setFocusMode] = useState(false)
   const [muted, setMuted] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
-  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">("circle")
+  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">(loadDisplayStyle)
 
-  useEffect(() => { setDisplayStyle(loadDisplayStyle()) }, [])
   const [taskPromptOpen, setTaskPromptOpen] = useState(false)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false)
   const [completedSessionId, setCompletedSessionId] = useState<string | null>(null)
@@ -70,7 +69,7 @@ export function TimerDashboard() {
 
   const {
     timeRemaining, elapsed, mode, setMode, setDuration,
-    isRunning, linkedTaskId, setLinkedTaskId, linkedTagId, setLinkedTagId,
+    isRunning, linkedTaskId, setLinkedTaskId, setLinkedTagId,
     start, pause, reset, skip, stop,
   } = useTimer({
     isGuest,

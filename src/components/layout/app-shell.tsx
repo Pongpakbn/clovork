@@ -6,7 +6,6 @@ import { Onboarding, isOnboarded } from "@/components/onboarding"
 import { AnimatedBackground } from "@/components/timer/animated-background"
 import { TimerDashboard } from "@/components/timer/timer-dashboard"
 import { SectionErrorBoundary } from "@/components/section-error-boundary"
-import { TaskPanel } from "@/components/layout/task-panel"
 import { PageSheet } from "@/components/layout/page-sheet"
 import { LoadingScreen } from "@/components/layout/loading-screen"
 import { GuestCtaBanner } from "@/components/guest-cta-banner"
@@ -52,13 +51,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     } else if (user && isAuthPage) {
       router.push("/timer")
     }
-  }, [user, loading, isAuthPage, router])
+  }, [user, loading, isAuthPage, isGuest, router])
 
   useEffect(() => {
     if (user && !isGuest && !isAuthPage && !isOnboarded()) {
       setShowOnboarding(true)
     }
-  }, [user, isAuthPage])
+  }, [user, isAuthPage, isGuest])
 
   useEffect(() => {
     if (user && !isAuthPage) {
@@ -70,23 +69,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         },
       })
     }
-  }, [user])
-
-  const handlePageChange = useCallback(
-    (page: DockPage) => {
-      if (page === null) {
-        router.push("/timer")
-      } else {
-        const routeMap: Record<string, string> = {
-          calendar: "/calendar",
-          stats: "/stats",
-          settings: "/settings",
-        }
-        router.push(routeMap[page] ?? "/timer")
-      }
-    },
-    [router]
-  )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on auth change, not on mutation reference
+  }, [user, isAuthPage])
 
   const handleCloseSheet = useCallback(() => {
     router.push("/timer")

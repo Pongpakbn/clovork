@@ -26,15 +26,15 @@ describe("updateSettingsSchema", () => {
     expect(result.success).toBe(false)
   })
 
-  it("accepts valid theme values", () => {
-    for (const theme of ["light", "dark", "system"] as const) {
-      const result = updateSettingsSchema.safeParse({ theme })
+  it("accepts valid timerTheme values", () => {
+    for (const timerTheme of ["default", "midnight", "sakura", "forest", "ocean", "sunset", "seasonal"] as const) {
+      const result = updateSettingsSchema.safeParse({ timerTheme })
       expect(result.success).toBe(true)
     }
   })
 
-  it("rejects invalid theme", () => {
-    const result = updateSettingsSchema.safeParse({ theme: "neon" })
+  it("rejects invalid timerTheme", () => {
+    const result = updateSettingsSchema.safeParse({ timerTheme: "neon" })
     expect(result.success).toBe(false)
   })
 

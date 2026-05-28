@@ -66,7 +66,7 @@ export function useSettings() {
   const [weeklyGoal, setWeeklyGoal] = useState(40)
   const [alarmSound, setAlarmSound] = useState<AlarmType>("chime")
   const [backgroundId, setBackgroundId] = useState("none")
-  const [customBackgroundUrl, setCustomBackgroundUrl] = useState("")
+  const [, setCustomBackgroundUrl] = useState("")
   const [customUrlInput, setCustomUrlInput] = useState("")
   const [autoStartTimer, setAutoStartTimer] = useState(false)
   const [notificationsEnabled, setNotificationsEnabled] = useState(true)

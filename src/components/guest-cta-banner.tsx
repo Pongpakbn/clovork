@@ -6,14 +6,19 @@ import { Button } from "@/components/ui/button"
 import { X, UserPlus } from "lucide-react"
 import { isGuestCtaDismissed, dismissGuestCta, getGuestCompletedCount } from "@/lib/guest-storage"
 
-export function GuestCtaBanner() {
-  const [dismissed, setDismissed] = useState(true)
-  const [completedCount, setCompletedCount] = useState(0)
+function getInitialDismissed(): boolean {
+  if (typeof window === "undefined") return true
+  return isGuestCtaDismissed()
+}
 
-  useEffect(() => {
-    setDismissed(isGuestCtaDismissed())
-    setCompletedCount(getGuestCompletedCount())
-  }, [])
+function getInitialCount(): number {
+  if (typeof window === "undefined") return 0
+  return getGuestCompletedCount()
+}
+
+export function GuestCtaBanner() {
+  const [dismissed, setDismissed] = useState(getInitialDismissed)
+  const [completedCount, setCompletedCount] = useState(getInitialCount)
 
   useEffect(() => {
     const interval = setInterval(() => {

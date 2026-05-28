@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import { cn } from "@/lib/utils"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
 
@@ -30,9 +31,11 @@ export function TimerProgress({ timeRemaining, totalTime, mode, isRunning, masco
     <div className="w-full max-w-xs mx-auto mt-4">
       <div className="relative h-10">
         {showMascot && (
-          <img
+          <Image
             src={mascotSrc}
             alt="mascot"
+            width={50}
+            height={50}
             className="absolute bottom-0 transition-all duration-300 ease-linear drop-shadow-sm"
             style={{
               left: `${Math.min(progress, 97)}%`,

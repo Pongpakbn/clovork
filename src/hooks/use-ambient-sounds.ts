@@ -5,7 +5,6 @@ import { useSoundSettings } from "@/hooks/use-sound-settings"
 import { playSound, stopSound, stopAll } from "@/lib/audio"
 
 const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
-type SoundKey = typeof SOUNDS[number]
 
 const MASTER_VOLUME_KEY = "poromodo-master-volume"
 
@@ -33,7 +32,6 @@ export function useAmbientSounds(muted: boolean, isGuest: boolean) {
         playSound(key, vol)
       }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     source.rainEnabled, source.cafeEnabled, source.fireEnabled, source.lofiEnabled,
     source.rainVolume, source.cafeVolume, source.fireVolume, source.lofiVolume,

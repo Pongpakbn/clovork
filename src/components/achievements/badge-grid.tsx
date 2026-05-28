@@ -98,7 +98,7 @@ export function BadgeGrid() {
         {unlockedCount === badges.length && badges.length > 0 && (
           <div className="mt-4 text-center">
             <p className="text-xs text-amber-500 font-medium">
-              All achievements unlocked! You're a productivity master.
+              All achievements unlocked! You&apos;re a productivity master.
             </p>
           </div>
         )}

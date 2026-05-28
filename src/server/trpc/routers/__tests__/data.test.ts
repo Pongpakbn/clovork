@@ -17,7 +17,9 @@ const { mockDb } = vi.hoisted(() => {
       insert: vi.fn().mockReturnValue({
         values: vi.fn().mockResolvedValue(undefined),
       }),
-      transaction: vi.fn().mockImplementation(async (cb: any) => {
+      transaction: vi.fn().mockImplementation(async (cb: (tx: {
+        insert: ReturnType<typeof vi.fn>
+      }) => Promise<unknown>) => {
         const tx = {
           insert: vi.fn().mockReturnValue({
             values: vi.fn().mockResolvedValue(undefined),

@@ -10,11 +10,11 @@
 // EXPECTED SKIP: Intentionally skipped when DATABASE_URL_TEST is not set.
 // See concurrency.integration.test.ts for details.
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest"
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest"
 import { drizzle } from "drizzle-orm/postgres-js"
 import postgres from "postgres"
 import { eq, and } from "drizzle-orm"
-import { initTRPC, TRPCError } from "@trpc/server"
+import { initTRPC } from "@trpc/server"
 import * as schema from "@/server/db/schema"
 import { mockAuth } from "./helpers/mock-auth"
 
@@ -26,19 +26,25 @@ mockAuth()
 
 let testDb: ReturnType<typeof drizzle>
 let sql: ReturnType<typeof postgres>
-let caller: any
-let tagsRouter: any
 
-async function setupCaller(db: any, userId: string) {
-  const t = initTRPC.context<{ db: any; user: { id: string }; ip: string }>().create()
+type TagsCaller = {
+  tags: {
+    delete: (input: { id: string }) => Promise<{ deleted: boolean; id: string }>
+    setForTask: (input: { taskId: string; tagIds: string[] }) => Promise<{ ok: boolean }>
+  }
+}
+
+let caller: TagsCaller
+
+async function setupCaller(db: ReturnType<typeof drizzle>, userId: string) {
+  const t = initTRPC.context<{ db: ReturnType<typeof drizzle>; user: { id: string }; ip: string }>().create()
   const mod = await import("@/server/trpc/routers/tags")
-  tagsRouter = mod.tagsRouter
-  const testRouter = t.router({ tags: tagsRouter })
+  const testRouter = t.router({ tags: mod.tagsRouter })
   return t.createCallerFactory(testRouter)({
     db,
     user: { id: userId },
     ip: "127.0.0.1",
-  })
+  }) as unknown as TagsCaller
 }
 
 describe.skipIf(skipIntegration)("tagsRouter integration", () => {

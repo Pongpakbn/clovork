@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
+import Image from "next/image"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
@@ -255,7 +256,7 @@ export default function SettingsPage() {
                       s.mascot === m.id ? "border-primary" : "border-border hover:border-primary/50"
                     )}
                   >
-                    <img src={m.src} alt={m.name} className="w-10 h-10 object-contain" />
+                    <Image src={m.src} alt={m.name} width={40} height={40} className="object-contain" unoptimized />
                     <span className="text-xs truncate w-full text-center">{m.name}</span>
                   </button>
                 ))}
@@ -267,7 +268,7 @@ export default function SettingsPage() {
                   )}
                 >
                   {s.customMascotUrl ? (
-                    <img src={s.customMascotUrl} alt="Custom" className="w-10 h-10 object-contain" />
+                    <Image src={s.customMascotUrl} alt="Custom" width={40} height={40} className="object-contain" unoptimized />
                   ) : (
                     <div className="w-10 h-10 rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">Link</div>
                   )}

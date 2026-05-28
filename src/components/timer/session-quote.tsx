@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Sparkles } from "lucide-react"
 
 const WORK_QUOTES = [
@@ -48,44 +48,40 @@ function addToHistory(text: string) {
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)) } catch {}
 }
 
-function pickQuote(pool: typeof WORK_QUOTES): typeof WORK_QUOTES[0] {
-  const history = getQuoteHistory()
-  const unseen = pool.filter(q => !history.includes(q.text))
-  const available = unseen.length > 0 ? unseen : pool
-  const quote = available[Math.floor(Math.random() * available.length)]
-  addToHistory(quote.text)
-  return quote
-}
-
 interface SessionQuoteProps {
   mode: "work" | "short_break" | "long_break"
   isRunning: boolean
 }
 
 export function SessionQuote({ mode, isRunning }: SessionQuoteProps) {
-  const [quote, setQuote] = useState<typeof WORK_QUOTES[0] | null>(null)
+  const pool = mode === "work" ? WORK_QUOTES : BREAK_QUOTES
+  const [quoteIndex, setQuoteIndex] = useState(() => Math.floor(Math.random() * pool.length))
   const [visible, setVisible] = useState(false)
-  const prevModeRef = useRef(mode)
+  const [prevMode, setPrevMode] = useState(mode)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastHistoryRef = useRef("")
 
-  const showQuote = useCallback((isWork: boolean) => {
-    const pool = isWork ? WORK_QUOTES : BREAK_QUOTES
-    setQuote(pickQuote(pool))
+  if (prevMode !== mode && isRunning) {
+    setPrevMode(mode)
+    setQuoteIndex(i => i + 1)
     setVisible(true)
+  }
+
+  const quote = pool[quoteIndex % pool.length]
+
+  useEffect(() => {
+    if (visible && quote && lastHistoryRef.current !== quote.text) {
+      lastHistoryRef.current = quote.text
+      addToHistory(quote.text)
+    }
+  }, [visible, quote])
+
+  useEffect(() => {
+    if (!visible) return
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => setVisible(false), 8000)
-  }, [])
-
-  useEffect(() => {
-    if (prevModeRef.current !== mode && isRunning) {
-      showQuote(mode === "work")
-    }
-    prevModeRef.current = mode
-  }, [mode, isRunning, showQuote])
-
-  useEffect(() => {
     return () => { if (timerRef.current) clearTimeout(timerRef.current) }
-  }, [])
+  }, [visible])
 
   if (!visible || !quote) return null
 

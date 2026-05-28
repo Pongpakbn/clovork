@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { RefreshCw, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -56,26 +56,28 @@ interface BreakSuggestionsProps {
 }
 
 export function BreakSuggestions({ mode, onDismiss }: BreakSuggestionsProps) {
-  const [suggestion, setSuggestion] = useState<BreakSuggestion | null>(null)
+  const list = mode === "long_break" ? LONG_BREAK_SUGGESTIONS : SHORT_BREAK_SUGGESTIONS
+  const [index, setIndex] = useState(() => Math.floor(Math.random() * list.length))
   const [visible, setVisible] = useState(true)
 
-  const pickNew = useCallback(() => {
-    const list = mode === "long_break" ? LONG_BREAK_SUGGESTIONS : SHORT_BREAK_SUGGESTIONS
-    const next = list[Math.floor(Math.random() * list.length)]
-    setSuggestion(next)
+  const [prevMode, setPrevMode] = useState(mode)
+  if (mode !== prevMode) {
+    setPrevMode(mode)
+    setIndex(i => i + 1)
     setVisible(true)
-  }, [mode])
+  }
+
+  const suggestion = list[index % list.length]
+
+  const pickNew = useCallback(() => {
+    setIndex(i => i + 1)
+    setVisible(true)
+  }, [])
 
   const handleDismiss = useCallback(() => {
     setVisible(false)
     if (onDismiss) onDismiss()
   }, [onDismiss])
-
-  useEffect(() => {
-    pickNew()
-  }, [pickNew])
-
-  if (!suggestion) return null
 
   return (
     <AnimatePresence mode="wait">

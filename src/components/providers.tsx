@@ -85,7 +85,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     enabled: mounted,
   })
 
-  const { data: settings } = trpc.settings.get.useQuery(undefined, {
+  trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
     enabled: mounted && !!data,
   })

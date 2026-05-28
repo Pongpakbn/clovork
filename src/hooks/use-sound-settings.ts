@@ -1,10 +1,9 @@
 "use client"
 
-import { useSyncExternalStore, useCallback } from "react"
+import { useSyncExternalStore, useCallback, useMemo } from "react"
 import { trpc } from "@/lib/trpc"
 
-const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
-type SoundKey = typeof SOUNDS[number]
+type SoundKey = "rain" | "cafe" | "fire" | "lofi"
 
 export interface SoundSettings {
   rainEnabled: boolean; rainVolume: number
@@ -85,7 +84,7 @@ export function useSoundSettings(isGuest: boolean) {
     onSettled: () => utils.settings.get.invalidate(),
   })
 
-  const source: SoundSettings = isGuest
+  const source: SoundSettings = useMemo(() => isGuest
     ? local
     : {
         rainEnabled: pick(settings ?? {}, "rain", "Enabled") as boolean,
@@ -97,6 +96,7 @@ export function useSoundSettings(isGuest: boolean) {
         lofiEnabled: pick(settings ?? {}, "lofi", "Enabled") as boolean,
         lofiVolume: pick(settings ?? {}, "lofi", "Volume") as number,
       }
+  , [isGuest, local, settings])
 
   const isEnabled = useCallback((key: SoundKey) => source[`${key}Enabled` as keyof SoundSettings] as boolean, [source])
   const getVolume = useCallback((key: SoundKey) => source[`${key}Volume` as keyof SoundSettings] as number, [source])

@@ -20,6 +20,7 @@ export function useFullscreen() {
 
   useEffect(() => {
     if (!isFullscreen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting idle when leaving fullscreen is a side-effect of external state
       setIsIdle(false)
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current)
       return

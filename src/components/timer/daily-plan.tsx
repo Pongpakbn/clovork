@@ -1,17 +1,14 @@
 "use client"
 
-import { useState, useMemo, useCallback, useEffect } from "react"
+import { useState, useMemo, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import {
-  Target,
   Plus,
   X,
-  GripVertical,
-  ArrowRight,
   Sun,
   Sparkles,
   CheckCircle2,
@@ -56,17 +53,9 @@ function savePlan(tasks: PlanTask[], intention: string) {
 }
 
 export function DailyPlan() {
-  const [plan, setPlan] = useState({ tasks: [] as PlanTask[], intention: "" })
-  const [adding, setAdding] = useState(false)
+  const [plan, setPlan] = useState(loadPlan)
   const [newTitle, setNewTitle] = useState("")
   const utils = trpc.useUtils()
-
-  // Load from localStorage after mount to avoid hydration mismatch
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => {
-    setPlan(loadPlan())
-    setHydrated(true)
-  }, [])
 
   const { data: columns = [] } = trpc.columns.list.useQuery()
   const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
@@ -192,7 +181,7 @@ export function DailyPlan() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sun className="h-4 w-4 text-amber-500" />
-            <span className="text-sm font-medium">Today's Plan</span>
+            <span className="text-sm font-medium">Today&apos;s Plan</span>
           </div>
           {totalCount > 0 && (
             <span className="text-xs text-muted-foreground font-mono">

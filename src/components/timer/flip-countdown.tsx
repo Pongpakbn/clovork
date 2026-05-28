@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import FlipClockCountdown from "@leenguyen/react-flip-clock-countdown"
 import "@leenguyen/react-flip-clock-countdown/dist/index.css"
 
@@ -16,13 +16,13 @@ const THEME_ACCENT = { bg: "#1a1a2e", digit: "#2a2a3a", label: "#a0a0b0", separa
 
 export function FlipCountdown({
   timeRemaining,
-  totalTime,
-  mode,
-  elapsed = 0,
   isRunning = true,
 }: FlipCountdownProps) {
   const [mounted, setMounted] = useState(false)
   const [, setTick] = useState(0)
+
+  // eslint-disable-next-line react-hooks/purity -- Date.now is necessary to compute the countdown target
+  const targetDate = useMemo(() => Date.now() + timeRemaining * 1000, [timeRemaining])
 
   useEffect(() => { setMounted(true) }, [])
 
@@ -33,8 +33,6 @@ export function FlipCountdown({
   }, [isRunning])
 
   if (!mounted) return null
-
-  const targetDate = Date.now() + timeRemaining * 1000
 
   return (
     <FlipClockCountdown

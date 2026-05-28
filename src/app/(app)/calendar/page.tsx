@@ -87,7 +87,6 @@ export default function CalendarPage() {
   }, [selectedDate, sessionsByDate])
 
   const totalEstimated = tasks.reduce((sum, t) => sum + (t.pomodorosEstimate ?? 0), 0)
-  const totalCompleted = tasks.reduce((sum, t) => sum + (t.pomodorosCompleted ?? 0), 0)
   const totalSessions = rangeSessions.filter(s => s.type === "work").length
   const dailyGoal = settings?.dailyPomodoroGoal ?? 8
 

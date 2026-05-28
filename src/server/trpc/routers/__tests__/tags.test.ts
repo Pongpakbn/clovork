@@ -34,7 +34,13 @@ const createCaller = (userId = "user_test") => {
 
 // Helper: build a tx mock with configurable select results
 // Each select call returns a chain: select → from → where → { limit | thenable }
-function buildTx(overrides: { selects?: any[][]; deleteResult?: any; insertResult?: any } = {}) {
+interface TxMock {
+  select: ReturnType<typeof vi.fn>
+  delete: ReturnType<typeof vi.fn>
+  insert: ReturnType<typeof vi.fn>
+}
+
+function buildTx(overrides: { selects?: Record<string, unknown>[][]; deleteResult?: ReturnType<typeof vi.fn>; insertResult?: ReturnType<typeof vi.fn> } = {}): TxMock {
   const selects = overrides.selects ?? [[]]
   let selectIndex = 0
   return {
@@ -45,7 +51,7 @@ function buildTx(overrides: { selects?: any[][]; deleteResult?: any; insertResul
           where: vi.fn().mockImplementation(() => ({
             limit: vi.fn().mockResolvedValue(result),
             // Also thenable for queries that await .where() directly (no .limit())
-            then: (resolve: any, reject?: any) => Promise.resolve(result).then(resolve, reject),
+            then: (resolve: (value: unknown) => unknown, reject?: (reason?: unknown) => unknown) => Promise.resolve(result).then(resolve, reject),
           })),
         }),
       }
@@ -60,7 +66,7 @@ describe("tagsRouter.delete", () => {
 
   it("throws NOT_FOUND when tag does not belong to user", async () => {
     const tx = buildTx({ selects: [[]] })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller("user_A")
     await expect(caller.tags.delete({ id: "tag_other" })).rejects.toThrow("Tag not found")
@@ -69,7 +75,7 @@ describe("tagsRouter.delete", () => {
   it("deletes tag (cascade handles task_tags automatically)", async () => {
     const txDelete = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) })
     const tx = buildTx({ selects: [[{ id: "tag_1" }]], deleteResult: txDelete })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller()
     const result = await caller.tags.delete({ id: "tag_1" })
@@ -84,7 +90,7 @@ describe("tagsRouter.delete", () => {
       where: vi.fn().mockRejectedValue(new Error("DB error")),
     })
     const tx = buildTx({ selects: [[{ id: "tag_1" }]], deleteResult: txDelete })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller()
     await expect(caller.tags.delete({ id: "tag_1" })).rejects.toThrow("DB error")
@@ -175,7 +181,7 @@ describe("tagsRouter.setForTask", () => {
   it("throws NOT_FOUND when task does not belong to user", async () => {
     // All inside transaction now — tx.select returns empty for task
     const tx = buildTx({ selects: [[]] })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller("user_A")
     await expect(caller.tags.setForTask({ taskId: "task_other", tagIds: ["tag_1"] }))
@@ -187,7 +193,7 @@ describe("tagsRouter.setForTask", () => {
     const tx = buildTx({
       selects: [[{ id: "task_1" }], [{ id: "tag_1" }]],
     })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller()
     await expect(caller.tags.setForTask({ taskId: "task_1", tagIds: ["tag_1", "tag_other"] }))
@@ -203,7 +209,7 @@ describe("tagsRouter.setForTask", () => {
       deleteResult: txDelete,
       insertResult: txInsert,
     })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller()
     const result = await caller.tags.setForTask({ taskId: "task_1", tagIds: ["tag_1", "tag_2"] })
@@ -227,7 +233,7 @@ describe("tagsRouter.setForTask", () => {
         values: vi.fn().mockRejectedValue(new Error("Unique constraint violation")),
       }),
     })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller()
     await expect(caller.tags.setForTask({ taskId: "task_1", tagIds: ["tag_1"] }))
@@ -243,7 +249,7 @@ describe("tagsRouter.setForTask", () => {
       deleteResult: txDelete,
       insertResult: txInsert,
     })
-    mockDb.transaction.mockImplementation(async (cb: any) => await cb(tx))
+    mockDb.transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<unknown>) => await cb(tx))
 
     const caller = createCaller()
     const result = await caller.tags.setForTask({ taskId: "task_1", tagIds: [] })

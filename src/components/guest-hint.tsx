@@ -1,11 +1,16 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 
 const DISMISSED_KEY = "poromodo_guest_hint_dismissed"
 
 export function GuestHint() {
   const [visible, setVisible] = useState(false)
+
+  const dismiss = useCallback(() => {
+    setVisible(false)
+    localStorage.setItem(DISMISSED_KEY, "true")
+  }, [])
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -15,12 +20,7 @@ export function GuestHint() {
     const showTimer = setTimeout(() => setVisible(true), 1500)
     const hideTimer = setTimeout(() => dismiss(), 16500)
     return () => { clearTimeout(showTimer); clearTimeout(hideTimer) }
-  }, [])
-
-  const dismiss = () => {
-    setVisible(false)
-    localStorage.setItem(DISMISSED_KEY, "true")
-  }
+  }, [dismiss])
 
   if (!visible) return null
 

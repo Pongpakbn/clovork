@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState } from "react"
+import Image from "next/image"
 
 export interface BackgroundOption {
   id: string
@@ -146,20 +147,14 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   const rawUrl = isCustom ? customUrl : BUILT_IN_BACKGROUNDS.find(b => b.id === backgroundId)?.url
   const mediaUrl = rawUrl ? resolveMediaUrl(rawUrl) : undefined
 
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
+  const loadedUrl = mediaUrl ?? null
+  const [prevLoadedUrl, setPrevLoadedUrl] = useState<string | null>(null)
   const [prevUrl, setPrevUrl] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!mediaUrl) {
-      setLoadedUrl(null)
-      return
-    }
-
-    if (mediaUrl === loadedUrl) return
-
-    setPrevUrl(loadedUrl)
-    setLoadedUrl(mediaUrl)
-  }, [mediaUrl])
+  if (loadedUrl !== prevLoadedUrl) {
+    setPrevUrl(prevLoadedUrl)
+    setPrevLoadedUrl(loadedUrl)
+  }
 
   if (isNone || !mediaUrl) return null
 
@@ -183,12 +178,14 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
     }
     if (isGifUrl(url)) {
       return (
-        <img
+        <Image
           key={url}
           src={url}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+          fill
+          className="absolute inset-0 object-cover transition-opacity duration-700"
           style={{ opacity }}
+          unoptimized
         />
       )
     }

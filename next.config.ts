@@ -1,3 +1,4 @@
+import path from "path"
 import type { NextConfig } from "next"
 import { withSentryConfig } from "@sentry/nextjs"
 
@@ -9,9 +10,13 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: path.resolve(__dirname),
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "media.tenor.com" },
     ],
   },
   async headers() {
