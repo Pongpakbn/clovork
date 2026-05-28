@@ -60,21 +60,12 @@ export function DailyQuote() {
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <div className="bg-linear-to-r from-primary/5 via-primary/10 to-primary/5 rounded-xl p-4 text-center relative">
+      <div className="bg-linear-to-r from-primary/5 via-primary/10 to-primary/5 rounded-xl p-4 text-center">
         <Sparkles className="h-4 w-4 text-primary/60 mx-auto mb-2" />
         <p className="text-sm italic text-foreground/80 leading-relaxed">
           &ldquo;{quote.text}&rdquo;
         </p>
         <p className="text-xs text-muted-foreground mt-1.5">&mdash; {quote.author}</p>
-        <button
-          onClick={() => {
-            localStorage.setItem("poromodo-quote-dismissed", new Date().toISOString().split("T")[0])
-            setDismissed(true)
-          }}
-          className="absolute top-2 right-2 text-muted-foreground/70 hover:text-muted-foreground text-xs"
-        >
-          &times;
-        </button>
       </div>
     </div>
   )

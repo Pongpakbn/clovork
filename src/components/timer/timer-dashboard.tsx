@@ -200,7 +200,7 @@ export function TimerDashboard() {
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
-      <SessionQuote mode={mode} isRunning={isRunning} />
+      {!focusMode && <SessionQuote mode={mode} isRunning={isRunning} />}
       {!focusMode && (
         <div className="hidden md:block fixed top-8 left-8 z-30 space-y-3">
           <TodayFocus />
