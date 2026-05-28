@@ -15,7 +15,6 @@ import {
 } from "lucide-react"
 
 interface TimerControlPillProps {
-  isGuest: boolean
   linkedTaskId: string | null
   onSelectTask: (id: string | null) => void
   isFullscreen: boolean
@@ -30,7 +29,6 @@ interface TimerControlPillProps {
 }
 
 export function TimerControlPill({
-  isGuest,
   linkedTaskId,
   onSelectTask,
   isFullscreen,
@@ -49,13 +47,11 @@ export function TimerControlPill({
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
       {/* Navigation Pill */}
       <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
-        {!isGuest && (
-          <TaskPanel
-            linkedTaskId={linkedTaskId}
-            onSelectTask={onSelectTask}
-          />
-        )}
-        {!isGuest && <div className="w-px h-6 bg-border mx-1" />}
+        <TaskPanel
+          linkedTaskId={linkedTaskId}
+          onSelectTask={onSelectTask}
+        />
+        <div className="w-px h-6 bg-border mx-1" />
         <Button
           variant="ghost"
           size="icon"
@@ -87,7 +83,7 @@ export function TimerControlPill({
 
       {/* Actions Pill */}
       <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
-        {!isGuest && <SessionBadge />}
+        <SessionBadge />
         <div className="w-px h-6 bg-border mx-1" />
         {notificationsBlocked && (
           <div title="Notifications are blocked. Enable them in your browser settings.">

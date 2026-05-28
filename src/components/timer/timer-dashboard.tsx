@@ -4,7 +4,6 @@ import { useEffect, useState, useMemo, useCallback } from "react"
 import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
-import { useAuth } from "@/components/providers"
 import { trpc } from "@/lib/trpc"
 
 import { TimerDisplay } from "@/components/timer/timer-display"
@@ -30,7 +29,6 @@ const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m =
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
 
 export function TimerDashboard() {
-  const { isGuest } = useAuth()
   const [focusMode, setFocusMode] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
   const { displayStyle, muted, toggleMute } = useSessionState()
@@ -42,16 +40,13 @@ export function TimerDashboard() {
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
-    enabled: !isGuest,
   })
 
-  const { data: todaySessions = [] } = trpc.sessions.listToday.useQuery(undefined, {
-    enabled: !isGuest,
-  })
+  const { data: todaySessions = [] } = trpc.sessions.listToday.useQuery()
 
   const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
     { limit: 200 },
-    { getNextPageParam: (p) => p.nextCursor, enabled: !isGuest }
+    { getNextPageParam: (p) => p.nextCursor }
   )
   const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
 
@@ -60,10 +55,8 @@ export function TimerDashboard() {
     isRunning, linkedTaskId, setLinkedTaskId, setLinkedTagId,
     start, pause, reset, skip, stop,
   } = useTimer({
-    isGuest,
     onSessionComplete: (sessionId) => {
       setCompletedSessionId(sessionId)
-      if (isGuest) return
       const freq = settings?.sessionNoteFrequency ?? "occasionally"
       if (freq === "off") return
       if (freq === "always") { setNoteDialogOpen(true); return }
@@ -90,12 +83,12 @@ export function TimerDashboard() {
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported, isFullscreenIdle } = useFullscreen()
 
   const handleStart = useCallback(() => {
-    if (!isGuest && mode === "work" && !linkedTaskId && !isRunning) {
+    if (mode === "work" && !linkedTaskId && !isRunning) {
       setTaskPromptOpen(true)
     } else {
       start()
     }
-  }, [mode, linkedTaskId, isRunning, start, isGuest])
+  }, [mode, linkedTaskId, isRunning, start])
 
   const handleSelectTaskAndStart = useCallback((taskId: string, tagId?: string | null) => {
     setLinkedTaskId(taskId)
@@ -124,13 +117,13 @@ export function TimerDashboard() {
     onTogglePip: togglePip,
   })
 
-  useAmbientSounds(muted, isGuest)
+  useAmbientSounds(muted)
 
   const notificationsBlocked = typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied" && !!settings?.notificationsEnabled
 
   useEffect(() => {
     if (isRunning) return
-    if (isGuest || settings?.notifyIdleReminder === false) return
+    if (settings?.notifyIdleReminder === false) return
 
     let idleTimer: ReturnType<typeof setTimeout>
     let repeatTimer: ReturnType<typeof setInterval>
@@ -176,7 +169,7 @@ export function TimerDashboard() {
       clearInterval(repeatTimer)
       events.forEach(e => window.removeEventListener(e, resetIdle))
     }
-  }, [isRunning, isGuest, settings?.notifyIdleReminder])
+  }, [isRunning, settings?.notifyIdleReminder])
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
@@ -192,7 +185,7 @@ export function TimerDashboard() {
         </div>
       )}
 
-      {!focusMode && !isGuest && mode === "work" && (
+      {!focusMode && mode === "work" && (
         <div className="hidden md:block fixed top-8 right-8 z-30">
           <StreakDisplay />
         </div>
@@ -241,7 +234,6 @@ export function TimerDashboard() {
       )}
 
       <TimerControlPill
-        isGuest={isGuest}
         linkedTaskId={linkedTaskId}
         onSelectTask={setLinkedTaskId}
         isFullscreen={isFullscreen}
@@ -290,18 +282,18 @@ export function TimerDashboard() {
         </DialogContent>
       </Dialog>
 
-      {!isGuest && <TaskPromptDialog
+      <TaskPromptDialog
         open={taskPromptOpen}
         onClose={() => setTaskPromptOpen(false)}
         onSelectTask={handleSelectTaskAndStart}
         onStartWithout={(tagId) => { setLinkedTagId(tagId ?? null); setTaskPromptOpen(false); start() }}
-      />}
+      />
 
-      {!isGuest && <SessionNoteDialog
+      <SessionNoteDialog
         open={noteDialogOpen}
         onClose={() => setNoteDialogOpen(false)}
         sessionId={completedSessionId}
-      />}
+      />
     </div>
   )
 }

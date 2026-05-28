@@ -14,9 +14,30 @@ function getBaseUrl() {
   return `http://localhost:${process.env.PORT ?? 3000}`
 }
 
-// Wrap fetch to always include credentials for cookie-based auth
-const fetchWithCredentials: typeof fetch = (input, init) =>
-  fetch(input, { ...init, credentials: "include" })
+const GUEST_ID_KEY = "poromodo_guest_id"
+
+export function getGuestId(): string | null {
+  if (typeof window === "undefined") return null
+  return localStorage.getItem(GUEST_ID_KEY)
+}
+
+export function setGuestId(id: string) {
+  localStorage.setItem(GUEST_ID_KEY, id)
+}
+
+export function clearGuestId() {
+  localStorage.removeItem(GUEST_ID_KEY)
+}
+
+// Wrap fetch to always include credentials + guest ID header
+const fetchWithCredentials: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers)
+  const guestId = getGuestId()
+  if (guestId) {
+    headers.set("x-guest-id", guestId)
+  }
+  return fetch(input, { ...init, credentials: "include", headers })
+}
 
 export function TRPCProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({

@@ -9,8 +9,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { getGuestSessions, clearGuestData, getGuestSoundSettings } from "@/lib/guest-storage"
-import { toast } from "sonner"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -38,37 +36,6 @@ export default function LoginPage() {
       }
 
       await utils.auth.me.invalidate()
-
-      // Migrate guest sessions (Auth.js cookie is now set)
-      const guestSessions = getGuestSessions()
-      if (guestSessions.length > 0) {
-        try {
-          await fetch("/api/trpc/data.importAll", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({
-              0: { json: JSON.stringify({ version: 1, tasks: [], sessions: guestSessions }) }
-            }),
-          })
-          clearGuestData()
-          toast.success(`${guestSessions.length} guest session${guestSessions.length > 1 ? "s" : ""} imported!`)
-        } catch {}
-      }
-
-      // Migrate guest sound settings
-      const guestSounds = getGuestSoundSettings()
-      if (guestSounds) {
-        try {
-          await fetch("/api/trpc/settings.update", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ 0: { json: guestSounds } }),
-          })
-        } catch {}
-      }
-
       router.push("/timer")
     } catch {
       setError("Something went wrong. Please try again.")

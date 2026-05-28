@@ -10,13 +10,10 @@ import { format } from "date-fns"
 import { Flame, Clock, Target, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { useAuth } from "@/components/providers"
-import { GuestGate } from "@/components/guest-gate"
 
 type Tab = "week" | "month" | "year"
 
 export default function StatsPage() {
-  const { isGuest } = useAuth()
   const [tab, setTab] = useState<Tab>("week")
   const [monthOffset, setMonthOffset] = useState(0)
   const [yearOffset, setYearOffset] = useState(0)
@@ -25,16 +22,16 @@ export default function StatsPage() {
   const displayMonth = new Date(now.getFullYear(), now.getMonth() - monthOffset)
   const displayYear = now.getFullYear() - yearOffset
 
-  const { data: today } = trpc.stats.getToday.useQuery(undefined, { enabled: !isGuest })
-  const { data: week = [] } = trpc.stats.getWeek.useQuery(undefined, { enabled: !isGuest })
+  const { data: today } = trpc.stats.getToday.useQuery()
+  const { data: week = [] } = trpc.stats.getWeek.useQuery()
   const { data: monthData = [] } = trpc.stats.getMonth.useQuery({
     year: displayMonth.getFullYear(),
     month: displayMonth.getMonth(),
-  }, { enabled: !isGuest })
-  const { data: yearData = [] } = trpc.stats.getYear.useQuery({ year: displayYear }, { placeholderData: (prev) => prev, enabled: !isGuest })
-  const { data: streakData } = trpc.stats.getStreak.useQuery(undefined, { enabled: !isGuest })
-  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity, enabled: !isGuest })
-  const { data: tagDistribution = [] } = trpc.stats.getTagDistribution.useQuery(undefined, { enabled: !isGuest })
+  })
+  const { data: yearData = [] } = trpc.stats.getYear.useQuery({ year: displayYear }, { placeholderData: (prev) => prev })
+  const { data: streakData } = trpc.stats.getStreak.useQuery()
+  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
+  const { data: tagDistribution = [] } = trpc.stats.getTagDistribution.useQuery()
 
   const weekTotal = week.reduce((acc, day) => acc + (day.totalPomodoros ?? 0), 0)
   const monthTotal = monthData.reduce((acc, d) => acc + (d.totalPomodoros ?? 0), 0)
@@ -43,29 +40,10 @@ export default function StatsPage() {
 
   const weeklyGoal = settings?.weeklyPomodoroGoal ?? 40
   const weeklyProgress = weeklyGoal > 0 ? Math.min((weekTotal / weeklyGoal) * 100, 100) : 0
+
   return (
     <div className="space-y-4">
-      {isGuest ? (
-        <GuestGate title="Sign in to view statistics" description="Track your focus sessions and progress">
-          <div className="space-y-4">
-            <div className="flex items-center">
-              <div className="flex gap-1 bg-muted rounded-lg p-1">
-                {(["week", "month", "year"] as const).map(([t]) => (
-                  <button key={t} className="px-3 py-1 rounded-md text-xs font-medium text-muted-foreground">{
-                    t === "week" ? "7 Days" : t === "month" ? "Month" : "Year"
-                  }</button>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Card key={i}><CardContent className="pt-3"><p className="text-2xl font-bold">0</p></CardContent></Card>
-              ))}
-            </div>
-          </div>
-        </GuestGate>
-      ) :
-      weekTotal === 0 && (today?.totalPomodoros ?? 0) === 0 && monthTotal === 0 && yearTotal === 0 ? (
+      {weekTotal === 0 && (today?.totalPomodoros ?? 0) === 0 && monthTotal === 0 && yearTotal === 0 ? (
         <EmptyState
           icon={<Target className="h-8 w-8 text-muted-foreground" />}
           title="No sessions yet"

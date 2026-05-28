@@ -8,8 +8,6 @@ import { TimerDashboard } from "@/components/timer/timer-dashboard"
 import { SectionErrorBoundary } from "@/components/section-error-boundary"
 import { PageSheet } from "@/components/layout/page-sheet"
 import { LoadingScreen } from "@/components/layout/loading-screen"
-import { GuestCtaBanner } from "@/components/guest-cta-banner"
-import { GuestHint } from "@/components/guest-hint"
 import { LoginDialogProvider } from "@/components/login-dialog-provider"
 import { SessionStateProvider } from "@/hooks/use-session-state"
 import { usePathname, useRouter } from "next/navigation"
@@ -25,7 +23,7 @@ const SHEET_TITLES: Record<string, string> = {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading, isGuest } = useAuth()
+  const { user, loading } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -36,7 +34,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     enabled: !!user,
   })
 
-  const isAuthPage = pathname === "/login" || pathname === "/register"
   const isTimerPage = pathname === "/timer"
 
   const routeToPage: Record<string, DockPage> = {
@@ -47,22 +44,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeSheet = isTimerPage ? null : (routeToPage[pathname] ?? null)
 
   useEffect(() => {
-    if (loading) return
-    if (!user && !isAuthPage && !isGuest) {
-      router.push("/login")
-    } else if (user && isAuthPage) {
-      router.push("/timer")
-    }
-  }, [user, loading, isAuthPage, isGuest, router])
-
-  useEffect(() => {
-    if (user && !isGuest && !isAuthPage && !isOnboarded()) {
+    if (user && !isOnboarded()) {
       setShowOnboarding(true)
     }
-  }, [user, isAuthPage, isGuest])
+  }, [user])
 
   useEffect(() => {
-    if (user && !isAuthPage) {
+    if (user) {
       processRecurring.mutate(undefined, {
         onSuccess: (res) => {
           if (res?.processed > 0) {
@@ -72,18 +60,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on auth change, not on mutation reference
-  }, [user, isAuthPage])
+  }, [user])
 
   const handleCloseSheet = useCallback(() => {
     router.push("/timer")
   }, [router])
 
-  if (loading) {
+  if (loading || !user) {
     return <LoadingScreen />
   }
-
-  if (!user && !isGuest && !isAuthPage) return null
-  if (user && isAuthPage) return null
 
   const isRightDrawer = activeSheet !== null
 
@@ -95,8 +80,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to timer
       </a>
-      {isGuest && <GuestCtaBanner />}
-      {isGuest && <GuestHint />}
 
       {showOnboarding && (
         <Onboarding onComplete={() => setShowOnboarding(false)} />

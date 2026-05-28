@@ -7,8 +7,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { getGuestSessions, clearGuestData, getGuestSoundSettings } from "@/lib/guest-storage"
-import { toast } from "sonner"
 import Link from "next/link"
 
 interface LoginDialogProps {
@@ -37,33 +35,6 @@ export function LoginDialog({ open, onOpenChange, title = "Sign In" }: LoginDial
       }
 
       await utils.auth.me.invalidate()
-
-      const guestSessions = getGuestSessions()
-      if (guestSessions.length > 0) {
-        try {
-          await fetch("/api/trpc/data.importAll", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ 0: { json: JSON.stringify({ version: 1, tasks: [], sessions: guestSessions }) } }),
-          })
-          clearGuestData()
-          toast.success(`${guestSessions.length} guest session${guestSessions.length > 1 ? "s" : ""} imported!`)
-        } catch {}
-      }
-
-      const guestSounds = getGuestSoundSettings()
-      if (guestSounds) {
-        try {
-          await fetch("/api/trpc/settings.update", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ 0: { json: guestSounds } }),
-          })
-        } catch {}
-      }
-
       onOpenChange(false)
     } catch {
       setError("Something went wrong. Please try again.")

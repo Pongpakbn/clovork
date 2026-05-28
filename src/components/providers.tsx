@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, Component } from "react"
+import { useState, useEffect, useRef, Component } from "react"
 import { useRouter } from "next/navigation"
-import { trpc } from "@/lib/trpc"
+import { trpc, setGuestId, clearGuestId } from "@/lib/trpc"
 import { createContext, useContext } from "react"
 import { clearTimerState } from "@/lib/timer-persistence"
 import { useQueryClient } from "@tanstack/react-query"
@@ -17,14 +17,12 @@ interface User {
 interface AuthContextValue {
   user: User | null
   loading: boolean
-  isGuest: boolean
   logout: () => void
 }
 
 export const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
-  isGuest: false,
   logout: () => {},
 })
 
@@ -68,6 +66,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [mounted, setMounted] = useState(false)
+  const isCreatingGuestRef = useRef(false)
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -90,6 +89,27 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     enabled: mounted && !!data,
   })
 
+  // Auto-guest bootstrap: when no user, create a guest and store ID in localStorage
+  const createGuest = trpc.auth.createGuest.useMutation()
+  const utils = trpc.useUtils()
+
+  useEffect(() => {
+    if (!mounted || isPending || data || isCreatingGuestRef.current) return
+
+    isCreatingGuestRef.current = true
+
+    createGuest.mutate(undefined, {
+      onSuccess: async (guest) => {
+        setGuestId(guest.id)
+        await utils.auth.me.invalidate()
+      },
+      onError: (err) => {
+        console.error("[auth] Auto-guest creation failed:", err)
+        isCreatingGuestRef.current = false
+      },
+    })
+  }, [mounted, isPending, data])
+
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)")
     const apply = (dark: boolean) => {
@@ -108,20 +128,16 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [isError])
 
   const logout = async () => {
-    // Clear all cached tRPC/react-query data
     queryClient.clear()
-    // Sign out via Auth.js (clears session cookie)
     await signOut({ redirect: false })
-    // Clear timer persistence
+    clearGuestId()
     clearTimerState()
-    router.push("/login")
+    router.push("/timer")
     router.refresh()
   }
 
-  const isGuest = !isPending && mounted && !data
-
   return (
-    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted, isGuest, logout }}>
+    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted || (!data && isCreatingGuestRef.current), logout }}>
       {children}
     </AuthContext.Provider>
   )

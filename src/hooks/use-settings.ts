@@ -4,55 +4,13 @@ import { toast } from "sonner"
 import type { AlarmType } from "@/lib/audio"
 import type { MascotType } from "@/lib/mascots"
 import type { TimerThemeType } from "@/lib/themes"
-import { useAuth } from "@/components/providers"
 import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
 
 type SoundKey = "rain" | "cafe" | "fire" | "lofi"
 
-const GUEST_SOUND_KEY = "poromodo-guest-sounds"
-const LEGACY_GUEST_SOUND_KEY = "poromodo-guest-sounds"
-
-interface GuestSoundSettings {
-  rainEnabled: boolean; rainVolume: number
-  cafeEnabled: boolean; cafeVolume: number
-  fireEnabled: boolean; fireVolume: number
-  lofiEnabled: boolean; lofiVolume: number
-}
-
-const DEFAULT_SOUNDS: GuestSoundSettings = {
-  rainEnabled: false, rainVolume: 50,
-  cafeEnabled: false, cafeVolume: 50,
-  fireEnabled: false, fireVolume: 50,
-  lofiEnabled: false, lofiVolume: 50,
-}
-
-function readGuestSounds(): GuestSoundSettings {
-  if (typeof window === "undefined") return { ...DEFAULT_SOUNDS }
-  try {
-    // Migrate from legacy key
-    const legacy = localStorage.getItem(LEGACY_GUEST_SOUND_KEY)
-    if (legacy) {
-      const parsed = { ...DEFAULT_SOUNDS, ...JSON.parse(legacy) }
-      localStorage.setItem(GUEST_SOUND_KEY, JSON.stringify(parsed))
-      localStorage.removeItem(LEGACY_GUEST_SOUND_KEY)
-      return parsed
-    }
-    const raw = localStorage.getItem(GUEST_SOUND_KEY)
-    return raw ? { ...DEFAULT_SOUNDS, ...JSON.parse(raw) } : { ...DEFAULT_SOUNDS }
-  } catch {
-    return { ...DEFAULT_SOUNDS }
-  }
-}
-
-function saveGuestSounds(s: GuestSoundSettings) {
-  try { localStorage.setItem(GUEST_SOUND_KEY, JSON.stringify(s)) } catch {}
-}
-
 export function useSettings() {
-  const { isGuest } = useAuth()
   const { data: settings, refetch } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
-    enabled: !isGuest,
   })
   const utils = trpc.useUtils()
   const updateSettings = trpc.settings.update.useMutation({
@@ -99,10 +57,9 @@ export function useSettings() {
   const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
   const debouncedUpdate = useCallback((key: string, value: unknown) => {
-    if (isGuest) return
     if (debounceTimersRef.current[key]) clearTimeout(debounceTimersRef.current[key])
     debounceTimersRef.current[key] = setTimeout(() => updateSettings.mutate({ [key]: value }), 500)
-  }, [updateSettings, isGuest])
+  }, [updateSettings])
 
   const [workDuration, setWorkDuration] = useState<number>(DEFAULT_SETTINGS.workDuration)
   const [shortBreak, setShortBreak] = useState<number>(DEFAULT_SETTINGS.shortBreakDuration)
@@ -128,16 +85,15 @@ export function useSettings() {
   const [timerTheme, setTimerThemeState] = useState<TimerThemeType>(DEFAULT_SETTINGS.timerTheme as TimerThemeType)
   const settingsSyncedRef = useRef(false)
 
-  // Sound settings — initialize from localStorage for guests, defaults for users
-  const guestSounds = useRef(readGuestSounds())
-  const [rainEnabled, setRainEnabled] = useState<boolean>(guestSounds.current.rainEnabled)
-  const [rainVolume, setRainVolume] = useState<number>(guestSounds.current.rainVolume)
-  const [cafeEnabled, setCafeEnabled] = useState<boolean>(guestSounds.current.cafeEnabled)
-  const [cafeVolume, setCafeVolume] = useState<number>(guestSounds.current.cafeVolume)
-  const [fireEnabled, setFireEnabled] = useState<boolean>(guestSounds.current.fireEnabled)
-  const [fireVolume, setFireVolume] = useState<number>(guestSounds.current.fireVolume)
-  const [lofiEnabled, setLofiEnabled] = useState<boolean>(guestSounds.current.lofiEnabled)
-  const [lofiVolume, setLofiVolume] = useState<number>(guestSounds.current.lofiVolume)
+  // Sound settings
+  const [rainEnabled, setRainEnabled] = useState<boolean>(DEFAULT_SETTINGS.rainEnabled)
+  const [rainVolume, setRainVolume] = useState<number>(DEFAULT_SETTINGS.rainVolume)
+  const [cafeEnabled, setCafeEnabled] = useState<boolean>(DEFAULT_SETTINGS.cafeEnabled)
+  const [cafeVolume, setCafeVolume] = useState<number>(DEFAULT_SETTINGS.cafeVolume)
+  const [fireEnabled, setFireEnabled] = useState<boolean>(DEFAULT_SETTINGS.fireEnabled)
+  const [fireVolume, setFireVolume] = useState<number>(DEFAULT_SETTINGS.fireVolume)
+  const [lofiEnabled, setLofiEnabled] = useState<boolean>(DEFAULT_SETTINGS.lofiEnabled)
+  const [lofiVolume, setLofiVolume] = useState<number>(DEFAULT_SETTINGS.lofiVolume)
 
   useEffect(() => {
     if (settings && !settingsSyncedRef.current) {
@@ -221,7 +177,6 @@ export function useSettings() {
   const [isUploading, setIsUploading] = useState(false)
 
   const uploadFile = async (file: File) => {
-    if (isGuest) return
     setIsUploading(true)
     try {
       const form = new FormData()
@@ -245,35 +200,8 @@ export function useSettings() {
 
   const guardedSetter = <T,>(setter: (v: T) => void, key: string) => (v: T) => {
     setter(v)
-    if (isGuest) return
     updateSettings.mutate({ [key]: v })
   }
-
-  const persistGuestSounds = useCallback(() => {
-    if (!isGuest) return
-    saveGuestSounds({ rainEnabled, rainVolume, cafeEnabled, cafeVolume, fireEnabled, fireVolume, lofiEnabled, lofiVolume })
-  }, [isGuest, rainEnabled, rainVolume, cafeEnabled, cafeVolume, fireEnabled, fireVolume, lofiEnabled, lofiVolume])
-
-  const soundSetter = useCallback(<T,>(setter: (v: T) => void, key: string) => (v: T) => {
-    setter(v)
-    if (isGuest) {
-      // Persist to localStorage — will also save after persistGuestSounds updates
-      saveGuestSounds({
-        rainEnabled: key === "rainEnabled" ? v as boolean : rainEnabled,
-        rainVolume: key === "rainVolume" ? v as number : rainVolume,
-        cafeEnabled: key === "cafeEnabled" ? v as boolean : cafeEnabled,
-        cafeVolume: key === "cafeVolume" ? v as number : cafeVolume,
-        fireEnabled: key === "fireEnabled" ? v as boolean : fireEnabled,
-        fireVolume: key === "fireVolume" ? v as number : fireVolume,
-        lofiEnabled: key === "lofiEnabled" ? v as boolean : lofiEnabled,
-        lofiVolume: key === "lofiVolume" ? v as number : lofiVolume,
-      })
-      return
-    }
-    updateSettings.mutate({ [key]: v })
-  }, [isGuest, updateSettings, rainEnabled, rainVolume, cafeEnabled, cafeVolume, fireEnabled, fireVolume, lofiEnabled, lofiVolume])
-
-  const soundVolumeTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
   const toggleSound = useCallback((key: SoundKey) => {
     const enabledKey = `${key}Enabled` as const
@@ -283,17 +211,8 @@ export function useSettings() {
     const getterMap: Record<string, boolean> = { rainEnabled, cafeEnabled, fireEnabled, lofiEnabled }
     const newVal = !getterMap[enabledKey]
     setters[enabledKey](newVal)
-    if (isGuest) {
-      saveGuestSounds({
-        rainEnabled: enabledKey === "rainEnabled" ? newVal : rainEnabled,
-        rainVolume, cafeEnabled: enabledKey === "cafeEnabled" ? newVal : cafeEnabled,
-        cafeVolume, fireEnabled: enabledKey === "fireEnabled" ? newVal : fireEnabled,
-        fireVolume, lofiEnabled: enabledKey === "lofiEnabled" ? newVal : lofiEnabled, lofiVolume,
-      })
-    } else {
-      updateSettings.mutate({ [enabledKey]: newVal })
-    }
-  }, [isGuest, updateSettings, rainEnabled, rainVolume, cafeEnabled, cafeVolume, fireEnabled, fireVolume, lofiEnabled, lofiVolume])
+    updateSettings.mutate({ [enabledKey]: newVal })
+  }, [updateSettings, rainEnabled, cafeEnabled, fireEnabled, lofiEnabled])
 
   const setSoundVolume = useCallback((key: SoundKey, vol: number) => {
     const volumeKey = `${key}Volume` as const
@@ -301,18 +220,9 @@ export function useSettings() {
       rainVolume: setRainVolume, cafeVolume: setCafeVolume, fireVolume: setFireVolume, lofiVolume: setLofiVolume,
     }
     setters[volumeKey](vol)
-    if (isGuest) {
-      saveGuestSounds({
-        rainEnabled, rainVolume: volumeKey === "rainVolume" ? vol : rainVolume,
-        cafeEnabled, cafeVolume: volumeKey === "cafeVolume" ? vol : cafeVolume,
-        fireEnabled, fireVolume: volumeKey === "fireVolume" ? vol : fireVolume,
-        lofiEnabled, lofiVolume: volumeKey === "lofiVolume" ? vol : lofiVolume,
-      })
-    } else {
-      if (soundVolumeTimersRef.current[volumeKey]) clearTimeout(soundVolumeTimersRef.current[volumeKey])
-      soundVolumeTimersRef.current[volumeKey] = setTimeout(() => updateSettings.mutate({ [volumeKey]: vol }), 500)
-    }
-  }, [isGuest, updateSettings, rainEnabled, rainVolume, cafeEnabled, cafeVolume, fireEnabled, fireVolume, lofiEnabled, lofiVolume])
+    if (debounceTimersRef.current[volumeKey]) clearTimeout(debounceTimersRef.current[volumeKey])
+    debounceTimersRef.current[volumeKey] = setTimeout(() => updateSettings.mutate({ [volumeKey]: vol }), 500)
+  }, [updateSettings, rainEnabled, rainVolume, cafeEnabled, cafeVolume, fireEnabled, fireVolume, lofiEnabled, lofiVolume])
 
   return {
     // Timer
@@ -322,13 +232,12 @@ export function useSettings() {
 
     // Appearance
     alarmSound,
-    setAlarmSound: (v: AlarmType) => { setAlarmSound(v); if (!isGuest) updateSettings.mutate({ alarmSound: v }) },
+    setAlarmSound: (v: AlarmType) => { setAlarmSound(v); updateSettings.mutate({ alarmSound: v }) },
     backgroundId,
     setBackgroundId: guardedSetter(setBackgroundId, "backgroundId"),
     customUrlInput,
     setCustomUrlInput,
     saveCustomBackground: () => {
-      if (isGuest) return
       if (!customUrlInput.trim()) {
         toast.error("Please enter a URL")
         return
@@ -354,7 +263,6 @@ export function useSettings() {
     setAutoStartTimer: guardedSetter(setAutoStartTimer, "autoStartTimer"),
     notificationsEnabled,
     setNotificationsEnabled: (v: boolean) => {
-      if (isGuest) return
       if (v && typeof window !== "undefined" && "Notification" in window) {
         if (Notification.permission === "denied") {
           toast.error("Notifications blocked", { description: "Enable them in your browser's site settings (click the lock icon in the address bar)." })
@@ -391,7 +299,6 @@ export function useSettings() {
     customMascotUrlInput,
     setCustomMascotUrlInput,
     saveCustomMascotUrl: () => {
-      if (isGuest) return
       if (!customMascotUrlInput.trim()) {
         toast.error("Please enter a URL")
         return

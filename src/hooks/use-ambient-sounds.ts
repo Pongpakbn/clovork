@@ -17,7 +17,7 @@ function getMasterVolume(): number {
   }
 }
 
-export function useAmbientSounds(muted: boolean, _isGuest?: boolean) {
+export function useAmbientSounds(muted: boolean) {
   const s = useSettings()
 
   useEffect(() => {

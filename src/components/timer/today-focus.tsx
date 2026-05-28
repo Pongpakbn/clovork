@@ -7,28 +7,22 @@ import { cn } from "@/lib/utils"
 import { Target, TrendingUp } from "lucide-react"
 
 export function TodayFocus() {
-  const { user, isGuest } = useAuth()
+  const { user } = useAuth()
   const [time, setTime] = useState<string | null>(null)
   const [greeting, setGreeting] = useState("")
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
-    enabled: !isGuest,
   })
 
-  const { data: todayStats } = trpc.stats.getToday.useQuery(undefined, {
-    enabled: !isGuest,
-  })
+  const { data: todayStats } = trpc.stats.getToday.useQuery()
 
-  const { data: columnsData } = trpc.columns.list.useQuery(undefined, {
-    enabled: !isGuest,
-  })
+  const { data: columnsData } = trpc.columns.list.useQuery()
 
   const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
     { limit: 200 },
     {
       getNextPageParam: (p) => p.nextCursor,
-      enabled: !isGuest,
     }
   )
 
@@ -94,36 +88,34 @@ export function TodayFocus() {
       </div>
 
       {/* Today Progress */}
-      {!isGuest && (
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <Target className={cn("h-4 w-4", isGoalComplete ? "text-green-500" : "text-primary/60")} />
-            <div className="flex items-baseline gap-1.5">
-              <span className={cn("text-lg font-bold tabular-nums", isGoalComplete && "text-green-500")}>
-                {todayPomodoros}
-              </span>
-              <span className="text-xs text-muted-foreground">/ {goal} pomodoros</span>
-            </div>
-            {todayMinutes > 0 && (
-              <span className="text-xs text-muted-foreground ml-auto">
-                {todayMinutes}m focused
-              </span>
-            )}
+      <div className="space-y-2">
+        <div className="flex items-center gap-3">
+          <Target className={cn("h-4 w-4", isGoalComplete ? "text-green-500" : "text-primary/60")} />
+          <div className="flex items-baseline gap-1.5">
+            <span className={cn("text-lg font-bold tabular-nums", isGoalComplete && "text-green-500")}>
+              {todayPomodoros}
+            </span>
+            <span className="text-xs text-muted-foreground">/ {goal} pomodoros</span>
           </div>
-          <div className="h-1 bg-muted rounded-full overflow-hidden">
-            <div
-              className={cn(
-                "h-full rounded-full transition-all duration-500",
-                isGoalComplete ? "bg-green-500" : "bg-primary"
-              )}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
+          {todayMinutes > 0 && (
+            <span className="text-xs text-muted-foreground ml-auto">
+              {todayMinutes}m focused
+            </span>
+          )}
         </div>
-      )}
+        <div className="h-1 bg-muted rounded-full overflow-hidden">
+          <div
+            className={cn(
+              "h-full rounded-full transition-all duration-500",
+              isGoalComplete ? "bg-green-500" : "bg-primary"
+            )}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      </div>
 
       {/* Next Action */}
-      {!isGuest && nextTask && (
+      {nextTask && (
         <div className="flex items-center gap-2 text-muted-foreground">
           <TrendingUp className="h-3.5 w-3.5 text-primary/60 shrink-0" />
           <span className="text-xs truncate">

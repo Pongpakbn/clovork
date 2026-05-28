@@ -6,13 +6,12 @@ import { motion } from "framer-motion"
 import { trpc } from "@/lib/trpc"
 
 export function Greeting() {
-  const { user, isGuest } = useAuth()
+  const { user } = useAuth()
   const [time, setTime] = useState("")
   const [greeting, setGreeting] = useState("")
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
-    enabled: !isGuest,
   })
 
   const clockFormat = settings?.clockFormat ?? "24h"
@@ -53,7 +52,7 @@ export function Greeting() {
         <div className="flex items-center gap-3 mt-2">
           <div className="h-px w-8 bg-primary/30" />
           <p className="text-sm text-foreground/70 font-light tracking-widest uppercase">
-            {greeting}{user?.name ? `, ${user.name}` : isGuest ? "" : ""}
+            {greeting}{user?.name ? `, ${user.name}` : ""}
           </p>
         </div>
       </div>
