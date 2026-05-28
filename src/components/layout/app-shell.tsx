@@ -10,6 +10,8 @@ import { PageSheet } from "@/components/layout/page-sheet"
 import { LoadingScreen } from "@/components/layout/loading-screen"
 import { GuestCtaBanner } from "@/components/guest-cta-banner"
 import { GuestHint } from "@/components/guest-hint"
+import { LoginDialogProvider } from "@/components/login-dialog-provider"
+import { SessionStateProvider } from "@/hooks/use-session-state"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useCallback } from "react"
 import { trpc } from "@/lib/trpc"
@@ -100,34 +102,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Onboarding onComplete={() => setShowOnboarding(false)} />
       )}
 
-      {/* Full-screen immersive background */}
-      <div className="fixed inset-0 z-0">
-        <AnimatedBackground
-          backgroundId={settings?.backgroundId}
-          customUrl={settings?.customBackgroundUrl}
-        />
-      </div>
+      <SessionStateProvider>
+      <LoginDialogProvider>
+        {/* Full-screen immersive background */}
+        <div className="fixed inset-0 z-0">
+          <AnimatedBackground
+            backgroundId={settings?.backgroundId}
+            customUrl={settings?.customBackgroundUrl}
+          />
+        </div>
 
-      {/* Timer as the always-visible background */}
-      <div className="relative z-10 min-h-screen overflow-y-auto">
-        <SectionErrorBoundary name="Timer">
-          <TimerDashboard />
-        </SectionErrorBoundary>
-      </div>
-
-      {/* Right drawer for all pages */}
-      <PageSheet
-        open={isRightDrawer}
-        onClose={handleCloseSheet}
-        title={activeSheet ? SHEET_TITLES[activeSheet] ?? "" : ""}
-        side="right"
-      >
-        <div className="p-6">
-          <SectionErrorBoundary name={activeSheet ?? "Page"}>
-            {!isTimerPage && children}
+        {/* Timer as the always-visible background */}
+        <div className="relative z-10 min-h-screen overflow-y-auto">
+          <SectionErrorBoundary name="Timer">
+            <TimerDashboard />
           </SectionErrorBoundary>
         </div>
-      </PageSheet>
+
+        {/* Right drawer for all pages */}
+        <PageSheet
+          open={isRightDrawer}
+          onClose={handleCloseSheet}
+          title={activeSheet ? SHEET_TITLES[activeSheet] ?? "" : ""}
+          side="right"
+        >
+          <div className={activeSheet === "settings" ? "h-full overflow-hidden flex flex-col p-6" : "p-6"}>
+            <SectionErrorBoundary name={activeSheet ?? "Page"}>
+              {!isTimerPage && children}
+            </SectionErrorBoundary>
+          </div>
+        </PageSheet>
+      </LoginDialogProvider>
+      </SessionStateProvider>
     </>
   )
 }

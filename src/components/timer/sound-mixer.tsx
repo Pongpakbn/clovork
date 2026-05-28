@@ -1,19 +1,14 @@
 "use client"
 
 import { useRef, useState, useEffect } from "react"
-import { useSoundSettings } from "@/hooks/use-sound-settings"
+import { useSettings } from "@/hooks/use-settings"
 import { setVolume as setWebVolume } from "@/lib/audio"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 
-interface SoundMixerProps {
-  muted: boolean
-  isGuest: boolean
-  onMasterVolumeChange?: (volume: number) => void
-}
+type SoundKey = "rain" | "cafe" | "fire" | "lofi"
 
-const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
-type SoundKey = typeof SOUNDS[number]
+const SOUNDS: SoundKey[] = ["rain", "cafe", "fire", "lofi"]
 
 const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
   rain:  { icon: "🌧️", label: "Rain" },
@@ -33,8 +28,13 @@ function getStoredMasterVolume(): number {
   }
 }
 
-export function SoundMixer({ muted, isGuest, onMasterVolumeChange }: SoundMixerProps) {
-  const { isEnabled, getVolume, toggle, setVolume: saveVolume } = useSoundSettings(isGuest)
+interface SoundMixerProps {
+  muted: boolean
+  onMasterVolumeChange?: (volume: number) => void
+}
+
+export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
+  const s = useSettings()
   const [masterVolume, setMasterVolume] = useState(getStoredMasterVolume)
 
   const volumeTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
@@ -42,6 +42,16 @@ export function SoundMixer({ muted, isGuest, onMasterVolumeChange }: SoundMixerP
   useEffect(() => {
     onMasterVolumeChange?.(masterVolume)
   }, [masterVolume, onMasterVolumeChange])
+
+  const isEnabled = (key: SoundKey) => {
+    const map: Record<SoundKey, boolean> = { rain: s.rainEnabled, cafe: s.cafeEnabled, fire: s.fireEnabled, lofi: s.lofiEnabled }
+    return map[key]
+  }
+
+  const getVolume = (key: SoundKey) => {
+    const map: Record<SoundKey, number> = { rain: s.rainVolume, cafe: s.cafeVolume, fire: s.fireVolume, lofi: s.lofiVolume }
+    return map[key]
+  }
 
   const handleMasterVolume = (v: number[]) => {
     const vol = v[0]
@@ -62,7 +72,7 @@ export function SoundMixer({ muted, isGuest, onMasterVolumeChange }: SoundMixerP
     }
     if (volumeTimerRef.current[key]) clearTimeout(volumeTimerRef.current[key])
     volumeTimerRef.current[key] = setTimeout(() => {
-      saveVolume(key, v[0])
+      s.setSoundVolume(key, v[0])
     }, 500)
   }
 
@@ -94,7 +104,7 @@ export function SoundMixer({ muted, isGuest, onMasterVolumeChange }: SoundMixerP
         <div key={key} className="space-y-1.5">
           <div className="flex items-center justify-between">
             <button
-              onClick={() => toggle(key)}
+              onClick={() => s.toggleSound(key)}
               className={`flex items-center gap-2 text-sm transition-opacity ${
                 isEnabled(key) && !muted ? "opacity-100" : "opacity-50"
               }`}

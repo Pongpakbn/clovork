@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { useSoundSettings } from "@/hooks/use-sound-settings"
+import { useSettings } from "@/hooks/use-settings"
 import { playSound, stopSound, stopAll } from "@/lib/audio"
 
 const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
@@ -17,25 +17,31 @@ function getMasterVolume(): number {
   }
 }
 
-export function useAmbientSounds(muted: boolean, isGuest: boolean) {
-  const { source, isEnabled, getVolume } = useSoundSettings(isGuest)
+export function useAmbientSounds(muted: boolean, _isGuest?: boolean) {
+  const s = useSettings()
 
   useEffect(() => {
     const master = getMasterVolume()
+    const soundMap = {
+      rain: { enabled: s.rainEnabled, volume: s.rainVolume },
+      cafe: { enabled: s.cafeEnabled, volume: s.cafeVolume },
+      fire: { enabled: s.fireEnabled, volume: s.fireVolume },
+      lofi: { enabled: s.lofiEnabled, volume: s.lofiVolume },
+    }
     SOUNDS.forEach(key => {
-      const enabled = isEnabled(key)
-      const vol = (getVolume(key) / 100) * (master / 100)
+      const { enabled, volume: vol } = soundMap[key]
+      const effectiveVol = (vol / 100) * (master / 100)
 
       if (muted || !enabled) {
         stopSound(key)
       } else {
-        playSound(key, vol)
+        playSound(key, effectiveVol)
       }
     })
   }, [
-    source.rainEnabled, source.cafeEnabled, source.fireEnabled, source.lofiEnabled,
-    source.rainVolume, source.cafeVolume, source.fireVolume, source.lofiVolume,
-    muted, isEnabled, getVolume,
+    s.rainEnabled, s.cafeEnabled, s.fireEnabled, s.lofiEnabled,
+    s.rainVolume, s.cafeVolume, s.fireVolume, s.lofiVolume,
+    muted,
   ])
 
   useEffect(() => {

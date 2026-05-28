@@ -9,8 +9,11 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight, CalendarDays, Target, Flame } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
+import { useAuth } from "@/components/providers"
+import { GuestGate } from "@/components/guest-gate"
 
 export default function CalendarPage() {
+  const { isGuest } = useAuth()
   const [monthOffset, setMonthOffset] = useState(0)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
 
@@ -22,15 +25,16 @@ export default function CalendarPage() {
   const { data: rangeTasks = [] } = trpc.tasks.getByDateRange.useQuery({
     startDate: format(monthStart, "yyyy-MM-dd"),
     endDate: format(monthEnd, "yyyy-MM-dd"),
-  })
+  }, { enabled: !isGuest })
 
   const { data: rangeSessions = [] } = trpc.sessions.getByDateRange.useQuery({
     startDate: format(monthStart, "yyyy-MM-dd"),
     endDate: format(monthEnd, "yyyy-MM-dd"),
-  })
+  }, { enabled: !isGuest })
 
   const { data: settings } = trpc.settings.get.useQuery(undefined, {
     staleTime: 60_000,
+    enabled: !isGuest,
   })
 
   const tasks: CalendarTask[] = useMemo(() =>
@@ -91,6 +95,7 @@ export default function CalendarPage() {
   const dailyGoal = settings?.dailyPomodoroGoal ?? 8
 
   return (
+    <GuestGate title="Sign in to view calendar" description="Track your tasks and sessions on a calendar">
     <div className="space-y-4">
       {/* Summary cards */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -175,5 +180,6 @@ export default function CalendarPage() {
         onClose={() => setSelectedDate(null)}
       />
     </div>
+    </GuestGate>
   )
 }

@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { TaskPanel } from "@/components/layout/task-panel"
-import { TimerTools } from "@/components/timer/timer-tools"
 import { SessionBadge } from "@/components/timer/session-badge"
 import {
   Maximize2,
@@ -12,7 +11,6 @@ import {
   BarChart3,
   Cog,
   BellOff,
-  UserPlus,
   Download,
 } from "lucide-react"
 
@@ -20,11 +18,6 @@ interface TimerControlPillProps {
   isGuest: boolean
   linkedTaskId: string | null
   onSelectTask: (id: string | null) => void
-  muted: boolean
-  onToggleMute: () => void
-  displayStyle: "circle" | "flip"
-  onToggleDisplayStyle: () => void
-  onOpenBreathing: () => void
   isFullscreen: boolean
   fullscreenSupported: boolean
   toggleFullscreen: () => void
@@ -40,11 +33,6 @@ export function TimerControlPill({
   isGuest,
   linkedTaskId,
   onSelectTask,
-  muted,
-  onToggleMute,
-  displayStyle,
-  onToggleDisplayStyle,
-  onOpenBreathing,
   isFullscreen,
   fullscreenSupported,
   toggleFullscreen,
@@ -68,62 +56,39 @@ export function TimerControlPill({
           />
         )}
         {!isGuest && <div className="w-px h-6 bg-border mx-1" />}
-        {!isGuest && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-              onClick={() => router.push("/calendar")}
-              aria-label="Calendar"
-            >
-              <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-              onClick={() => router.push("/stats")}
-              aria-label="Statistics"
-            >
-              <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-              onClick={() => router.push("/settings")}
-              aria-label="Settings"
-            >
-              <Cog className="h-4 w-4 sm:h-5 sm:w-5" />
-            </Button>
-          </>
-        )}
-        {isGuest && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-11 rounded-xl text-xs font-medium text-primary hover:text-primary hover:bg-primary/10 transition-all"
-            onClick={() => router.push("/register")}
-          >
-            <UserPlus className="h-4 w-4 mr-1.5" />
-            Sign Up
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+          onClick={() => router.push("/calendar")}
+          aria-label="Calendar"
+        >
+          <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+          onClick={() => router.push("/stats")}
+          aria-label="Statistics"
+        >
+          <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+          onClick={() => router.push("/settings")}
+          aria-label="Settings"
+        >
+          <Cog className="h-4 w-4 sm:h-5 sm:w-5" />
+        </Button>
       </div>
 
       {/* Actions Pill */}
       <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
         {!isGuest && <SessionBadge />}
         <div className="w-px h-6 bg-border mx-1" />
-        <TimerTools
-          muted={muted}
-          onToggleMute={onToggleMute}
-          displayStyle={displayStyle}
-          onToggleDisplayStyle={onToggleDisplayStyle}
-          onOpenBreathing={onOpenBreathing}
-          isGuest={isGuest}
-        />
         {notificationsBlocked && (
           <div title="Notifications are blocked. Enable them in your browser settings.">
             <BellOff className="h-4 w-4 text-orange-500" />

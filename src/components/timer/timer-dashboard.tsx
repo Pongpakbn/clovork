@@ -20,8 +20,8 @@ import { TaskPromptDialog } from "@/components/timer/task-prompt-dialog"
 import { SessionNoteDialog } from "@/components/timer/session-note-dialog"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
-import { SessionQuote } from "@/components/timer/session-quote"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
+import { useSessionState } from "@/hooks/use-session-state"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
 import { usePipTimer } from "@/hooks/use-pip-timer"
 import { useFullscreen } from "@/hooks/use-fullscreen"
@@ -29,23 +29,11 @@ import { useFullscreen } from "@/hooks/use-fullscreen"
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
 
-const DISPLAY_STYLE_KEY = "poromodo_display_style"
-
-function loadDisplayStyle(): "circle" | "flip" {
-  if (typeof window === "undefined") return "circle"
-  try {
-    const stored = localStorage.getItem(DISPLAY_STYLE_KEY)
-    if (stored === "flip" || stored === "circle") return stored
-  } catch {}
-  return "circle"
-}
-
 export function TimerDashboard() {
   const { isGuest } = useAuth()
   const [focusMode, setFocusMode] = useState(false)
-  const [muted, setMuted] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
-  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">(loadDisplayStyle)
+  const { displayStyle, muted, toggleMute } = useSessionState()
 
   const [taskPromptOpen, setTaskPromptOpen] = useState(false)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false)
@@ -122,14 +110,6 @@ export function TimerDashboard() {
     setDuration(secs)
   }, [isRunning, stop, setMode, setDuration])
 
-  const toggleDisplayStyle = useCallback(() => {
-    setDisplayStyle(prev => {
-      const next = prev === "circle" ? "flip" : "circle"
-      try { localStorage.setItem(DISPLAY_STYLE_KEY, next) } catch {}
-      return next
-    })
-  }, [])
-
   const { isPipOpen, togglePip, isSupported: pipSupported } = usePipTimer({
     timeRemaining, mode, isRunning,
     taskTitle: linkedTask?.title, backgroundUrl: pipBackgroundUrl,
@@ -200,7 +180,6 @@ export function TimerDashboard() {
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
-      {!focusMode && <SessionQuote mode={mode} isRunning={isRunning} />}
       {!focusMode && (
         <div className="hidden md:block fixed top-8 left-8 z-30 space-y-3">
           <TodayFocus />
@@ -265,11 +244,6 @@ export function TimerDashboard() {
         isGuest={isGuest}
         linkedTaskId={linkedTaskId}
         onSelectTask={setLinkedTaskId}
-        muted={muted}
-        onToggleMute={() => setMuted(m => !m)}
-        displayStyle={displayStyle}
-        onToggleDisplayStyle={toggleDisplayStyle}
-        onOpenBreathing={() => setBreathingOpen(true)}
         isFullscreen={isFullscreen}
         fullscreenSupported={fullscreenSupported}
         toggleFullscreen={toggleFullscreen}
@@ -291,7 +265,7 @@ export function TimerDashboard() {
         taskTitle={linkedTask?.title}
         pomodorosCompleted={linkedTask?.pomodorosCompleted}
         pomodorosEstimate={linkedTask?.pomodorosEstimate}
-        backgroundId={settings?.backgroundId}
+        backgroundId={settings?.backgroundId ?? "cozy-room"}
         customBackgroundUrl={settings?.customBackgroundUrl}
         mascot={settings?.mascot ?? undefined}
         customMascotUrl={settings?.customMascotUrl ?? undefined}
@@ -301,7 +275,7 @@ export function TimerDashboard() {
         onReset={reset}
         onSkip={skip}
         muted={muted}
-        onToggleMute={() => setMuted(m => !m)}
+        onToggleMute={toggleMute}
       />
 
       <Dialog open={breathingOpen} onOpenChange={setBreathingOpen}>

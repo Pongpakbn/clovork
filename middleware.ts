@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/server/auth/auth"
 
-const PROTECTED_PATHS = ["/stats", "/settings", "/calendar"]
+const PROTECTED_PATHS: string[] = []
 const AUTH_PATHS = ["/login", "/register"]
 
 function isSafeRedirect(path: string): boolean {
