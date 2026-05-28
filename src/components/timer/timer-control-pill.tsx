@@ -1,6 +1,6 @@
 "use client"
 
-import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { TaskPanel } from "@/components/layout/task-panel"
 import { SessionBadge } from "@/components/timer/session-badge"
@@ -41,8 +41,6 @@ export function TimerControlPill({
   promptInstall,
   notificationsBlocked,
 }: TimerControlPillProps) {
-  const router = useRouter()
-
   return (
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
       {/* Navigation Pill */}
@@ -56,28 +54,31 @@ export function TimerControlPill({
           variant="ghost"
           size="icon"
           className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-          onClick={() => router.push("/calendar")}
-          aria-label="Calendar"
+          asChild
         >
-          <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" />
+          <Link href="/calendar" aria-label="Calendar">
+            <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" />
+          </Link>
         </Button>
         <Button
           variant="ghost"
           size="icon"
           className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-          onClick={() => router.push("/stats")}
-          aria-label="Statistics"
+          asChild
         >
-          <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5" />
+          <Link href="/stats" aria-label="Statistics">
+            <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5" />
+          </Link>
         </Button>
         <Button
           variant="ghost"
           size="icon"
           className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-          onClick={() => router.push("/settings")}
-          aria-label="Settings"
+          asChild
         >
-          <Cog className="h-4 w-4 sm:h-5 sm:w-5" />
+          <Link href="/settings" aria-label="Settings">
+            <Cog className="h-4 w-4 sm:h-5 sm:w-5" />
+          </Link>
         </Button>
       </div>
 
