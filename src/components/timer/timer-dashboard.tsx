@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { trpc } from "@/lib/trpc"
+import { useAllTasks } from "@/lib/tasks"
 
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipTimer } from "@/components/timer/flip-timer"
@@ -24,6 +25,7 @@ import { useSessionState } from "@/hooks/use-session-state"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
 import { usePipTimer } from "@/hooks/use-pip-timer"
 import { useFullscreen } from "@/hooks/use-fullscreen"
+import { useIdleReminder } from "@/hooks/use-idle-reminder"
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
@@ -44,11 +46,7 @@ export function TimerDashboard() {
 
   const { data: todaySessions = [] } = trpc.sessions.listToday.useQuery()
 
-  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
-    { limit: 200 },
-    { getNextPageParam: (p) => p.nextCursor }
-  )
-  const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
+  const tasks = useAllTasks()
 
   const {
     timeRemaining, elapsed, mode, setMode, setDuration,
@@ -121,55 +119,7 @@ export function TimerDashboard() {
 
   const notificationsBlocked = typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied" && !!settings?.notificationsEnabled
 
-  useEffect(() => {
-    if (isRunning) return
-    if (settings?.notifyIdleReminder === false) return
-
-    let idleTimer: ReturnType<typeof setTimeout>
-    let repeatTimer: ReturnType<typeof setInterval>
-    let activityDetected = false
-
-    const resetIdle = () => {
-      activityDetected = true
-      clearTimeout(idleTimer)
-      clearInterval(repeatTimer)
-      scheduleIdleReminder()
-    }
-
-    const scheduleIdleReminder = () => {
-      activityDetected = false
-      idleTimer = setTimeout(() => {
-        if (!activityDetected) {
-          sendIdleNotification()
-          repeatTimer = setInterval(() => {
-            if (!activityDetected) sendIdleNotification()
-            activityDetected = false
-          }, 10 * 60 * 1000)
-        }
-      }, 5 * 60 * 1000)
-    }
-
-    const sendIdleNotification = () => {
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Ready to focus?", {
-          body: "You've been idle for a while. Start a pomodoro session!",
-          icon: "/icon.svg",
-          tag: "poromodo-idle",
-        })
-      }
-    }
-
-    scheduleIdleReminder()
-
-    const events = ["mousemove", "keydown", "mousedown", "touchstart", "scroll"] as const
-    events.forEach(e => window.addEventListener(e, resetIdle, { passive: true }))
-
-    return () => {
-      clearTimeout(idleTimer)
-      clearInterval(repeatTimer)
-      events.forEach(e => window.removeEventListener(e, resetIdle))
-    }
-  }, [isRunning, settings?.notifyIdleReminder])
+  useIdleReminder(isRunning, settings?.notifyIdleReminder ?? undefined)
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">

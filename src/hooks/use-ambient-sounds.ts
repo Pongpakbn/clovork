@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { useSettings } from "@/hooks/use-settings"
+import { useSoundSettings } from "@/hooks/use-sound-settings"
 import { playSound, stopSound, stopAll } from "@/lib/audio"
 
 const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
@@ -18,7 +18,7 @@ function getMasterVolume(): number {
 }
 
 export function useAmbientSounds(muted: boolean) {
-  const s = useSettings()
+  const s = useSoundSettings()
 
   useEffect(() => {
     const master = getMasterVolume()

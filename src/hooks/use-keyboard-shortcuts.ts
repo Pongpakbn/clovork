@@ -1,7 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
-import { usePathname } from "next/navigation"
+import { useEffect, useRef } from "react"
 
 interface ShortcutHandlers {
   onStart?: () => void
@@ -21,37 +20,39 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
-  const pathname = usePathname()
+  const handlersRef = useRef(handlers)
+  useEffect(() => { handlersRef.current = handlers }, [handlers])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isEditableTarget(e.target)) return
+      const h = handlersRef.current
 
       switch (e.key.toLowerCase()) {
         case " ":
           e.preventDefault()
-          handlers.onStart?.()
+          h.onStart?.()
           break
         case "r":
           e.preventDefault()
-          handlers.onReset?.()
+          h.onReset?.()
           break
         case "s":
           e.preventDefault()
-          handlers.onSkip?.()
+          h.onSkip?.()
           break
         case "f":
           e.preventDefault()
-          handlers.onToggleFullscreen?.()
+          h.onToggleFullscreen?.()
           break
         case "m":
           e.preventDefault()
-          handlers.onTogglePip?.()
+          h.onTogglePip?.()
           break
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [pathname, handlers])
+  }, [])
 }

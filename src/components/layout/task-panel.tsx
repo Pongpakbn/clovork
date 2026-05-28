@@ -6,6 +6,7 @@ import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { getDoneColumnIds, getNextPosition, isDoneColumn, useAllTasks } from "@/lib/tasks"
 
 interface TaskPanelProps {
   linkedTaskId?: string | null
@@ -18,14 +19,7 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   const { data: columns = [] } = trpc.columns.list.useQuery()
-  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
-    { limit: 200 },
-    { getNextPageParam: (p) => p.nextCursor }
-  )
-  const tasks = useMemo(
-    () => tasksData?.pages.flatMap((p) => p.items) ?? [],
-    [tasksData]
-  )
+  const tasks = useAllTasks()
 
   const utils = trpc.useUtils()
 
@@ -53,7 +47,7 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
       return
     }
     const colTasks = tasks.filter((t) => t.columnId === inbox.id)
-    const pos = colTasks.length > 0 ? Math.max(...colTasks.map((t) => t.position)) + 1 : 0
+    const pos = getNextPosition(colTasks)
     createTask.mutate({ title: title.trim(), columnId: inbox.id, position: pos })
   }
 
@@ -61,21 +55,17 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
     e.stopPropagation()
     const task = tasks.find((t) => t.id === id)
     if (!task) return
-    const doneColumn = columns.find((c) =>
-      ["done", "completed", "finished"].includes(c.title.toLowerCase())
-    ) ?? columns[columns.length - 1]
+    const doneColumn = columns.find((c) => isDoneColumn(c.title)) ?? columns[columns.length - 1]
     if (doneColumn && doneColumn.id !== task.columnId) {
       const doneTasks = tasks.filter((t) => t.columnId === doneColumn.id)
-      const pos = doneTasks.length > 0 ? Math.max(...doneTasks.map((t) => t.position)) + 1 : 0
+      const pos = getNextPosition(doneTasks)
       moveTask.mutate({ id, columnId: doneColumn.id, position: pos })
     }
   }
 
-  const incompleteTasks = tasks.filter((t) => {
-    const col = columns.find((c) => c.id === t.columnId)
-    const colName = col?.title.toLowerCase() ?? ""
-    return !["done", "completed", "finished"].includes(colName)
-  }).slice(0, 10)
+  const doneColumnIds = useMemo(() => getDoneColumnIds(columns), [columns])
+
+  const incompleteTasks = tasks.filter((t) => !doneColumnIds.has(t.columnId)).slice(0, 10)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

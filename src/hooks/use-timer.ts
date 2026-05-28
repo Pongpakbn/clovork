@@ -17,6 +17,7 @@ import {
   getNextMode,
 } from "@/lib/timer-persistence"
 import { sendNotification, requestNotificationPermission } from "@/lib/timer-notifications"
+import { STREAK_MILESTONES } from "@/lib/constants"
 
 export type { TimerMode } from "@/lib/timer-persistence"
 
@@ -37,6 +38,15 @@ function getDurationFromSettings(
     case "long_break": seconds = (settings?.longBreakDuration ?? 15) * 60; break
   }
   return Math.max(60, seconds)
+}
+
+function showStreakToasts(currentStreak: number, prevStreak: number): number {
+  for (const m of STREAK_MILESTONES) {
+    if (currentStreak >= m.threshold && prevStreak < m.threshold) {
+      toast.success(`${m.icon} ${m.message}`, { duration: 5000 })
+    }
+  }
+  return currentStreak
 }
 
 export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: UseTimerOptions = {}) {
@@ -112,6 +122,17 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
     }
   }, [])
 
+  // Shared cleanup for reset/skip/stop
+  const abandonAndClear = useCallback(() => {
+    if (currentSessionId) {
+      abandonSession.mutate({ id: currentSessionId })
+    }
+    clearTimer()
+    setIsRunning(false)
+    setCurrentSessionId(null)
+    clearTimerState()
+  }, [clearTimer, currentSessionId, abandonSession])
+
   const handleComplete = useCallback(async () => {
     if (completingRef.current) return
     completingRef.current = true
@@ -159,16 +180,7 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
       })
 
       const currentStreak = streakDataRef.current?.streak ?? 0
-      if (currentStreak >= 3 && currentStreak !== prevStreakRef.current) {
-        toast.success(`🔥 ${currentStreak}-day streak! Keep it up!`, { duration: 5000 })
-      }
-      if (currentStreak === 7 && prevStreakRef.current < 7) {
-        toast.success("⭐ One full week! You're a Week Warrior!", { duration: 5000 })
-      }
-      if (currentStreak === 30 && prevStreakRef.current < 30) {
-        toast.success("🏆 One month of focus! Incredible!", { duration: 5000 })
-      }
-      prevStreakRef.current = currentStreak
+      prevStreakRef.current = showStreakToasts(currentStreak, prevStreakRef.current)
 
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
         const breakType = completedSessionsRef.current % longBreakAfter === 0 ? "long" : "short"
@@ -372,40 +384,22 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
   }, [mode, timeRemaining, currentSessionId, linkedTaskId, linkedTagId])
 
   const reset = useCallback(() => {
-    if (currentSessionId) {
-      abandonSession.mutate({ id: currentSessionId })
-    }
-    clearTimer()
-    setIsRunning(false)
-    setCurrentSessionId(null)
+    abandonAndClear()
     setTimeRemaining(getDuration(mode))
     setElapsed(0)
-    clearTimerState()
-  }, [clearTimer, getDuration, mode, currentSessionId, abandonSession])
+  }, [abandonAndClear, getDuration, mode])
 
   const skip = useCallback(() => {
-    if (currentSessionId) {
-      abandonSession.mutate({ id: currentSessionId })
-    }
-    clearTimer()
-    setIsRunning(false)
-    setCurrentSessionId(null)
+    abandonAndClear()
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
     const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
     setMode(nextMode)
     setTimeRemaining(getDuration(nextMode))
-    clearTimerState()
-  }, [clearTimer, mode, settings, getDuration, currentSessionId, abandonSession])
+  }, [abandonAndClear, mode, settings, getDuration])
 
   const stop = useCallback(() => {
-    if (currentSessionId) {
-      abandonSession.mutate({ id: currentSessionId })
-    }
-    clearTimer()
-    setIsRunning(false)
-    setCurrentSessionId(null)
-    clearTimerState()
-  }, [clearTimer, currentSessionId, abandonSession])
+    abandonAndClear()
+  }, [abandonAndClear])
 
   return {
     timeRemaining, elapsed, mode, setMode, setDuration: setDurationOverride,

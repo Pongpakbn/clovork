@@ -1,34 +1,19 @@
 "use client"
 
 import { trpc } from "@/lib/trpc"
-import { useMemo } from "react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Brain, Coffee, Clock, List } from "lucide-react"
+import { List } from "lucide-react"
 import { useState } from "react"
-
-const sessionIcons = {
-  work: <Brain className="h-3 w-3" />,
-  short_break: <Coffee className="h-3 w-3" />,
-  long_break: <Clock className="h-3 w-3" />,
-}
-
-const sessionColors = {
-  work: "bg-primary text-primary-foreground",
-  short_break: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
-  long_break: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
-}
+import { sessionIcons, sessionColors, sessionLabels } from "@/lib/session-styles"
+import { useAllTasks } from "@/lib/tasks"
 
 export function SessionBadge() {
   const [open, setOpen] = useState(false)
   const { data: sessions = [] } = trpc.sessions.listToday.useQuery()
-  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
-    { limit: 200 },
-    { getNextPageParam: (p) => p.nextCursor }
-  )
-  const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
+  const tasks = useAllTasks()
 
   const completedSessions = sessions.filter(s => s.completed)
   const count = completedSessions.length
@@ -74,8 +59,7 @@ export function SessionBadge() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-medium truncate">
-                      {session.type === "work" ? "Focus" :
-                       session.type === "short_break" ? "Short Break" : "Long Break"}
+                      {sessionLabels[session.type]}
                     </p>
                     {session.taskId && (
                       <p className="text-xs text-muted-foreground truncate">

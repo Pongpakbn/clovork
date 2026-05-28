@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm"
 import { db } from "@/server/db"
 import { auth } from "@/server/auth/auth"
 import { users } from "@/server/db/schema"
+import { checkRateLimit } from "@/server/lib/rate-limit-policy"
+import { auditLog } from "@/server/lib/audit-log"
 
 export const createTRPCContext = async (opts: FetchCreateContextFnOptions) => {
   const ip =
@@ -41,3 +43,17 @@ export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
   }
   return next({ ctx: { ...ctx, user: ctx.user } })
 })
+
+export function rateLimitedProcedure(
+  policy: { limit: number; windowMs: number },
+  action: string,
+) {
+  return protectedProcedure.use(async ({ ctx, next }) => {
+    const rl = checkRateLimit(policy, `${action}:${ctx.user.id}`)
+    if (!rl.allowed) {
+      auditLog("rate_limit_hit", { action, userId: ctx.user.id })
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
+    }
+    return next()
+  })
+}

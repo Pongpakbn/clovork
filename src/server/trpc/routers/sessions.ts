@@ -2,24 +2,17 @@ import { z } from "zod"
 import { nanoid } from "nanoid"
 import { eq, and, gte, lte, sql } from "drizzle-orm"
 import { TRPCError } from "@trpc/server"
-import { router, protectedProcedure } from "../context"
+import { router, protectedProcedure, rateLimitedProcedure } from "../context"
 import { sessions, tasks, dailyStats, tags } from "@/server/db/schema"
 import { startSessionSchema, completeSessionSchema } from "@/lib/validators/session"
 import { checkAndUnlockAchievements, BADGES } from "./achievements"
-import { getLocalDateStr } from "@/lib/utils"
-import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
-import { auditLog } from "@/server/lib/audit-log"
+import { getLocalDateStr, startOfDay, endOfDay } from "@/lib/utils"
+import { POLICIES } from "@/server/lib/rate-limit-policy"
 
 export const sessionsRouter = router({
-  start: protectedProcedure
+  start: rateLimitedProcedure(POLICIES.SESSION_WRITE, "session:start")
     .input(startSessionSchema)
     .mutation(async ({ ctx, input }) => {
-      const rl = checkRateLimit(POLICIES.SESSION_WRITE, `session:start:${ctx.user.id}`)
-      if (!rl.allowed) {
-        auditLog("rate_limit_hit", { action: "session_start", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-      }
-
       if (input.taskId) {
         const [task] = await ctx.db.select().from(tasks)
           .where(and(eq(tasks.id, input.taskId), eq(tasks.userId, ctx.user.id)))
@@ -48,15 +41,9 @@ export const sessionsRouter = router({
       }).returning()
     }),
 
-  complete: protectedProcedure
+  complete: rateLimitedProcedure(POLICIES.SESSION_WRITE, "session:complete")
     .input(completeSessionSchema)
     .mutation(async ({ ctx, input }) => {
-      const rl = checkRateLimit(POLICIES.SESSION_WRITE, `session:complete:${ctx.user.id}`)
-      if (!rl.allowed) {
-        auditLog("rate_limit_hit", { action: "session_complete", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-      }
-
       const [session] = await ctx.db.select().from(sessions)
         .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
         .limit(1)
@@ -111,15 +98,9 @@ export const sessionsRouter = router({
       return { session: updated ?? null, earnedBadges }
     }),
 
-  abandon: protectedProcedure
+  abandon: rateLimitedProcedure(POLICIES.SESSION_WRITE, "session:abandon")
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const rl = checkRateLimit(POLICIES.SESSION_WRITE, `session:abandon:${ctx.user.id}`)
-      if (!rl.allowed) {
-        auditLog("rate_limit_hit", { action: "session_abandon", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-      }
-
       return ctx.db.delete(sessions)
         .where(and(eq(sessions.id, input.id), eq(sessions.userId, ctx.user.id)))
     }),
@@ -151,12 +132,8 @@ export const sessionsRouter = router({
       if (input?.date) {
         const d = new Date(input.date)
         if (!isNaN(d.getTime())) {
-          const start = new Date(d)
-          start.setHours(0, 0, 0, 0)
-          const end = new Date(d)
-          end.setHours(23, 59, 59, 999)
-          conditions.push(gte(sessions.startedAt, start))
-          conditions.push(lte(sessions.startedAt, end))
+          conditions.push(gte(sessions.startedAt, startOfDay(d)))
+          conditions.push(lte(sessions.startedAt, endOfDay(d)))
         }
       }
       if (input?.cursor) {
@@ -180,8 +157,7 @@ export const sessionsRouter = router({
     }),
 
   listToday: protectedProcedure.query(async ({ ctx }) => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const today = startOfDay(new Date())
     const tomorrow = new Date(today)
     tomorrow.setDate(tomorrow.getDate() + 1)
 
@@ -200,10 +176,8 @@ export const sessionsRouter = router({
       endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format"),
     }))
     .query(async ({ ctx, input }) => {
-      const start = new Date(input.startDate)
-      start.setHours(0, 0, 0, 0)
-      const end = new Date(input.endDate)
-      end.setHours(23, 59, 59, 999)
+      const start = startOfDay(new Date(input.startDate))
+      const end = endOfDay(new Date(input.endDate))
 
       return ctx.db.select({
         id: sessions.id,
@@ -240,9 +214,8 @@ export const sessionsRouter = router({
         conditions.push(gte(sessions.startedAt, fromDate))
       }
       if (input?.to) {
-        toDate = new Date(input.to)
+        toDate = endOfDay(new Date(input.to))
         if (isNaN(toDate.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid 'to' date" })
-        toDate.setHours(23, 59, 59, 999)
         conditions.push(lte(sessions.startedAt, toDate))
       }
 

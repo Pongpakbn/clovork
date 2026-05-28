@@ -10,7 +10,7 @@ import { hashPassword } from "@/server/auth/password"
 import { rateLimit } from "@/server/lib/rate-limit"
 import { auditLog } from "@/server/lib/audit-log"
 import { normalizeEmail } from "@/lib/normalize-email"
-import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
+import { DEFAULT_SETTINGS, createDefaultColumns } from "@/server/lib/defaults"
 
 async function insertDefaults(db: PostgresJsDatabase<typeof schema>, userId: string) {
   await db.insert(settings).values({
@@ -19,13 +19,7 @@ async function insertDefaults(db: PostgresJsDatabase<typeof schema>, userId: str
     ...DEFAULT_SETTINGS,
   })
 
-  const defaultColumns = [
-    { id: nanoid(), userId, title: "Backlog", position: 0, color: "#6b7280" },
-    { id: nanoid(), userId, title: "To Do", position: 1, color: "#3b82f6" },
-    { id: nanoid(), userId, title: "In Progress", position: 2, color: "#f59e0b" },
-    { id: nanoid(), userId, title: "Done", position: 3, color: "#22c55e" },
-  ]
-  await db.insert(columns).values(defaultColumns)
+  await db.insert(columns).values(createDefaultColumns(userId))
 }
 
 export const authRouter = router({

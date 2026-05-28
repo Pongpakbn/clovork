@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { Plus, Circle, Zap } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { getDoneColumnIds, getNextPosition, useAllTasks } from "@/lib/tasks"
 
 interface TaskPromptDialogProps {
   open: boolean
@@ -24,8 +25,7 @@ export function TaskPromptDialog({ open, onClose, onSelectTask, onStartWithout }
   const inputRef = useRef<HTMLInputElement>(null)
 
   const { data: columns = [] } = trpc.columns.list.useQuery()
-  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery({ limit: 200 }, { getNextPageParam: (p) => p.nextCursor })
-  const tasks = useMemo(() => tasksData?.pages.flatMap(p => p.items) ?? [], [tasksData])
+  const tasks = useAllTasks()
   const { data: tagsData } = trpc.tags.list.useQuery()
   const tags = useMemo(() => tagsData?.items ?? [], [tagsData])
   const utils = trpc.useUtils()
@@ -41,10 +41,7 @@ export function TaskPromptDialog({ open, onClose, onSelectTask, onStartWithout }
     onError: () => toast.error("Failed to add task"),
   })
 
-  const doneColumnIds = useMemo(() =>
-    new Set(columns.filter(c => ["done", "completed", "finished"].includes(c.title.toLowerCase())).map(c => c.id)),
-    [columns]
-  )
+  const doneColumnIds = useMemo(() => getDoneColumnIds(columns), [columns])
 
   const incompleteTasks = useMemo(() =>
     tasks
@@ -73,7 +70,7 @@ export function TaskPromptDialog({ open, onClose, onSelectTask, onStartWithout }
     const inbox = columns.find(c => c.title.toLowerCase() === "inbox") ?? columns[0]
     if (!inbox) return
     const colTasks = tasks.filter(t => t.columnId === inbox.id)
-    const pos = colTasks.length > 0 ? Math.max(...colTasks.map(t => t.position)) + 1 : 0
+    const pos = getNextPosition(colTasks)
     createTask.mutate({ title: quickTitle.trim(), columnId: inbox.id, position: pos })
   }
 

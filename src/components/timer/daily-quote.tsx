@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from "react"
 import { Sparkles } from "lucide-react"
-import { useState } from "react"
 
 const QUOTES = [
   { text: "The secret of getting ahead is getting started.", author: "Mark Twain" },
@@ -49,9 +48,8 @@ const getServerSnapshot = () => false
 
 export function DailyQuote() {
   const mounted = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
-  const [dismissed, setDismissed] = useState(false)
 
-  if (!mounted || dismissed) return null
+  if (!mounted) return null
 
   const quote = getDailyQuote()
   const stored = localStorage.getItem("poromodo-quote-dismissed")

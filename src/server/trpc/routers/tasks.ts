@@ -2,11 +2,10 @@ import { z } from "zod"
 import { eq, and, asc, gt, ne, gte, lte, sql, inArray } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { TRPCError } from "@trpc/server"
-import { router, protectedProcedure } from "../context"
+import { router, protectedProcedure, rateLimitedProcedure } from "../context"
 import { tasks, columns } from "@/server/db/schema"
 import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/validators/task"
-import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
-import { auditLog } from "@/server/lib/audit-log"
+import { POLICIES } from "@/server/lib/rate-limit-policy"
 import { assertFound } from "@/server/lib/ownership"
 
 const DEFAULT_LIMIT = 50
@@ -54,15 +53,9 @@ export const tasksRouter = router({
       return { items, nextCursor }
     }),
 
-  create: protectedProcedure
+  create: rateLimitedProcedure(POLICIES.TASK_WRITE, "task:create")
     .input(createTaskSchema)
     .mutation(async ({ ctx, input }) => {
-      const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:create:${ctx.user.id}`)
-      if (!rl.allowed) {
-        auditLog("rate_limit_hit", { action: "task_create", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-      }
-
       // Cap recurring tasks at 20
       if (input.recurrence && input.recurrence !== "none") {
         const [{ count }] = await ctx.db
@@ -97,15 +90,9 @@ export const tasksRouter = router({
       }).returning()
     }),
 
-  update: protectedProcedure
+  update: rateLimitedProcedure(POLICIES.TASK_WRITE, "task:update")
     .input(updateTaskSchema)
     .mutation(async ({ ctx, input }) => {
-      const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:update:${ctx.user.id}`)
-      if (!rl.allowed) {
-        auditLog("rate_limit_hit", { action: "task_update", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-      }
-
       const { id, ...rest } = input
       if (rest.columnId) {
         const [col] = await ctx.db.select({ id: columns.id }).from(columns)
@@ -120,15 +107,9 @@ export const tasksRouter = router({
       return assertFound(result, "Task")
     }),
 
-  delete: protectedProcedure
+  delete: rateLimitedProcedure(POLICIES.TASK_WRITE, "task:delete")
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:delete:${ctx.user.id}`)
-      if (!rl.allowed) {
-        auditLog("rate_limit_hit", { action: "task_delete", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-      }
-
       const result = await ctx.db.delete(tasks)
         .where(and(eq(tasks.id, input.id), eq(tasks.userId, ctx.user.id)))
         .returning()
@@ -145,13 +126,7 @@ export const tasksRouter = router({
       return assertFound(result, "Task")
     }),
 
-  processRecurring: protectedProcedure.mutation(async ({ ctx }) => {
-    const rl = checkRateLimit(POLICIES.TASK_WRITE, `task:recurring:${ctx.user.id}`)
-    if (!rl.allowed) {
-      auditLog("rate_limit_hit", { action: "task_recurring", userId: ctx.user.id })
-      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-    }
-
+  processRecurring: rateLimitedProcedure(POLICIES.TASK_WRITE, "task:recurring").mutation(async ({ ctx }) => {
     const now = new Date()
     const recurring = await ctx.db.select().from(tasks)
       .where(and(

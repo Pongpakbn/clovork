@@ -2,9 +2,9 @@ import { z } from "zod"
 import { eq, and, asc, gt, or, inArray } from "drizzle-orm"
 import { TRPCError } from "@trpc/server"
 import { nanoid } from "nanoid"
-import { router, protectedProcedure } from "../context"
+import { router, protectedProcedure, rateLimitedProcedure } from "../context"
 import { tags, taskTags, tasks } from "@/server/db/schema"
-import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
+import { POLICIES } from "@/server/lib/rate-limit-policy"
 import { auditLog } from "@/server/lib/audit-log"
 
 const DEFAULT_LIMIT = 50
@@ -44,18 +44,12 @@ export const tagsRouter = router({
       return { items, nextCursor }
     }),
 
-  create: protectedProcedure
+  create: rateLimitedProcedure(POLICIES.TAG_WRITE, "tags:create")
     .input(z.object({
       name: z.string().min(1).max(20),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Invalid hex color"),
     }))
     .mutation(async ({ ctx, input }) => {
-      const check = checkRateLimit(POLICIES.TAG_WRITE, `tags:create:${ctx.user.id}`)
-      if (!check.allowed) {
-        auditLog("rate_limit_hit", { action: "tag_create", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${check.retryAfterMs}ms` })
-      }
-
       return ctx.db.insert(tags).values({
         id: nanoid(),
         userId: ctx.user.id,
@@ -64,19 +58,13 @@ export const tagsRouter = router({
       }).returning()
     }),
 
-  update: protectedProcedure
+  update: rateLimitedProcedure(POLICIES.TAG_WRITE, "tags:update")
     .input(z.object({
       id: z.string(),
       name: z.string().min(1).max(20).optional(),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Invalid hex color").optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const check = checkRateLimit(POLICIES.TAG_WRITE, `tags:update:${ctx.user.id}`)
-      if (!check.allowed) {
-        auditLog("rate_limit_hit", { action: "tag_update", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${check.retryAfterMs}ms` })
-      }
-
       const { id, ...rest } = input
       const [updated] = await ctx.db.update(tags)
         .set(rest)
@@ -89,15 +77,9 @@ export const tagsRouter = router({
       return updated
     }),
 
-  delete: protectedProcedure
+  delete: rateLimitedProcedure(POLICIES.TAG_WRITE, "tags:delete")
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const check = checkRateLimit(POLICIES.TAG_WRITE, `tags:delete:${ctx.user.id}`)
-      if (!check.allowed) {
-        auditLog("rate_limit_hit", { action: "tag_delete", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${check.retryAfterMs}ms` })
-      }
-
       return ctx.db.transaction(async (tx) => {
         const [tag] = await tx.select({ id: tags.id }).from(tags)
           .where(and(eq(tags.id, input.id), eq(tags.userId, ctx.user.id)))
@@ -131,18 +113,12 @@ export const tagsRouter = router({
         .where(eq(taskTags.taskId, input.taskId))
     }),
 
-  setForTask: protectedProcedure
+  setForTask: rateLimitedProcedure(POLICIES.TAG_WRITE, "tags:setForTask")
     .input(z.object({
       taskId: z.string(),
       tagIds: z.array(z.string()).max(50, "Too many tags per task"),
     }))
     .mutation(async ({ ctx, input }) => {
-      const check = checkRateLimit(POLICIES.TAG_WRITE, `tags:setForTask:${ctx.user.id}`)
-      if (!check.allowed) {
-        auditLog("rate_limit_hit", { action: "tag_setForTask", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${check.retryAfterMs}ms` })
-      }
-
       return ctx.db.transaction(async (tx) => {
         // Verify task belongs to user inside transaction
         const [task] = await tx.select({ id: tasks.id }).from(tasks)

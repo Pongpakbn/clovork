@@ -3,7 +3,6 @@
 import { useRef } from "react"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
 import Image from "next/image"

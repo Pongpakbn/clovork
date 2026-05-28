@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, Component } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { trpc, setGuestId, clearGuestId } from "@/lib/trpc"
 import { createContext, useContext } from "react"
@@ -28,45 +28,12 @@ export const AuthContext = createContext<AuthContextValue>({
 
 export const useAuth = () => useContext(AuthContext)
 
-interface ErrorBoundaryState {
-  hasError: boolean
-  error: Error | null
-}
-
-class ErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false, error: null }
-
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error }
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-background p-8">
-          <div className="max-w-md space-y-4 text-center">
-            <h1 className="text-2xl font-bold text-foreground">Something went wrong</h1>
-            <p className="text-muted-foreground">{this.state.error?.message ?? "An unexpected error occurred."}</p>
-            <button
-              className="rounded-lg bg-primary px-6 py-2 text-primary-foreground hover:bg-primary/90 transition"
-              onClick={() => this.setState({ hasError: false, error: null })}
-            >
-              Try again
-            </button>
-          </div>
-        </div>
-      )
-    }
-    return this.props.children
-  }
-}
-
 /** Inner component with access to tRPC utils for proper logout cleanup */
 function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [mounted, setMounted] = useState(false)
-  const isCreatingGuestRef = useRef(false)
+  const guestCreatedRef = useRef(false)
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -94,9 +61,9 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const utils = trpc.useUtils()
 
   useEffect(() => {
-    if (!mounted || isPending || data || isCreatingGuestRef.current) return
+    if (!mounted || isPending || data || guestCreatedRef.current) return
 
-    isCreatingGuestRef.current = true
+    guestCreatedRef.current = true
 
     createGuest.mutate(undefined, {
       onSuccess: async (guest) => {
@@ -105,10 +72,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       onError: (err) => {
         console.error("[auth] Auto-guest creation failed:", err)
-        isCreatingGuestRef.current = false
+        guestCreatedRef.current = false
       },
     })
-  }, [mounted, isPending, data])
+  }, [mounted, isPending, data, createGuest, utils.auth.me])
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)")
@@ -137,16 +104,12 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted || (!data && isCreatingGuestRef.current), logout }}>
+    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted || (!data && createGuest.isPending), logout }}>
       {children}
     </AuthContext.Provider>
   )
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  return (
-    <ErrorBoundary>
-      <AuthProvider>{children}</AuthProvider>
-    </ErrorBoundary>
-  )
+  return <AuthProvider>{children}</AuthProvider>
 }

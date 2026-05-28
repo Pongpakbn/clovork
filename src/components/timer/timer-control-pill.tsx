@@ -84,7 +84,6 @@ export function TimerControlPill({
       {/* Actions Pill */}
       <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
         <SessionBadge />
-        <div className="w-px h-6 bg-border mx-1" />
         {notificationsBlocked && (
           <div title="Notifications are blocked. Enable them in your browser settings.">
             <BellOff className="h-4 w-4 text-orange-500" />

@@ -5,6 +5,8 @@ import { useAuth } from "@/components/providers"
 import { trpc } from "@/lib/trpc"
 import { cn } from "@/lib/utils"
 import { Target, TrendingUp } from "lucide-react"
+import { getDoneColumnIds } from "@/lib/tasks"
+import { useAllTasks } from "@/lib/tasks"
 
 export function TodayFocus() {
   const { user } = useAuth()
@@ -19,12 +21,7 @@ export function TodayFocus() {
 
   const { data: columnsData } = trpc.columns.list.useQuery()
 
-  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
-    { limit: 200 },
-    {
-      getNextPageParam: (p) => p.nextCursor,
-    }
-  )
+  const allTasks = useAllTasks()
 
   const clockFormat = settings?.clockFormat ?? "24h"
 
@@ -48,17 +45,8 @@ export function TodayFocus() {
 
   const doneColumnIds = useMemo(() => {
     if (!columnsData) return new Set<string>()
-    return new Set(
-      columnsData
-        .filter((c) => ["done", "completed", "finished"].includes(c.title.toLowerCase()))
-        .map((c) => c.id)
-    )
+    return getDoneColumnIds(columnsData)
   }, [columnsData])
-
-  const allTasks = useMemo(
-    () => tasksData?.pages.flatMap((p) => p.items) ?? [],
-    [tasksData]
-  )
 
   const nextTask = useMemo(() => {
     return allTasks

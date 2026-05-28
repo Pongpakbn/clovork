@@ -2,10 +2,9 @@ import { z } from "zod"
 import { eq, sql } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { TRPCError } from "@trpc/server"
-import { router, protectedProcedure } from "../context"
+import { router, protectedProcedure, rateLimitedProcedure } from "../context"
 import { tasks, sessions, columns, tags, taskTags, dailyStats, settings, achievements } from "@/server/db/schema"
-import { POLICIES, checkRateLimit } from "@/server/lib/rate-limit-policy"
-import { auditLog } from "@/server/lib/audit-log"
+import { POLICIES } from "@/server/lib/rate-limit-policy"
 
 const CURRENT_IMPORT_VERSION = 1
 
@@ -99,17 +98,11 @@ export const dataRouter = router({
     }
   }),
 
-  importAll: protectedProcedure
+  importAll: rateLimitedProcedure(POLICIES.DATA_IMPORT, "data:import")
     .input(z.object({
       data: z.string().max(10_000_000, "Import data too large (max 10MB)"),
     }))
     .mutation(async ({ ctx, input }) => {
-      const rl = checkRateLimit(POLICIES.DATA_IMPORT, `data:import:${ctx.user.id}`)
-      if (!rl.allowed) {
-        auditLog("rate_limit_hit", { action: "data_import", userId: ctx.user.id })
-        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Rate limited. Retry after ${rl.retryAfterMs}ms` })
-      }
-
       let raw: unknown
       try {
         raw = JSON.parse(input.data)

@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { getDoneColumnIds, getNextPosition, isDoneColumn, useAllTasks } from "@/lib/tasks"
 import {
   Plus,
   X,
@@ -58,26 +59,9 @@ export function DailyPlan() {
   const utils = trpc.useUtils()
 
   const { data: columns = [] } = trpc.columns.list.useQuery()
-  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
-    { limit: 200 },
-    { getNextPageParam: (p) => p.nextCursor }
-  )
-  const allTasks = useMemo(
-    () => tasksData?.pages.flatMap((p) => p.items) ?? [],
-    [tasksData]
-  )
+  const allTasks = useAllTasks()
 
-  const doneColumnIds = useMemo(
-    () =>
-      new Set(
-        columns
-          .filter((c) =>
-            ["done", "completed", "finished"].includes(c.title.toLowerCase())
-          )
-          .map((c) => c.id)
-      ),
-    [columns]
-  )
+  const doneColumnIds = useMemo(() => getDoneColumnIds(columns), [columns])
 
   const incompleteTasks = useMemo(
     () => allTasks.filter((t) => !doneColumnIds.has(t.columnId)),
@@ -120,15 +104,10 @@ export function DailyPlan() {
 
       const task = plan.tasks.find((t) => t.id === id)
       if (task?.taskId && !task.completed) {
-        const doneColumn = columns.find((c) =>
-          ["done", "completed", "finished"].includes(c.title.toLowerCase())
-        )
+        const doneColumn = columns.find((c) => isDoneColumn(c.title))
         if (doneColumn) {
           const doneTasks = allTasks.filter((t) => t.columnId === doneColumn.id)
-          const pos =
-            doneTasks.length > 0
-              ? Math.max(...doneTasks.map((t) => t.position)) + 1
-              : 0
+          const pos = getNextPosition(doneTasks)
           moveTask.mutate({ id: task.taskId, columnId: doneColumn.id, position: pos })
         }
       }
@@ -151,10 +130,7 @@ export function DailyPlan() {
       columns.find((c) => c.title.toLowerCase() === "inbox") ?? columns[0]
     if (!inbox) return
     const colTasks = allTasks.filter((t) => t.columnId === inbox.id)
-    const pos =
-      colTasks.length > 0
-        ? Math.max(...colTasks.map((t) => t.position)) + 1
-        : 0
+    const pos = getNextPosition(colTasks)
 
     createTask.mutate(
       { title: newTitle.trim(), columnId: inbox.id, position: pos },

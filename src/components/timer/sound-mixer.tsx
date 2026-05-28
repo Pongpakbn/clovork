@@ -1,12 +1,10 @@
 "use client"
 
 import { useRef, useState, useEffect } from "react"
-import { useSettings } from "@/hooks/use-settings"
+import { useSoundSettings, type SoundKey } from "@/hooks/use-sound-settings"
 import { setVolume as setWebVolume } from "@/lib/audio"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
-
-type SoundKey = "rain" | "cafe" | "fire" | "lofi"
 
 const SOUNDS: SoundKey[] = ["rain", "cafe", "fire", "lofi"]
 
@@ -34,7 +32,7 @@ interface SoundMixerProps {
 }
 
 export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
-  const s = useSettings()
+  const s = useSoundSettings()
   const [masterVolume, setMasterVolume] = useState(getStoredMasterVolume)
 
   const volumeTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
