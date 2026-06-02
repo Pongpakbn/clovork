@@ -6,7 +6,7 @@ import { Timer, Trophy, ArrowRight, Check, Bell } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 
-const ONBOARDED_KEY = "poromodo_onboarded"
+const ONBOARDED_KEY = "clovork_onboarded"
 
 export function isOnboarded(): boolean {
   if (typeof window === "undefined") return true

@@ -52,7 +52,7 @@ export function DailyQuote() {
   if (!mounted) return null
 
   const quote = getDailyQuote()
-  const stored = localStorage.getItem("poromodo-quote-dismissed")
+  const stored = localStorage.getItem("clovork-quote-dismissed")
   const today = new Date().toISOString().split("T")[0]
   if (stored === today) return null
 

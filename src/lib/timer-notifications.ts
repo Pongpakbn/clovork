@@ -3,7 +3,7 @@ export function sendNotification(title: string, body: string) {
     new Notification(title, {
       body,
       icon: "/favicon.ico",
-      tag: "poromodo-timer",
+      tag: "clovork-timer",
     })
   }
 }

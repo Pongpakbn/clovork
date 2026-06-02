@@ -6,7 +6,7 @@ import { playSound, stopSound, stopAll } from "@/lib/audio"
 
 const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
 
-const MASTER_VOLUME_KEY = "poromodo-master-volume"
+const MASTER_VOLUME_KEY = "clovork-master-volume"
 
 function getMasterVolume(): number {
   try {

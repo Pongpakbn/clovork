@@ -17,8 +17,8 @@ const persistedTimerStateSchema = z.object({
 
 export type PersistedTimerState = z.infer<typeof persistedTimerStateSchema>
 
-const COMPLETED_SESSIONS_KEY = "poromodo_completed_sessions"
-const TIMER_STATE_KEY = "poromodo_timer_state"
+const COMPLETED_SESSIONS_KEY = "clovork_completed_sessions"
+const TIMER_STATE_KEY = "clovork_timer_state"
 
 export function loadCompletedSessions(): number {
   if (typeof window === "undefined") return 0

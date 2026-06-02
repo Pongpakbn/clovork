@@ -16,7 +16,7 @@ export function useIdleReminder(isRunning: boolean, enabled: boolean | undefined
         new Notification("Ready to focus?", {
           body: "You've been idle for a while. Start a pomodoro session!",
           icon: "/icon.svg",
-          tag: "poromodo-idle",
+          tag: "clovork-idle",
         })
       }
     }

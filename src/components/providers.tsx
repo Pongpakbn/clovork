@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { trpc, setGuestId, clearGuestId } from "@/lib/trpc"
 import { createContext, useContext } from "react"
 import { clearTimerState } from "@/lib/timer-persistence"
+import { migratePoromodoKeys } from "@/lib/migrate-storage"
 import { useQueryClient } from "@tanstack/react-query"
 import { signOut } from "next-auth/react"
 
@@ -38,6 +39,9 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true)
+
+    // One-time migration: rename old poromodo_* localStorage keys → clovork_*
+    migratePoromodoKeys()
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch((err) => {

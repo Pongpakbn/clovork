@@ -1,5 +1,5 @@
 // Integration tests for tags router using a real PostgreSQL database
-// Run with: DATABASE_URL_TEST=postgres://user:REDACTED@localhost:5432/poromodo_test npx vitest run --testNamePattern integration
+// Run with: DATABASE_URL_TEST=postgres://user:REDACTED@localhost:5432/clovork_test npx vitest run --testNamePattern integration
 //
 // These tests verify:
 // - ON DELETE CASCADE works correctly

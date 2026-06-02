@@ -15,7 +15,7 @@ const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
   lofi:  { icon: "🎵", label: "Lofi Music" },
 }
 
-const MASTER_VOLUME_KEY = "poromodo-master-volume"
+const MASTER_VOLUME_KEY = "clovork-master-volume"
 
 function getStoredMasterVolume(): number {
   try {

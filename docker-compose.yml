@@ -4,9 +4,9 @@ services:          # รายการโปรแกรมที่จะร�
     ports:
       - "5433:5432"    # "เครื่องเรา:ใน container" = เชื่อม port เข้าด้วยกัน
     environment:       # ตั้งค่า environment variables ให้ PostgreSQL
-      POSTGRES_USER: poromodo         # username สำหรับเชื่อมต่อ
-      POSTGRES_PASSWORD: poromodo     # password
-      POSTGRES_DB: poromodo           # ชื่อ database ที่สร้างอัตโนมัติ
+      POSTGRES_USER: clovork         # username สำหรับเชื่อมต่อ
+      POSTGRES_PASSWORD: clovork     # password
+      POSTGRES_DB: clovork           # ชื่อ database ที่สร้างอัตโนมัติ
     volumes:           # ข้อมูลถาวร (ถ้าไม่มี ปิด container ข้อมูลหาย)
       - pgdata:/var/lib/postgresql/data
 

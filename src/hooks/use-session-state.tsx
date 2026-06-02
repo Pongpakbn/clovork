@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react"
 
-const DISPLAY_STYLE_KEY = "poromodo_display_style"
+const DISPLAY_STYLE_KEY = "clovork_display_style"
 
 function loadDisplayStyle(): "circle" | "flip" {
   if (typeof window === "undefined") return "circle"

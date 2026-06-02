@@ -1,6 +1,6 @@
 // Bump this version with each deploy to invalidate cached assets
-const CACHE_VERSION = "v3"
-const CACHE_NAME = `poromodo-${CACHE_VERSION}`
+const CACHE_VERSION = "v4"
+const CACHE_NAME = `clovork-${CACHE_VERSION}`
 
 const STATIC_ASSETS = [
   "/timer",
@@ -91,7 +91,7 @@ self.addEventListener("push", (event) => {
     },
   }
 
-  event.waitUntil(self.registration.showNotification(data.title || "Poromodo", options))
+  event.waitUntil(self.registration.showNotification(data.title || "Clovork", options))
 })
 
 self.addEventListener("notificationclick", (event) => {

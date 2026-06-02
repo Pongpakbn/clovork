@@ -14,7 +14,7 @@ function getBaseUrl() {
   return `http://localhost:${process.env.PORT ?? 3000}`
 }
 
-const GUEST_ID_KEY = "poromodo_guest_id"
+const GUEST_ID_KEY = "clovork_guest_id"
 
 export function getGuestId(): string | null {
   if (typeof window === "undefined") return null

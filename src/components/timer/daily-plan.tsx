@@ -17,9 +17,9 @@ import {
 import { toast } from "sonner"
 import { format } from "date-fns"
 
-const PLAN_KEY = "poromodo_daily_plan"
-const PLAN_DATE_KEY = "poromodo_daily_plan_date"
-const INTENTION_KEY = "poromodo_daily_intention"
+const PLAN_KEY = "clovork_daily_plan"
+const PLAN_DATE_KEY = "clovork_daily_plan_date"
+const INTENTION_KEY = "clovork_daily_intention"
 
 interface PlanTask {
   id: string

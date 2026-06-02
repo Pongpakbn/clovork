@@ -1,4 +1,4 @@
-# Poromodo
+# Clovork
 
 A gamified Pomodoro timer app with task management, virtual garden, and productivity statistics.
 
