@@ -2,7 +2,7 @@
 
 import { useRef, useState, useEffect } from "react"
 import { useSoundSettings, type SoundKey } from "@/hooks/use-sound-settings"
-import { setVolume as setWebVolume } from "@/lib/audio"
+import { playSound, stopSound, setVolume as setWebVolume } from "@/lib/audio"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 
@@ -102,7 +102,16 @@ export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
         <div key={key} className="space-y-1.5">
           <div className="flex items-center justify-between">
             <button
-              onClick={() => s.toggleSound(key)}
+              onClick={() => {
+                const willEnable = !isEnabled(key)
+                s.toggleSound(key)
+                if (muted) return
+                if (willEnable) {
+                  playSound(key, (getVolume(key) / 100) * (masterVolume / 100))
+                } else {
+                  stopSound(key)
+                }
+              }}
               className={`flex items-center gap-2 text-sm transition-opacity ${
                 isEnabled(key) && !muted ? "opacity-100" : "opacity-50"
               }`}
