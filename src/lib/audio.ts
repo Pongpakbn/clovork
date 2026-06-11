@@ -256,6 +256,7 @@ export function playSound(type: SoundType, volume: number): void {
   }
 
   const ctx = new AudioContext()
+  if (ctx.state === "suspended") ctx.resume()
   const gain = ctx.createGain()
   gain.gain.value = volume
   gain.connect(ctx.destination)
