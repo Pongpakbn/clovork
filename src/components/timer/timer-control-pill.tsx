@@ -4,7 +4,6 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   Maximize2,
-  PictureInPicture2,
   Cog,
   BellOff,
   Download,
@@ -14,9 +13,6 @@ interface TimerControlPillProps {
   isFullscreen: boolean
   fullscreenSupported: boolean
   toggleFullscreen: () => void
-  isPipOpen: boolean
-  pipSupported: boolean
-  togglePip: () => void
   isInstallable: boolean
   promptInstall: () => void
   notificationsBlocked: boolean
@@ -26,9 +22,6 @@ export function TimerControlPill({
   isFullscreen,
   fullscreenSupported,
   toggleFullscreen,
-  isPipOpen,
-  pipSupported,
-  togglePip,
   isInstallable,
   promptInstall,
   notificationsBlocked,
@@ -65,17 +58,6 @@ export function TimerControlPill({
             aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
           >
             <Maximize2 className="h-4 w-4 sm:h-5 sm:w-5" />
-          </Button>
-        )}
-        {pipSupported && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className={`h-9 w-9 sm:h-11 sm:w-11 rounded-xl transition-all ${isPipOpen ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
-            onClick={togglePip}
-            aria-label={isPipOpen ? "Close Picture in Picture" : "Picture in Picture"}
-          >
-            <PictureInPicture2 className="h-4 w-4 sm:h-5 sm:w-5" />
           </Button>
         )}
         {isInstallable && (

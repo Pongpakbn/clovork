@@ -12,13 +12,11 @@ import { TimerControls } from "@/components/timer/timer-controls"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
 import { TimerControlPill } from "@/components/timer/timer-control-pill"
-import { getBackgroundUrl } from "@/components/timer/animated-background"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 import { useSessionState } from "@/hooks/use-session-state"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
-import { usePipTimer } from "@/hooks/use-pip-timer"
 import { useFullscreen } from "@/hooks/use-fullscreen"
 import { useIdleReminder } from "@/hooks/use-idle-reminder"
 
@@ -52,7 +50,6 @@ export function TimerDashboard() {
     (settings?.longBreakDuration ?? 15) * 60
   , [mode, settings?.workDuration, settings?.shortBreakDuration, settings?.longBreakDuration])
 
-  const pipBackgroundUrl = getBackgroundUrl(settings?.backgroundId, settings?.customBackgroundUrl)
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported, isFullscreenIdle } = useFullscreen()
 
   const handleStart = useCallback(() => {
@@ -65,18 +62,11 @@ export function TimerDashboard() {
     setDuration(secs)
   }, [isRunning, stop, setMode, setDuration])
 
-  const { isPipOpen, togglePip, isSupported: pipSupported } = usePipTimer({
-    timeRemaining, mode, isRunning,
-    backgroundUrl: pipBackgroundUrl,
-    onStart: handleStart, onPause: pause, onReset: reset, onSkip: skip,
-  })
-
   useKeyboardShortcuts({
     onStart: isRunning ? pause : handleStart,
     onReset: reset,
     onSkip: skip,
     onToggleFullscreen: toggleFullscreen,
-    onTogglePip: togglePip,
   })
 
   useAmbientSounds(muted)
@@ -139,9 +129,6 @@ export function TimerDashboard() {
         isFullscreen={isFullscreen}
         fullscreenSupported={fullscreenSupported}
         toggleFullscreen={toggleFullscreen}
-        isPipOpen={isPipOpen}
-        pipSupported={pipSupported}
-        togglePip={togglePip}
         isInstallable={isInstallable}
         promptInstall={promptInstall}
         notificationsBlocked={notificationsBlocked}
