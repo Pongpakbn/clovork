@@ -8,6 +8,7 @@ import {
   BellOff,
   Download,
 } from "lucide-react"
+import { SoundPopover } from "@/components/timer/sound-popover"
 
 interface TimerControlPillProps {
   isFullscreen: boolean
@@ -49,6 +50,7 @@ export function TimerControlPill({
             <BellOff className="h-4 w-4 text-orange-500" />
           </div>
         )}
+        <SoundPopover />
         {fullscreenSupported && (
           <Button
             variant="ghost"
