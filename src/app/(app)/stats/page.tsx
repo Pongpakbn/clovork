@@ -10,6 +10,7 @@ import { format } from "date-fns"
 import { Flame, Clock, Target, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { ClientOnly } from "@/components/client-only"
 
 type Tab = "week" | "month" | "year"
 
@@ -39,6 +40,7 @@ export default function StatsPage() {
   const weeklyProgress = weeklyGoal > 0 ? Math.min((weekTotal / weeklyGoal) * 100, 100) : 0
 
   return (
+    <ClientOnly>
     <div className="space-y-4">
       {weekTotal === 0 && (today?.totalPomodoros ?? 0) === 0 && monthTotal === 0 && yearTotal === 0 ? (
         <EmptyState
@@ -236,5 +238,6 @@ export default function StatsPage() {
       </>
       )}
     </div>
+    </ClientOnly>
   )
 }

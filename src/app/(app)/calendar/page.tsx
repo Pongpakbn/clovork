@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight, CalendarDays, Target, Flame } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
+import { ClientOnly } from "@/components/client-only"
 
 export default function CalendarPage() {
   const [monthOffset, setMonthOffset] = useState(0)
@@ -83,6 +84,7 @@ export default function CalendarPage() {
   const dailyGoal = settings?.dailyPomodoroGoal ?? 8
 
   return (
+    <ClientOnly>
     <div className="space-y-4">
       {/* Summary cards */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -167,5 +169,6 @@ export default function CalendarPage() {
         onClose={() => setSelectedDate(null)}
       />
     </div>
+    </ClientOnly>
   )
 }
