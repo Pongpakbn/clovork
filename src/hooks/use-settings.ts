@@ -7,6 +7,8 @@ import type { TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
 import { db, qk, useSettingsQuery, type Settings } from "@/lib/store"
 
+export type SoundKey = "rain" | "cafe" | "fire" | "lofi"
+
 export interface SettingsState {
   workDuration: number
   shortBreakDuration: number
@@ -25,6 +27,15 @@ export interface SettingsState {
   customMascotUrl: string
   autoBreathingAfterBreak: boolean
   timerTheme: TimerThemeType
+  rainEnabled: boolean
+  rainVolume: number
+  cafeEnabled: boolean
+  cafeVolume: number
+  fireEnabled: boolean
+  fireVolume: number
+  lofiEnabled: boolean
+  lofiVolume: number
+  masterVolume: number
 }
 
 type Action =
@@ -37,6 +48,8 @@ const KEYS: (keyof SettingsState)[] = [
   "customBackgroundUrl", "autoStartTimer", "notificationsEnabled", "notifyWorkComplete",
   "notifyBreakComplete", "notifyIdleReminder", "clockFormat",
   "mascot", "customMascotUrl", "autoBreathingAfterBreak", "timerTheme",
+  "rainEnabled", "rainVolume", "cafeEnabled", "cafeVolume",
+  "fireEnabled", "fireVolume", "lofiEnabled", "lofiVolume", "masterVolume",
 ]
 
 const initialState: SettingsState = {
@@ -57,6 +70,15 @@ const initialState: SettingsState = {
   customMascotUrl: "",
   autoBreathingAfterBreak: DEFAULT_SETTINGS.autoBreathingAfterBreak,
   timerTheme: DEFAULT_SETTINGS.timerTheme as TimerThemeType,
+  rainEnabled: DEFAULT_SETTINGS.rainEnabled,
+  rainVolume: DEFAULT_SETTINGS.rainVolume,
+  cafeEnabled: DEFAULT_SETTINGS.cafeEnabled,
+  cafeVolume: DEFAULT_SETTINGS.cafeVolume,
+  fireEnabled: DEFAULT_SETTINGS.fireEnabled,
+  fireVolume: DEFAULT_SETTINGS.fireVolume,
+  lofiEnabled: DEFAULT_SETTINGS.lofiEnabled,
+  lofiVolume: DEFAULT_SETTINGS.lofiVolume,
+  masterVolume: DEFAULT_SETTINGS.masterVolume,
 }
 
 function reducer(state: SettingsState, action: Action): SettingsState {
@@ -187,7 +209,19 @@ export function useSettings() {
     setMascot: (v: MascotType) => set("mascot", v),
     setAutoBreathingAfterBreak: (v: boolean) => set("autoBreathingAfterBreak", v),
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
+    setMasterVolume: (v: number) => set("masterVolume", v),
   }), [set])
+
+  const toggleSound = useCallback((key: SoundKey) => {
+    const ek = `${key}Enabled` as keyof SettingsState
+    set(ek, !state[ek] as never)
+  }, [state, set])
+
+  const setSoundVolume = useCallback((key: SoundKey, vol: number) => {
+    const vk = `${key}Volume` as keyof SettingsState
+    dispatch({ type: "SET", key: vk, value: vol })
+    debouncedUpdate(vk as string, vol)
+  }, [debouncedUpdate])
 
   return {
     ...state,
@@ -195,6 +229,8 @@ export function useSettings() {
     set,
     debouncedUpdate,
     durationSliders,
+    toggleSound,
+    setSoundVolume,
     customUrlInput,
     setCustomUrlInput,
     saveCustomBackground,

@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = {
   cafeVolume: 50,
   fireEnabled: false,
   fireVolume: 50,
+  masterVolume: 100,
   alarmSound: "chime",
   backgroundId: "cozy-room",
   customBackgroundUrl: null,

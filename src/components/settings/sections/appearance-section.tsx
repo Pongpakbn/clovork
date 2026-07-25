@@ -9,15 +9,39 @@ import Image from "next/image"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
-import { Play, Upload } from "lucide-react"
+import { Play, Upload, FlipHorizontal } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
+import { useSessionState } from "@/hooks/use-session-state"
 
 export function AppearanceSection() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const s = useSettings()
+  const { displayStyle, toggleDisplayStyle } = useSessionState()
 
   return (
     <div className="space-y-8 pb-8">
+      <div className="space-y-3">
+        <h3 className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Display Style</h3>
+        <div className="flex gap-3">
+          <Button
+            variant={displayStyle === "circle" ? "default" : "outline"}
+            className="flex-1 gap-2"
+            onClick={toggleDisplayStyle}
+          >
+            <div className="h-3 w-3 rounded-full border-2 border-current" />
+            Circle
+          </Button>
+          <Button
+            variant={displayStyle === "flip" ? "default" : "outline"}
+            className="flex-1 gap-2"
+            onClick={toggleDisplayStyle}
+          >
+            <FlipHorizontal className="h-4 w-4" />
+            Flip
+          </Button>
+        </div>
+      </div>
+
       <div className="space-y-3">
         <h3 className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Alert Sound</h3>
         <div className="grid grid-cols-3 gap-2">

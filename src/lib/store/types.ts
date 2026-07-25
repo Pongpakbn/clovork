@@ -21,6 +21,7 @@ export interface Settings {
   cafeVolume: number
   fireEnabled: boolean
   fireVolume: number
+  masterVolume: number
   alarmSound: AlarmType
   backgroundId: string
   customBackgroundUrl: string

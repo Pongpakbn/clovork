@@ -1,7 +1,6 @@
 "use client"
 
-import { useRef, useState, useEffect } from "react"
-import { useSoundSettings, type SoundKey } from "@/hooks/use-sound-settings"
+import { useSettings, type SoundKey } from "@/hooks/use-settings"
 import { playSound, stopSound, setVolume as setWebVolume } from "@/lib/audio"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
@@ -15,31 +14,12 @@ const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
   lofi:  { icon: "🎵", label: "Lofi Music" },
 }
 
-const MASTER_VOLUME_KEY = "clovork-master-volume"
-
-function getStoredMasterVolume(): number {
-  try {
-    const v = localStorage.getItem(MASTER_VOLUME_KEY)
-    return v ? parseInt(v, 10) : 100
-  } catch {
-    return 100
-  }
-}
-
 interface SoundMixerProps {
   muted: boolean
-  onMasterVolumeChange?: (volume: number) => void
 }
 
-export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
-  const s = useSoundSettings()
-  const [masterVolume, setMasterVolume] = useState(getStoredMasterVolume)
-
-  const volumeTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
-
-  useEffect(() => {
-    onMasterVolumeChange?.(masterVolume)
-  }, [masterVolume, onMasterVolumeChange])
+export function SoundMixer({ muted }: SoundMixerProps) {
+  const s = useSettings()
 
   const isEnabled = (key: SoundKey) => {
     const map: Record<SoundKey, boolean> = { rain: s.rainEnabled, cafe: s.cafeEnabled, fire: s.fireEnabled, lofi: s.lofiEnabled }
@@ -53,8 +33,7 @@ export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
 
   const handleMasterVolume = (v: number[]) => {
     const vol = v[0]
-    setMasterVolume(vol)
-    try { localStorage.setItem(MASTER_VOLUME_KEY, String(vol)) } catch {}
+    s.setMasterVolume(vol)
     if (!muted) {
       SOUNDS.forEach(key => {
         if (isEnabled(key)) {
@@ -66,12 +45,9 @@ export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
 
   const handleVolume = (key: SoundKey, v: number[]) => {
     if (isEnabled(key) && !muted) {
-      setWebVolume(key, (v[0] / 100) * (masterVolume / 100))
+      setWebVolume(key, (v[0] / 100) * (s.masterVolume / 100))
     }
-    if (volumeTimerRef.current[key]) clearTimeout(volumeTimerRef.current[key])
-    volumeTimerRef.current[key] = setTimeout(() => {
-      s.setSoundVolume(key, v[0])
-    }, 500)
+    s.setSoundVolume(key, v[0])
   }
 
   const allEnabled = SOUNDS.some(key => isEnabled(key))
@@ -87,10 +63,10 @@ export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-muted-foreground">Master Volume</span>
-          <span className="text-xs text-muted-foreground font-mono">{masterVolume}%</span>
+          <span className="text-xs text-muted-foreground font-mono">{s.masterVolume}%</span>
         </div>
         <Slider
-          value={[masterVolume]}
+          value={[s.masterVolume]}
           onValueChange={handleMasterVolume}
           max={100}
           step={5}
@@ -107,7 +83,7 @@ export function SoundMixer({ muted, onMasterVolumeChange }: SoundMixerProps) {
                 s.toggleSound(key)
                 if (muted) return
                 if (willEnable) {
-                  playSound(key, (getVolume(key) / 100) * (masterVolume / 100))
+                  playSound(key, (getVolume(key) / 100) * (s.masterVolume / 100))
                 } else {
                   stopSound(key)
                 }

@@ -4,23 +4,17 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 import {
   Timer,
-  FlipHorizontal,
-  Volume2,
   Wind,
   Palette,
   Database,
 } from "lucide-react"
 import { TimerSection } from "./sections/timer-section"
-import { DisplaySection } from "./sections/display-section"
-import { SoundSection } from "./sections/sound-section"
 import { FocusSection } from "./sections/focus-section"
 import { AppearanceSection } from "./sections/appearance-section"
 import { DataSection } from "./sections/data-section"
 
 const SECTIONS = [
   { id: "timer", icon: Timer, label: "Timer" },
-  { id: "display", icon: FlipHorizontal, label: "Display" },
-  { id: "sound", icon: Volume2, label: "Sound" },
   { id: "focus", icon: Wind, label: "Focus" },
   { id: "appearance", icon: Palette, label: "Appearance" },
   { id: "data", icon: Database, label: "Data" },
@@ -30,8 +24,6 @@ type SectionId = typeof SECTIONS[number]["id"]
 
 const SECTION_COMPONENTS: Record<SectionId, React.ComponentType> = {
   timer: TimerSection,
-  display: DisplaySection,
-  sound: SoundSection,
   focus: FocusSection,
   appearance: AppearanceSection,
   data: DataSection,

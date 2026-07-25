@@ -14,6 +14,7 @@ export const updateSettingsSchema = z.object({
   cafeVolume: z.number().min(0).max(100).optional(),
   fireEnabled: z.boolean().optional(),
   fireVolume: z.number().min(0).max(100).optional(),
+  masterVolume: z.number().min(0).max(100).optional(),
   alarmSound: z.enum(["chime", "bell", "ding", "gong", "whistle"]).optional(),
   backgroundId: z.string().optional(),
   customBackgroundUrl: z.string().refine(

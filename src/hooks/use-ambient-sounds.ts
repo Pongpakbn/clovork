@@ -1,28 +1,16 @@
 "use client"
 
 import { useEffect } from "react"
-import { useSoundSettings } from "@/hooks/use-sound-settings"
+import { useSettings, type SoundKey } from "@/hooks/use-settings"
 import { playSound, stopSound, stopAll } from "@/lib/audio"
 
-const SOUNDS = ["rain", "cafe", "fire", "lofi"] as const
-
-const MASTER_VOLUME_KEY = "clovork-master-volume"
-
-function getMasterVolume(): number {
-  try {
-    const v = localStorage.getItem(MASTER_VOLUME_KEY)
-    return v ? parseInt(v, 10) : 100
-  } catch {
-    return 100
-  }
-}
+const SOUNDS: SoundKey[] = ["rain", "cafe", "fire", "lofi"]
 
 export function useAmbientSounds(muted: boolean) {
-  const s = useSoundSettings()
+  const s = useSettings()
 
   useEffect(() => {
-    const master = getMasterVolume()
-    const soundMap = {
+    const soundMap: Record<SoundKey, { enabled: boolean; volume: number }> = {
       rain: { enabled: s.rainEnabled, volume: s.rainVolume },
       cafe: { enabled: s.cafeEnabled, volume: s.cafeVolume },
       fire: { enabled: s.fireEnabled, volume: s.fireVolume },
@@ -30,7 +18,7 @@ export function useAmbientSounds(muted: boolean) {
     }
     SOUNDS.forEach(key => {
       const { enabled, volume: vol } = soundMap[key]
-      const effectiveVol = (vol / 100) * (master / 100)
+      const effectiveVol = (vol / 100) * (s.masterVolume / 100)
 
       if (muted || !enabled) {
         stopSound(key)
@@ -41,6 +29,7 @@ export function useAmbientSounds(muted: boolean) {
   }, [
     s.rainEnabled, s.cafeEnabled, s.fireEnabled, s.lofiEnabled,
     s.rainVolume, s.cafeVolume, s.fireVolume, s.lofiVolume,
+    s.masterVolume,
     muted,
   ])
 
