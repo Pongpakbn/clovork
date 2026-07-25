@@ -1,6 +1,6 @@
 "use client"
 
-import { trpc } from "@/lib/trpc"
+import { useStatStreak } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 interface StreakDisplayProps {
@@ -8,9 +8,7 @@ interface StreakDisplayProps {
 }
 
 export function StreakDisplay({ className }: StreakDisplayProps) {
-  const { data } = trpc.stats.getStreak.useQuery(undefined, {
-    staleTime: Infinity,
-  })
+  const { data } = useStatStreak()
 
   const streak = data?.streak ?? 0
 

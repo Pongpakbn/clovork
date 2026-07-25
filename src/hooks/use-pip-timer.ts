@@ -84,8 +84,17 @@ export function usePipTimer({
   onReset,
 }: UsePipTimerProps) {
   const [isPipOpen, setIsPipOpen] = useState(false)
+  // Initialized to false so SSR and the first client render agree; resolved to
+  // the real browser capability after mount to avoid a hydration mismatch on
+  // the Picture-in-Picture button (which is gated on this value).
+  const [isSupported, setIsSupported] = useState(false)
   const pipWindowRef = useRef<Window | null>(null)
   const prevBgRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- capability is a client-only constant read once on mount to avoid a hydration mismatch
+    setIsSupported("documentPictureInPicture" in window)
+  }, [])
 
   const closePip = useCallback(() => {
     if (pipWindowRef.current && !pipWindowRef.current.closed) {
@@ -199,5 +208,5 @@ export function usePipTimer({
     }
   }, [])
 
-  return { isPipOpen, togglePip, isSupported: typeof window !== "undefined" && "documentPictureInPicture" in window }
+  return { isPipOpen, togglePip, isSupported }
 }

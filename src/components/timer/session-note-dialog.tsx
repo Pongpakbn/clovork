@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { trpc } from "@/lib/trpc"
+import { useAddSessionNote } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 const MOODS = [
@@ -24,14 +24,7 @@ interface SessionNoteDialogProps {
 export function SessionNoteDialog({ open, onClose, sessionId }: SessionNoteDialogProps) {
   const [note, setNote] = useState("")
   const [mood, setMood] = useState<string | null>(null)
-  const utils = trpc.useUtils()
-
-  const addNote = trpc.sessions.addNote.useMutation({
-    onSuccess: () => {
-      utils.sessions.listToday.invalidate()
-      handleDismiss()
-    },
-  })
+  const addNote = useAddSessionNote()
 
   const handleDismiss = () => {
     setNote("")
@@ -42,7 +35,10 @@ export function SessionNoteDialog({ open, onClose, sessionId }: SessionNoteDialo
   const handleSave = () => {
     if (!sessionId) { handleDismiss(); return }
     if (!note.trim() && !mood) { handleDismiss(); return }
-    addNote.mutate({ id: sessionId, note: note.trim() || undefined, mood: mood ?? undefined })
+    addNote.mutate(
+      { id: sessionId, note: note.trim() || undefined, mood: mood ?? undefined },
+      { onSuccess: () => handleDismiss() }
+    )
   }
 
   return (

@@ -19,8 +19,8 @@ export const updateSettingsSchema = z.object({
   alarmSound: z.enum(["chime", "bell", "ding", "gong", "whistle"]).optional(),
   backgroundId: z.string().optional(),
   customBackgroundUrl: z.string().refine(
-    (val) => val.startsWith("/") || val.startsWith("http://") || val.startsWith("https://"),
-    "Must be a valid URL or path"
+    (val) => val.startsWith("data:") || val.startsWith("/") || val.startsWith("http://") || val.startsWith("https://"),
+    "Must be a valid URL, path, or data URL"
   ).nullable().optional(),
   autoStartTimer: z.boolean().optional(),
   notificationsEnabled: z.boolean().optional(),
@@ -31,8 +31,8 @@ export const updateSettingsSchema = z.object({
   sessionNoteFrequency: z.enum(["off", "occasionally", "always"]).optional(),
   mascot: z.enum(["party_blob", "cat_tap", "mario_yoshi", "duck", "custom"]).optional(),
   customMascotUrl: z.string().refine(
-    (val) => val.startsWith("/") || val.startsWith("http://") || val.startsWith("https://"),
-    "Must be a valid URL or path"
+    (val) => val.startsWith("data:") || val.startsWith("/") || val.startsWith("http://") || val.startsWith("https://"),
+    "Must be a valid URL, path, or data URL"
   ).nullable().optional(),
   autoBreathingAfterBreak: z.boolean().optional(),
 })

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { trpc } from "@/lib/trpc"
+import { useStatToday, useStatWeek, useStatMonth, useStatYear, useStatStreak, useSettingsQuery, useTagDistribution } from "@/lib/store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { BadgeGrid } from "@/components/achievements/badge-grid"
 import { CalendarView } from "@/components/stats/calendar-view"
@@ -22,16 +22,13 @@ export default function StatsPage() {
   const displayMonth = new Date(now.getFullYear(), now.getMonth() - monthOffset)
   const displayYear = now.getFullYear() - yearOffset
 
-  const { data: today } = trpc.stats.getToday.useQuery()
-  const { data: week = [] } = trpc.stats.getWeek.useQuery()
-  const { data: monthData = [] } = trpc.stats.getMonth.useQuery({
-    year: displayMonth.getFullYear(),
-    month: displayMonth.getMonth(),
-  })
-  const { data: yearData = [] } = trpc.stats.getYear.useQuery({ year: displayYear }, { placeholderData: (prev) => prev })
-  const { data: streakData } = trpc.stats.getStreak.useQuery()
-  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
-  const { data: tagDistribution = [] } = trpc.stats.getTagDistribution.useQuery()
+  const { data: today } = useStatToday()
+  const { data: week = [] } = useStatWeek()
+  const { data: monthData = [] } = useStatMonth(displayMonth.getFullYear(), displayMonth.getMonth())
+  const { data: yearData = [] } = useStatYear(displayYear)
+  const { data: streakData } = useStatStreak()
+  const { data: settings } = useSettingsQuery()
+  const { data: tagDistribution = [] } = useTagDistribution()
 
   const weekTotal = week.reduce((acc, day) => acc + (day.totalPomodoros ?? 0), 0)
   const monthTotal = monthData.reduce((acc, d) => acc + (d.totalPomodoros ?? 0), 0)
@@ -130,7 +127,7 @@ export default function StatsPage() {
                 const height = maxPomodoros > 0 ? ((day.totalPomodoros ?? 0) / maxPomodoros) * 100 : 0
                 const isToday = i === week.length - 1
                 return (
-                  <div key={day.id} className="flex-1 flex flex-col items-center gap-1">
+                  <div key={day.date} className="flex-1 flex flex-col items-center gap-1">
                     <div className="w-full flex flex-col items-center justify-end h-24">
                       <div
                         className={`w-full max-w-10 rounded-t transition-all ${isToday ? "bg-primary" : "bg-muted-foreground/20"}`}

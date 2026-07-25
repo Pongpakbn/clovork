@@ -1,9 +1,5 @@
 import "@testing-library/jest-dom/vitest"
 
-// Provide required env vars for server-side modules imported during tests
-process.env.AUTH_SECRET ??= "test-auth-secret-that-is-at-least-32-characters-long"
-process.env.DATABASE_URL ??= "postgresql://clovork:REDACTED@localhost:5432/clovork"
-
 // Mock localStorage for tests
 const localStorageStore: Record<string, string> = {}
 

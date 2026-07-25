@@ -1,10 +1,10 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import { TRPCClientError } from "@trpc/client"
-import { trpc } from "@/lib/trpc"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
+import { db, qk, useSettingsQuery, useStatStreak } from "@/lib/store"
 import {
   type TimerMode,
   type PersistedTimerState,
@@ -50,16 +50,11 @@ function showStreakToasts(currentStreak: number, prevStreak: number): number {
 }
 
 export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: UseTimerOptions = {}) {
-  const utils = trpc.useUtils()
+  const qc = useQueryClient()
 
-  const { data: settings } = trpc.settings.get.useQuery(undefined, {
-    staleTime: Infinity,
-  })
+  const { data: settings } = useSettingsQuery()
 
-  const startSession = trpc.sessions.start.useMutation()
-  const completeSession = trpc.sessions.complete.useMutation()
-  const abandonSession = trpc.sessions.abandon.useMutation()
-  const { data: streakData } = trpc.stats.getStreak.useQuery()
+  const { data: streakData } = useStatStreak()
 
   // Recover persisted timer state (once)
   const recoveredRef = useRef<PersistedTimerState | null>(null)
@@ -125,13 +120,14 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
   // Shared cleanup for reset/skip/stop
   const abandonAndClear = useCallback(() => {
     if (currentSessionId) {
-      abandonSession.mutate({ id: currentSessionId })
+      db.abandonSession(currentSessionId)
+      qc.invalidateQueries({ queryKey: qk.sessions.all })
     }
     clearTimer()
     setIsRunning(false)
     setCurrentSessionId(null)
     clearTimerState()
-  }, [clearTimer, currentSessionId, abandonSession])
+  }, [clearTimer, currentSessionId, qc])
 
   const handleComplete = useCallback(async () => {
     if (completingRef.current) return
@@ -147,11 +143,11 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
 
     if (currentSessionId) {
       try {
-        const result = await completeSession.mutateAsync({ id: currentSessionId })
-        utils.tasks.list.invalidate()
-        utils.sessions.listToday.invalidate()
-        utils.stats.getToday.invalidate()
-        utils.stats.getStreak.invalidate()
+        const result = db.completeSession(currentSessionId)
+        qc.invalidateQueries({ queryKey: qk.tasks })
+        qc.invalidateQueries({ queryKey: qk.sessions.all })
+        qc.invalidateQueries({ queryKey: qk.stats.all })
+        qc.invalidateQueries({ queryKey: qk.achievements })
 
         if (mode === "work" && result?.earnedBadges) {
           earnedBadges = result.earnedBadges
@@ -216,7 +212,7 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
       setTimeout(() => startRef.current?.(), 300)
     }
   }, [
-    clearTimer, currentSessionId, completeSession, utils, mode, getDuration,
+    clearTimer, currentSessionId, qc, mode, getDuration,
     settings, onComplete, onSessionComplete, onBreakComplete,
   ])
 
@@ -325,43 +321,21 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
     const effectiveTaskId = taskIdOverride ?? linkedTaskId
 
     let sessionId: string | null = null
-    let finalTaskId = effectiveTaskId
-    let finalTagId = linkedTagId
+    const finalTaskId = effectiveTaskId
+    const finalTagId = linkedTagId
     try {
-      const result = await startSession.mutateAsync({
-        taskId: effectiveTaskId ?? undefined,
+      const session = db.startSession({
+        taskId: effectiveTaskId ?? null,
         type: mode,
         durationMinutes: Math.ceil(duration / 60),
-        tagId: linkedTagId ?? undefined,
+        tagId: linkedTagId ?? null,
       })
-      if (result[0]) {
-        sessionId = result[0].id
-        setCurrentSessionId(sessionId)
-      }
-    } catch (err: unknown) {
-      const code = err instanceof TRPCClientError ? err.data?.code : undefined
-      if (code === "NOT_FOUND" && (effectiveTaskId || linkedTagId)) {
-        finalTaskId = null
-        finalTagId = null
-        setLinkedTaskId(null)
-        setLinkedTagId(null)
-        try {
-          const retryResult = await startSession.mutateAsync({
-            type: mode,
-            durationMinutes: Math.ceil(duration / 60),
-          })
-          if (retryResult[0]) {
-            sessionId = retryResult[0].id
-            setCurrentSessionId(sessionId)
-          }
-        } catch {
-          toast.error("Failed to start session")
-          return
-        }
-      } else {
-        toast.error("Failed to start session")
-        return
-      }
+      sessionId = session.id
+      setCurrentSessionId(sessionId)
+      qc.invalidateQueries({ queryKey: qk.sessions.all })
+    } catch {
+      toast.error("Failed to start session")
+      return
     }
 
     setIsRunning(true)
@@ -370,7 +344,7 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
       currentSessionId: sessionId, linkedTaskId: finalTaskId, linkedTagId: finalTagId,
       completedSessions: completedSessionsRef.current,
     })
-  }, [isRunning, getDuration, mode, linkedTaskId, linkedTagId, startSession])
+  }, [isRunning, getDuration, mode, linkedTaskId, linkedTagId, qc])
 
   startRef.current = start
 

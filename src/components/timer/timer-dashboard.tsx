@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback } from "react"
 import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
-import { trpc } from "@/lib/trpc"
+import { useSettingsQuery, useTodaySessions } from "@/lib/store"
 import { useAllTasks } from "@/lib/tasks"
 
 import { TimerDisplay } from "@/components/timer/timer-display"
@@ -16,7 +16,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
 import { TimerControlPill } from "@/components/timer/timer-control-pill"
 import { getBackgroundUrl } from "@/components/timer/animated-background"
-import { TaskPromptDialog } from "@/components/timer/task-prompt-dialog"
 import { SessionNoteDialog } from "@/components/timer/session-note-dialog"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
@@ -35,22 +34,19 @@ export function TimerDashboard() {
   const [breathingOpen, setBreathingOpen] = useState(false)
   const { displayStyle, muted, toggleMute } = useSessionState()
 
-  const [taskPromptOpen, setTaskPromptOpen] = useState(false)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false)
   const [completedSessionId, setCompletedSessionId] = useState<string | null>(null)
   const { isInstallable, promptInstall } = useInstallPrompt()
 
-  const { data: settings } = trpc.settings.get.useQuery(undefined, {
-    staleTime: 60_000,
-  })
+  const { data: settings } = useSettingsQuery()
 
-  const { data: todaySessions = [] } = trpc.sessions.listToday.useQuery()
+  const { data: todaySessions = [] } = useTodaySessions()
 
   const tasks = useAllTasks()
 
   const {
     timeRemaining, elapsed, mode, setMode, setDuration,
-    isRunning, linkedTaskId, setLinkedTaskId, setLinkedTagId,
+    isRunning, linkedTaskId, setLinkedTaskId,
     start, pause, reset, skip, stop,
   } = useTimer({
     onSessionComplete: (sessionId) => {
@@ -81,19 +77,8 @@ export function TimerDashboard() {
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported, isFullscreenIdle } = useFullscreen()
 
   const handleStart = useCallback(() => {
-    if (mode === "work" && !linkedTaskId && !isRunning) {
-      setTaskPromptOpen(true)
-    } else {
-      start()
-    }
-  }, [mode, linkedTaskId, isRunning, start])
-
-  const handleSelectTaskAndStart = useCallback((taskId: string, tagId?: string | null) => {
-    setLinkedTaskId(taskId)
-    setLinkedTagId(tagId ?? null)
-    setTaskPromptOpen(false)
-    start(taskId)
-  }, [setLinkedTaskId, setLinkedTagId, start])
+    start()
+  }, [start])
 
   const handleModeChange = useCallback((newMode: "work" | "short_break" | "long_break", secs: number) => {
     if (isRunning) stop()
@@ -231,13 +216,6 @@ export function TimerDashboard() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <TaskPromptDialog
-        open={taskPromptOpen}
-        onClose={() => setTaskPromptOpen(false)}
-        onSelectTask={handleSelectTaskAndStart}
-        onStartWithout={(tagId) => { setLinkedTagId(tagId ?? null); setTaskPromptOpen(false); start() }}
-      />
 
       <SessionNoteDialog
         open={noteDialogOpen}

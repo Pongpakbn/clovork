@@ -1,25 +1,22 @@
 "use client"
 
 import { useEffect, useState, useMemo } from "react"
-import { useAuth } from "@/components/providers"
-import { trpc } from "@/lib/trpc"
 import { cn } from "@/lib/utils"
 import { Target, TrendingUp } from "lucide-react"
 import { getDoneColumnIds } from "@/lib/tasks"
 import { useAllTasks } from "@/lib/tasks"
+import { useSettingsQuery, useStatToday, useColumns, useUserName } from "@/lib/store"
 
 export function TodayFocus() {
-  const { user } = useAuth()
+  const { data: userName } = useUserName()
   const [time, setTime] = useState<string | null>(null)
   const [greeting, setGreeting] = useState("")
 
-  const { data: settings } = trpc.settings.get.useQuery(undefined, {
-    staleTime: 60_000,
-  })
+  const { data: settings } = useSettingsQuery()
 
-  const { data: todayStats } = trpc.stats.getToday.useQuery()
+  const { data: todayStats } = useStatToday()
 
-  const { data: columnsData } = trpc.columns.list.useQuery()
+  const { data: columnsData } = useColumns()
 
   const allTasks = useAllTasks()
 
@@ -70,7 +67,7 @@ export function TodayFocus() {
         <div className="flex items-center gap-3 mt-2">
           <div className="h-px w-8 bg-primary/30" />
           <p className="text-sm text-foreground/70 font-light tracking-widest uppercase">
-            {time != null ? `${greeting}${user?.name ? `, ${user.name}` : ""}` : " "}
+            {time != null ? `${greeting}${userName ? `, ${userName}` : ""}` : " "}
           </p>
         </div>
       </div>

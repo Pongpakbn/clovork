@@ -1,5 +1,4 @@
-import { useMemo } from "react"
-import { trpc } from "@/lib/trpc"
+import { useTasks } from "@/lib/store"
 
 const DONE_NAMES = new Set(["done", "completed", "finished"])
 
@@ -15,10 +14,7 @@ export function getNextPosition(tasks: { position: number }[]): number {
   return tasks.length > 0 ? Math.max(...tasks.map((t) => t.position)) + 1 : 0
 }
 
-export function useAllTasks(limit = 200) {
-  const { data: tasksData } = trpc.tasks.list.useInfiniteQuery(
-    { limit },
-    { getNextPageParam: (p) => p.nextCursor }
-  )
-  return useMemo(() => tasksData?.pages.flatMap((p) => p.items) ?? [], [tasksData])
+export function useAllTasks(_limit = 200) {
+  const { data } = useTasks()
+  return data ?? []
 }

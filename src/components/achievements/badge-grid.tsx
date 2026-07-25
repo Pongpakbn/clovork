@@ -1,6 +1,6 @@
 "use client"
 
-import { trpc } from "@/lib/trpc"
+import { useAchievements } from "@/lib/store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { cn } from "@/lib/utils"
@@ -9,7 +9,7 @@ import { Trophy } from "lucide-react"
 import { format } from "date-fns"
 
 export function BadgeGrid() {
-  const { data: badges = [] } = trpc.achievements.list.useQuery()
+  const { data: badges = [] } = useAchievements()
 
   const unlockedCount = badges.filter((b) => b.unlocked).length
 

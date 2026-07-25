@@ -1,11 +1,13 @@
 import { useCallback } from "react"
-import { trpc } from "@/lib/trpc"
+import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { backup, useImportAll } from "@/lib/store"
 
 export function useDataIO() {
-  const utils = trpc.useUtils()
+  const importAll = useImportAll()
 
-  const exportAll = trpc.data.exportAll.useMutation({
+  const exportAll = useMutation({
+    mutationFn: async () => backup.exportAll(),
     onSuccess: (data) => {
       const json = JSON.stringify(data, null, 2)
       const blob = new Blob([json], { type: "application/json" })
@@ -18,21 +20,6 @@ export function useDataIO() {
       toast.success(`Backup exported: ${data.tasks.length} tasks, ${data.sessions.length} sessions, ${data.columns.length} columns`)
     },
     onError: () => toast.error("Export failed"),
-  })
-
-  const importAll = trpc.data.importAll.useMutation({
-    onSuccess: (res) => {
-      utils.invalidate()
-      const msg = `Restored ${res.imported.tasks} tasks and ${res.imported.sessions} sessions`
-      if (res.imported.skippedTaskTags > 0) {
-        toast.success(`${msg}. ${res.imported.skippedTaskTags} task-tag links skipped due to missing references.`)
-      } else {
-        toast.success(msg)
-      }
-    },
-    onError: (err) => {
-      toast.error(err.message ?? "Import failed", { duration: 8000 })
-    },
   })
 
   const importFile = useCallback((file: File) => {
@@ -57,7 +44,17 @@ export function useDataIO() {
           toast.error("Invalid backup file: missing tasks array")
           return
         }
-        importAll.mutate({ data: text })
+        importAll.mutate(text, {
+          onSuccess: (res) => {
+            const msg = `Restored ${res.imported.tasks} tasks and ${res.imported.sessions} sessions`
+            if (res.imported.skippedTaskTags > 0) {
+              toast.success(`${msg}. ${res.imported.skippedTaskTags} task-tag links skipped due to missing references.`)
+            } else {
+              toast.success(msg)
+            }
+          },
+          onError: (err) => toast.error(err.message ?? "Import failed", { duration: 8000 }),
+        })
       } catch {
         toast.error("File is not valid JSON. Make sure you selected a Clovork backup file.")
       }

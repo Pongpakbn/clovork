@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Timer, Trophy, ArrowRight, Check, Bell } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
+import { useQueryClient } from "@tanstack/react-query"
+import { db, qk } from "@/lib/store"
 
 const ONBOARDED_KEY = "clovork_onboarded"
 
@@ -46,9 +48,22 @@ const PRESETS = [
 export function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [step, setStep] = useState(0)
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
+  const [nickname, setNickname] = useState("")
 
-  const isLastStep = step === steps.length
-  const isFinished = step > steps.length
+  const qc = useQueryClient()
+
+  const submitNickname = () => {
+    const name = nickname.trim()
+    if (!name) return
+    db.setUserName(name)
+    qc.invalidateQueries({ queryKey: ["userName"] as const })
+    setStep((s) => s + 1)
+  }
+
+  // Step 0 = nickname, Steps 1-3 = feature tour, Step 4 = preset, Step 5 = done
+  const isNicknameStep = step === 0
+  const isPresetStep = step === steps.length + 1
+  const isFinished = step > steps.length + 1
 
   if (isFinished) return null
 
@@ -58,10 +73,10 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   }
 
   // Preset selection step (after feature tour)
-  if (isLastStep) {
+  if (isPresetStep) {
     return (
-      <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex items-center justify-center p-4">
-        <div className="max-w-md w-full space-y-8 text-center">
+      <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
           <div>
             <h2 className="text-2xl font-bold">Choose your rhythm</h2>
             <p className="text-muted-foreground mt-2">Pick a timer preset or customize later in Settings</p>
@@ -91,13 +106,8 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
             onClick={() => {
               const preset = PRESETS[selectedPreset ?? 2]
               if (preset.work) {
-                fetch("/api/trpc/settings.update", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    0: { json: { workDuration: preset.work, shortBreakDuration: preset.short } }
-                  }),
-                }).catch(() => {})
+                db.updateSettings({ workDuration: preset.work, shortBreakDuration: preset.short })
+                qc.invalidateQueries({ queryKey: qk.settings })
               }
               handleFinish()
             }}
@@ -109,11 +119,56 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
     )
   }
 
-  const current = steps[step]
+  // Nickname step (first step)
+  if (isNicknameStep) {
+    return (
+      <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
+          <div>
+            <h2 className="text-2xl font-bold">Welcome to Clovork</h2>
+            <p className="text-muted-foreground mt-2">What should we call you?</p>
+          </div>
+
+          <input
+            type="text"
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submitNickname()
+            }}
+            placeholder="Your nickname"
+            maxLength={50}
+            autoFocus
+            className="w-full rounded-xl border-2 border-border bg-transparent px-4 py-3 text-center text-lg outline-none transition-colors focus:border-primary placeholder:text-muted-foreground/50"
+          />
+
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => setStep(s => s + 1)}
+              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Skip
+            </button>
+            <Button
+              size="lg"
+              className="rounded-full px-8"
+              disabled={!nickname.trim()}
+              onClick={submitNickname}
+            >
+              Continue <ArrowRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Feature tour steps (steps 1-3)
+  const current = steps[step - 1]
 
   return (
-    <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="max-w-md w-full space-y-8 text-center">
+    <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
         {/* Progress dots */}
         <div className="flex justify-center gap-2">
           {steps.map((_, i) => (
@@ -121,7 +176,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               key={i}
               className={cn(
                 "h-2 rounded-full transition-all",
-                i === step ? "w-8 bg-primary" : i < step ? "w-2 bg-primary/50" : "w-2 bg-muted"
+                i === step - 1 ? "w-8 bg-primary" : i < step - 1 ? "w-2 bg-primary/50" : "w-2 bg-muted"
               )}
             />
           ))}
@@ -146,7 +201,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
           >
             Skip
           </button>
-          {step === 2 ? (
+          {step === 3 ? (
             <div className="flex gap-2">
               <Button
                 variant="ghost"
@@ -186,7 +241,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               className="rounded-full px-8"
               onClick={() => setStep(s => s + 1)}
             >
-              {step < steps.length - 1 ? (
+              {step < steps.length ? (
                 <>Next <ArrowRight className="h-4 w-4 ml-1" /></>
               ) : (
                 <>Continue <Check className="h-4 w-4 ml-1" /></>

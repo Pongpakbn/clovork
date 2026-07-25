@@ -1,6 +1,7 @@
 import { useReducer, useEffect, useRef, useCallback } from "react"
-import { trpc } from "@/lib/trpc"
-import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
+import { useQueryClient } from "@tanstack/react-query"
+import { DEFAULT_SETTINGS } from "@/lib/defaults"
+import { db, qk, useSettingsQuery } from "@/lib/store"
 
 export type SoundKey = "rain" | "cafe" | "fire" | "lofi"
 
@@ -35,14 +36,13 @@ function reducer(state: SoundState, action: Action): SoundState {
 }
 
 export function useSoundSettings() {
-  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: 60_000 })
-  const utils = trpc.useUtils()
-  const updateSettings = trpc.settings.update.useMutation({
-    onSuccess: (data) => {
-      if (data) utils.settings.get.setData(undefined, data)
-      utils.settings.get.invalidate()
-    },
-  })
+  const qc = useQueryClient()
+  const { data: settings } = useSettingsQuery()
+
+  const persist = useCallback((patch: Record<string, unknown>) => {
+    db.updateSettings(patch)
+    qc.invalidateQueries({ queryKey: qk.settings })
+  }, [qc])
 
   const [state, dispatch] = useReducer(reducer, defaults)
   const synced = useRef(false)
@@ -50,7 +50,7 @@ export function useSoundSettings() {
   useEffect(() => {
     if (settings && !synced.current) {
       synced.current = true
-      dispatch({ type: "SYNC", payload: settings as Record<string, unknown> })
+      dispatch({ type: "SYNC", payload: settings as unknown as Record<string, unknown> })
     }
   }, [settings])
 
@@ -63,15 +63,15 @@ export function useSoundSettings() {
     const ek = `${key}Enabled` as keyof SoundState
     const next = !(stateRef.current[ek] as boolean)
     dispatch({ type: "SET", key: ek, value: next })
-    updateSettings.mutate({ [ek]: next })
-  }, [updateSettings])
+    persist({ [ek]: next })
+  }, [persist])
 
   const setSoundVolume = useCallback((key: SoundKey, vol: number) => {
     const vk = `${key}Volume` as keyof SoundState
     dispatch({ type: "SET", key: vk, value: vol })
     if (debounceRef.current[vk]) clearTimeout(debounceRef.current[vk])
-    debounceRef.current[vk] = setTimeout(() => updateSettings.mutate({ [vk]: vol }), 500)
-  }, [updateSettings])
+    debounceRef.current[vk] = setTimeout(() => persist({ [vk]: vol }), 500)
+  }, [persist])
 
   return { ...state, toggleSound, setSoundVolume }
 }

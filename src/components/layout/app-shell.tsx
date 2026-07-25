@@ -1,18 +1,26 @@
 "use client"
 
-import { useAuth } from "@/components/providers"
-
+import dynamic from "next/dynamic"
 import { Onboarding, isOnboarded } from "@/components/onboarding"
-import { AnimatedBackground } from "@/components/timer/animated-background"
-import { TimerDashboard } from "@/components/timer/timer-dashboard"
 import { SectionErrorBoundary } from "@/components/section-error-boundary"
+
+// These components derive their output from `settings`, which is read from
+// localStorage (undefined on the server, populated on the client). Loading them
+// client-only avoids hydration mismatches — e.g. FlipTimer vs TimerDisplay, or
+// a background image layer that's `null` on the server but present on the client.
+const AnimatedBackground = dynamic(
+  () => import("@/components/timer/animated-background").then(m => ({ default: m.AnimatedBackground })),
+  { ssr: false }
+)
+const TimerDashboard = dynamic(
+  () => import("@/components/timer/timer-dashboard").then(m => ({ default: m.TimerDashboard })),
+  { ssr: false, loading: () => <div className="relative min-h-screen" aria-hidden /> }
+)
 import { PageSheet } from "@/components/layout/page-sheet"
-import { LoadingScreen } from "@/components/layout/loading-screen"
-import { LoginDialogProvider } from "@/components/login-dialog-provider"
 import { SessionStateProvider } from "@/hooks/use-session-state"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useCallback } from "react"
-import { trpc } from "@/lib/trpc"
+import { useSettingsQuery, useProcessRecurring } from "@/lib/store"
 
 type DockPage = "timer" | "calendar" | "stats" | "settings" | null
 
@@ -23,16 +31,11 @@ const SHEET_TITLES: Record<string, string> = {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [showOnboarding, setShowOnboarding] = useState(false)
-  const utils = trpc.useUtils()
-  const processRecurring = trpc.tasks.processRecurring.useMutation()
-  const { data: settings } = trpc.settings.get.useQuery(undefined, {
-    staleTime: 60_000,
-    enabled: !!user,
-  })
+  const { data: settings } = useSettingsQuery()
+  const processRecurring = useProcessRecurring()
 
   const isTimerPage = pathname === "/timer"
 
@@ -44,31 +47,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeSheet = isTimerPage ? null : (routeToPage[pathname] ?? null)
 
   useEffect(() => {
-    if (user && !isOnboarded()) {
+    if (!isOnboarded()) {
       setShowOnboarding(true)
     }
-  }, [user])
+  }, [])
 
+  // Reset daily/weekly recurring tasks once on mount.
   useEffect(() => {
-    if (user) {
-      processRecurring.mutate(undefined, {
-        onSuccess: (res) => {
-          if (res?.processed > 0) {
-            utils.tasks.list.invalidate()
-          }
-        },
-      })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on auth change, not on mutation reference
-  }, [user])
+    processRecurring.mutate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleCloseSheet = useCallback(() => {
     router.push("/timer")
   }, [router])
-
-  if (loading || !user) {
-    return <LoadingScreen />
-  }
 
   const isRightDrawer = activeSheet !== null
 
@@ -86,7 +78,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <SessionStateProvider>
-      <LoginDialogProvider>
         {/* Full-screen immersive background */}
         <div className="fixed inset-0 z-0">
           <AnimatedBackground
@@ -115,7 +106,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </SectionErrorBoundary>
           </div>
         </PageSheet>
-      </LoginDialogProvider>
       </SessionStateProvider>
     </>
   )

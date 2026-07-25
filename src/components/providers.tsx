@@ -1,45 +1,29 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { useRouter } from "next/navigation"
-import { trpc, setGuestId, clearGuestId } from "@/lib/trpc"
-import { createContext, useContext } from "react"
-import { clearTimerState } from "@/lib/timer-persistence"
+import { useEffect, useState } from "react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { migratePoromodoKeys } from "@/lib/migrate-storage"
-import { useQueryClient } from "@tanstack/react-query"
-import { signOut } from "next-auth/react"
 
-interface User {
-  id: string
-  email: string
-  name: string | null
-}
-
-interface AuthContextValue {
-  user: User | null
-  loading: boolean
-  logout: () => void
-}
-
-export const AuthContext = createContext<AuthContextValue>({
-  user: null,
-  loading: true,
-  logout: () => {},
-})
-
-export const useAuth = () => useContext(AuthContext)
-
-/** Inner component with access to tRPC utils for proper logout cleanup */
-function AuthProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter()
-  const queryClient = useQueryClient()
-  const [mounted, setMounted] = useState(false)
-  const guestCreatedRef = useRef(false)
+/**
+ * Root client providers. Now that the app is browser-only (no server backend),
+ * this sets up the React Query client that backs the localStorage data layer in
+ * `@/lib/store`, plus one-time migration + service-worker registration and OS
+ * dark-mode syncing.
+ */
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 5 * 1000,
+            refetchOnWindowFocus: false,
+          },
+        },
+      })
+  )
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true)
-
     // One-time migration: rename old poromodo_* localStorage keys → clovork_*
     migratePoromodoKeys()
 
@@ -49,37 +33,6 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       })
     }
   }, [])
-
-  const { data, isPending, isError } = trpc.auth.me.useQuery(undefined, {
-    retry: false,
-    enabled: mounted,
-  })
-
-  trpc.settings.get.useQuery(undefined, {
-    staleTime: 60_000,
-    enabled: mounted && !!data,
-  })
-
-  // Auto-guest bootstrap: when no user, create a guest and store ID in localStorage
-  const createGuest = trpc.auth.createGuest.useMutation()
-  const utils = trpc.useUtils()
-
-  useEffect(() => {
-    if (!mounted || isPending || data || guestCreatedRef.current) return
-
-    guestCreatedRef.current = true
-
-    createGuest.mutate(undefined, {
-      onSuccess: async (guest) => {
-        setGuestId(guest.id)
-        await utils.auth.me.invalidate()
-      },
-      onError: (err) => {
-        console.error("[auth] Auto-guest creation failed:", err)
-        guestCreatedRef.current = false
-      },
-    })
-  }, [mounted, isPending, data, createGuest, utils.auth.me])
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)")
@@ -92,28 +45,5 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", handler)
   }, [])
 
-  useEffect(() => {
-    if (isError) {
-      console.error("[auth] Failed to fetch user session")
-    }
-  }, [isError])
-
-  const logout = async () => {
-    queryClient.clear()
-    await signOut({ redirect: false })
-    clearGuestId()
-    clearTimerState()
-    router.push("/timer")
-    router.refresh()
-  }
-
-  return (
-    <AuthContext.Provider value={{ user: data ?? null, loading: isPending || !mounted || (!data && createGuest.isPending), logout }}>
-      {children}
-    </AuthContext.Provider>
-  )
-}
-
-export function Providers({ children }: { children: React.ReactNode }) {
-  return <AuthProvider>{children}</AuthProvider>
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }

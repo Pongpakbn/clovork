@@ -1,10 +1,11 @@
 import { useReducer, useEffect, useRef, useCallback, useMemo, useState } from "react"
-import { trpc } from "@/lib/trpc"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { AlarmType } from "@/lib/audio"
 import type { MascotType } from "@/lib/mascots"
 import type { TimerThemeType } from "@/lib/themes"
-import { DEFAULT_SETTINGS } from "@/server/lib/defaults"
+import { DEFAULT_SETTINGS } from "@/lib/defaults"
+import { db, qk, useSettingsQuery, type Settings } from "@/lib/store"
 
 export interface SettingsState {
   workDuration: number
@@ -74,15 +75,13 @@ function reducer(state: SettingsState, action: Action): SettingsState {
 }
 
 export function useSettings() {
-  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: 60_000 })
-  const utils = trpc.useUtils()
-  const updateSettings = trpc.settings.update.useMutation({
-    onSuccess: (data) => {
-      if (data) utils.settings.get.setData(undefined, data)
-      utils.settings.get.invalidate()
-    },
-    onError: () => toast.error("Failed to save"),
-  })
+  const qc = useQueryClient()
+  const { data: settings } = useSettingsQuery()
+
+  const persist = useCallback((patch: Partial<Settings>) => {
+    db.updateSettings(patch)
+    qc.invalidateQueries({ queryKey: qk.settings })
+  }, [qc])
 
   const [state, dispatch] = useReducer(reducer, initialState)
   const synced = useRef(false)
@@ -90,7 +89,7 @@ export function useSettings() {
   useEffect(() => {
     if (settings && !synced.current) {
       synced.current = true
-      dispatch({ type: "SYNC", payload: settings as Record<string, unknown> })
+      dispatch({ type: "SYNC", payload: settings as unknown as Record<string, unknown> })
       setCustomUrlInput(settings.customBackgroundUrl ?? "")
       setCustomMascotUrlInput(settings.customMascotUrl ?? "")
     }
@@ -98,15 +97,15 @@ export function useSettings() {
 
   const set = useCallback(<K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
     dispatch({ type: "SET", key, value })
-    updateSettings.mutate({ [key]: value })
-  }, [updateSettings])
+    persist({ [key]: value } as Partial<Settings>)
+  }, [persist])
 
   const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
   const debouncedUpdate = useCallback((key: string, value: unknown) => {
     if (debounceTimersRef.current[key]) clearTimeout(debounceTimersRef.current[key])
-    debounceTimersRef.current[key] = setTimeout(() => updateSettings.mutate({ [key]: value }), 500)
-  }, [updateSettings])
+    debounceTimersRef.current[key] = setTimeout(() => persist({ [key]: value } as Partial<Settings>), 500)
+  }, [persist])
 
   const [customUrlInput, setCustomUrlInput] = useState("")
   const [customMascotUrlInput, setCustomMascotUrlInput] = useState("")
@@ -115,24 +114,25 @@ export function useSettings() {
   const uploadFile = useCallback(async (file: File) => {
     setIsUploading(true)
     try {
-      const form = new FormData()
-      form.append("file", file)
-      const res = await fetch("/api/upload", { method: "POST", body: form })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.error ?? "Upload failed")
+      if (file.size > 1.5 * 1024 * 1024) {
+        throw new Error("Image too large (max 1.5 MB)")
       }
-      const { url } = await res.json()
-      dispatch({ type: "SET", key: "customBackgroundUrl", value: url })
-      setCustomUrlInput(url)
-      updateSettings.mutate({ backgroundId: "custom", customBackgroundUrl: url })
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.onerror = () => reject(new Error("Failed to read file"))
+        reader.readAsDataURL(file)
+      })
+      persist({ backgroundId: "custom", customBackgroundUrl: dataUrl })
+      dispatch({ type: "SET", key: "customBackgroundUrl", value: dataUrl })
+      setCustomUrlInput(dataUrl)
       toast.success("Background uploaded")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed")
     } finally {
       setIsUploading(false)
     }
-  }, [updateSettings])
+  }, [persist])
 
   const durationSliders = useMemo(() => [
     { label: "Work", value: state.workDuration, setter: (v: number) => dispatch({ type: "SET", key: "workDuration", value: v }), key: "workDuration", min: 5, max: 60, step: 5 },
@@ -152,11 +152,9 @@ export function useSettings() {
       return
     }
     dispatch({ type: "SET", key: "customBackgroundUrl", value: customUrlInput })
-    updateSettings.mutate(
-      { backgroundId: "custom", customBackgroundUrl: customUrlInput },
-      { onSuccess: () => toast.success("Background updated") },
-    )
-  }, [customUrlInput, updateSettings])
+    persist({ backgroundId: "custom", customBackgroundUrl: customUrlInput })
+    toast.success("Background updated")
+  }, [customUrlInput, persist])
 
   const saveCustomMascotUrl = useCallback(() => {
     if (!customMascotUrlInput.trim()) {
@@ -165,11 +163,9 @@ export function useSettings() {
     }
     dispatch({ type: "SET", key: "customMascotUrl", value: customMascotUrlInput })
     dispatch({ type: "SET", key: "mascot", value: "custom" as MascotType })
-    updateSettings.mutate(
-      { mascot: "custom", customMascotUrl: customMascotUrlInput },
-      { onSuccess: () => toast.success("Companion updated") },
-    )
-  }, [customMascotUrlInput, updateSettings])
+    persist({ mascot: "custom", customMascotUrl: customMascotUrlInput })
+    toast.success("Companion updated")
+  }, [customMascotUrlInput, persist])
 
   const setNotificationsEnabled = useCallback((v: boolean) => {
     if (v && typeof window !== "undefined" && "Notification" in window) {

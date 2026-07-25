@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { trpc } from "@/lib/trpc"
+import { useWeekReview } from "@/lib/store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Trophy, Clock, Target, TrendingUp, TrendingDown, Star, Zap, Lightbulb, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react"
 import { format } from "date-fns"
@@ -22,7 +22,7 @@ function ChangeIndicator({ value }: { value: number }) {
 }
 
 export function WeeklyReview() {
-  const { data: review, isLoading } = trpc.stats.getWeekReview.useQuery()
+  const { data: review, isLoading } = useWeekReview()
 
   const weekRange = useMemo(() => {
     const now = new Date()
@@ -210,7 +210,7 @@ export function WeeklyReview() {
                 const max = Math.max(...dailyBreakdown.map(d => d.totalPomodoros), 1)
                 const height = (day.totalPomodoros / max) * 100
                 return (
-                  <div key={day.id} className="flex-1 flex flex-col items-center gap-0.5">
+                  <div key={day.date} className="flex-1 flex flex-col items-center gap-0.5">
                     <div
                       className="w-full rounded-t-sm bg-primary/60 hover:bg-primary transition-colors"
                       style={{ height: `${Math.max(height, 2)}%` }}

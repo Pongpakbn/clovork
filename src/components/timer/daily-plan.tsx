@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo, useCallback } from "react"
-import { trpc } from "@/lib/trpc"
+import { useColumns, useCreateTask, useMoveTask } from "@/lib/store"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -56,9 +56,7 @@ function savePlan(tasks: PlanTask[], intention: string) {
 export function DailyPlan() {
   const [plan, setPlan] = useState(loadPlan)
   const [newTitle, setNewTitle] = useState("")
-  const utils = trpc.useUtils()
-
-  const { data: columns = [] } = trpc.columns.list.useQuery()
+  const { data: columns = [] } = useColumns()
   const allTasks = useAllTasks()
 
   const doneColumnIds = useMemo(() => getDoneColumnIds(columns), [columns])
@@ -73,14 +71,8 @@ export function DailyPlan() {
     return incompleteTasks.filter((t) => !plannedIds.has(t.id)).slice(0, 10)
   }, [incompleteTasks, plan.tasks])
 
-  const createTask = trpc.tasks.create.useMutation({
-    onSuccess: () => utils.tasks.list.invalidate(),
-    onError: () => toast.error("Failed to add task"),
-  })
-
-  const moveTask = trpc.tasks.move.useMutation({
-    onSuccess: () => utils.tasks.list.invalidate(),
-  })
+  const createTask = useCreateTask()
+  const moveTask = useMoveTask()
 
   const addTaskToPlan = useCallback(
     (taskId: string, title: string) => {
@@ -136,11 +128,9 @@ export function DailyPlan() {
       { title: newTitle.trim(), columnId: inbox.id, position: pos },
       {
         onSuccess: (data) => {
-          const taskId = data?.[0]?.id
-          if (taskId) {
-            addTaskToPlan(taskId, newTitle.trim())
-          }
+          if (data?.id) addTaskToPlan(data.id, newTitle.trim())
         },
+        onError: () => toast.error("Failed to add task"),
       }
     )
     setNewTitle("")

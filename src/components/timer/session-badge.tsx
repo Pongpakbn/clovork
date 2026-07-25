@@ -1,6 +1,6 @@
 "use client"
 
-import { trpc } from "@/lib/trpc"
+import { useTodaySessions } from "@/lib/store"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -12,7 +12,7 @@ import { useAllTasks } from "@/lib/tasks"
 
 export function SessionBadge() {
   const [open, setOpen] = useState(false)
-  const { data: sessions = [] } = trpc.sessions.listToday.useQuery()
+  const { data: sessions = [] } = useTodaySessions()
   const tasks = useAllTasks()
 
   const completedSessions = sessions.filter(s => s.completed)

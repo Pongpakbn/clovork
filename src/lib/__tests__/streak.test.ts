@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { computeStreak } from "@/server/lib/streak"
+import { computeStreak } from "@/lib/streak"
 
 function makeDate(daysAgo: number): string {
   const d = new Date()

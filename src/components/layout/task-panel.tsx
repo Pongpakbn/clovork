@@ -2,11 +2,11 @@
 import { motion } from "framer-motion"
 import { useState, useRef, useMemo } from "react"
 import { ListTodo, Plus, Circle } from "lucide-react"
-import { trpc } from "@/lib/trpc"
 import { toast } from "sonner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { getDoneColumnIds, getNextPosition, isDoneColumn, useAllTasks } from "@/lib/tasks"
+import { useColumns, useCreateTask, useMoveTask } from "@/lib/store"
 
 interface TaskPanelProps {
   linkedTaskId?: string | null
@@ -18,26 +18,11 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
   const [title, setTitle] = useState("")
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const { data: columns = [] } = trpc.columns.list.useQuery()
+  const { data: columns = [] } = useColumns()
   const tasks = useAllTasks()
 
-  const utils = trpc.useUtils()
-
-  const createTask = trpc.tasks.create.useMutation({
-    onSuccess: () => {
-      setTitle("")
-      toast.success("Task added")
-      utils.tasks.list.invalidate()
-    },
-    onError: () => toast.error("Failed to add task"),
-  })
-
-  const moveTask = trpc.tasks.move.useMutation({
-    onSuccess: () => {
-      toast.success("Task completed")
-      utils.tasks.list.invalidate()
-    },
-  })
+  const createTask = useCreateTask()
+  const moveTask = useMoveTask()
 
   const handleAdd = () => {
     if (!title.trim()) return
@@ -48,7 +33,13 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
     }
     const colTasks = tasks.filter((t) => t.columnId === inbox.id)
     const pos = getNextPosition(colTasks)
-    createTask.mutate({ title: title.trim(), columnId: inbox.id, position: pos })
+    createTask.mutate(
+      { title: title.trim(), columnId: inbox.id, position: pos },
+      {
+        onSuccess: () => { setTitle(""); toast.success("Task added") },
+        onError: () => toast.error("Failed to add task"),
+      }
+    )
   }
 
   const handleComplete = (e: React.MouseEvent, id: string) => {
@@ -59,7 +50,10 @@ export function TaskPanel({ linkedTaskId, onSelectTask }: TaskPanelProps) {
     if (doneColumn && doneColumn.id !== task.columnId) {
       const doneTasks = tasks.filter((t) => t.columnId === doneColumn.id)
       const pos = getNextPosition(doneTasks)
-      moveTask.mutate({ id, columnId: doneColumn.id, position: pos })
+      moveTask.mutate(
+        { id, columnId: doneColumn.id, position: pos },
+        { onSuccess: () => toast.success("Task completed") }
+      )
     }
   }
 

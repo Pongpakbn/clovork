@@ -1,6 +1,6 @@
 "use client"
 
-import { trpc } from "@/lib/trpc"
+import { useStatMonth } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay } from "date-fns"
@@ -15,10 +15,7 @@ export function CalendarView({ year, month }: CalendarViewProps) {
   const targetYear = year ?? now.getFullYear()
   const targetMonth = month ?? now.getMonth()
 
-  const { data: monthData = [] } = trpc.stats.getMonth.useQuery({
-    year: targetYear,
-    month: targetMonth,
-  })
+  const { data: monthData = [] } = useStatMonth(targetYear, targetMonth)
 
   const monthStart = startOfMonth(new Date(targetYear, targetMonth))
   const monthEnd = endOfMonth(monthStart)

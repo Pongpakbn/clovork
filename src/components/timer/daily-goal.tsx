@@ -1,11 +1,11 @@
 "use client"
 
-import { trpc } from "@/lib/trpc"
+import { useStatToday, useSettingsQuery } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 export function DailyGoal() {
-  const { data: stats } = trpc.stats.getToday.useQuery()
-  const { data: settings } = trpc.settings.get.useQuery(undefined, { staleTime: Infinity })
+  const { data: stats } = useStatToday()
+  const { data: settings } = useSettingsQuery()
 
   const goal = settings?.dailyPomodoroGoal ?? 8
   const todayPomodoros = stats?.totalPomodoros ?? 0

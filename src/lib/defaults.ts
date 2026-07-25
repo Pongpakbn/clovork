@@ -1,5 +1,3 @@
-import { nanoid } from "nanoid"
-
 export const DEFAULT_SETTINGS = {
   workDuration: 25,
   shortBreakDuration: 5,
@@ -29,13 +27,4 @@ export const DEFAULT_SETTINGS = {
   sessionNoteFrequency: "occasionally" as const,
   mascot: "mario_yoshi" as const,
   autoBreathingAfterBreak: false,
-} as const;
-
-export function createDefaultColumns(userId: string) {
-  return [
-    { id: nanoid(), userId, title: "Backlog", position: 0, color: "#6b7280" },
-    { id: nanoid(), userId, title: "To Do", position: 1, color: "#3b82f6" },
-    { id: nanoid(), userId, title: "In Progress", position: 2, color: "#f59e0b" },
-    { id: nanoid(), userId, title: "Done", position: 3, color: "#22c55e" },
-  ]
-}
+} as const

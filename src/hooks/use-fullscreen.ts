@@ -5,7 +5,16 @@ import { useState, useCallback, useEffect, useRef } from "react"
 export function useFullscreen() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isIdle, setIsIdle] = useState(false)
+  // Initialized to false so SSR and the first client render agree; resolved to
+  // the real browser capability after mount to avoid a hydration mismatch on
+  // the Fullscreen button (which is gated on this value).
+  const [isSupported, setIsSupported] = useState(false)
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- capability is a client-only constant read once on mount to avoid a hydration mismatch
+    setIsSupported("requestFullscreen" in document.documentElement)
+  }, [])
 
   useEffect(() => {
     const handleChange = () => setIsFullscreen(!!document.fullscreenElement)
@@ -51,8 +60,6 @@ export function useFullscreen() {
       }
     } catch {}
   }, [])
-
-  const isSupported = typeof window !== "undefined" && "requestFullscreen" in document.documentElement
 
   return { isFullscreen, toggleFullscreen, isSupported, isFullscreenIdle: isIdle }
 }

@@ -1,13 +1,9 @@
 import type { Metadata } from "next"
-import Script from "next/script"
 import { Geist, Geist_Mono, Bebas_Neue } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
-import { TRPCProvider } from "@/lib/trpc"
 import { Toaster } from "@/components/ui/sonner"
 import { ErrorBoundary } from "@/components/error-boundary"
-
-export const dynamic = "force-dynamic"
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,24 +51,21 @@ export default function RootLayout({
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#09090b" />
-        <Script id="theme-init" strategy="beforeInteractive">{`
-          try {
-            var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            document.documentElement.className = dark ? 'dark' : 'light';
-          } catch(e) {
-            document.documentElement.className = 'dark';
-          }
-        `}</Script>
+        {/* No-flash theme script. React 19 treats an <script async src> as a
+            hoistable Resource, so it is hoisted into <head> and is the one
+            warning-free way to load executable JS from a component. Sync or
+            inline <script> tags always log "Encountered a script tag..." and
+            can break hydration, and next/script's beforeInteractive renders a
+            non-resource script, so the external async file is the right call. */}
+        <script async src="/theme-init.js" />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} h-screen overflow-hidden font-sans antialiased`}>
-          <TRPCProvider>
             <ErrorBoundary>
               <Providers>
                 {children}
               </Providers>
             </ErrorBoundary>
             <Toaster />
-          </TRPCProvider>
       </body>
     </html>
   )

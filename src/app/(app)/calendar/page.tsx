@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react"
 import { format, startOfMonth, endOfMonth } from "date-fns"
-import { trpc } from "@/lib/trpc"
+import { useTasksByDateRange, useSessionsByDateRange, useSettingsQuery } from "@/lib/store"
 import { MonthGrid, type CalendarTask } from "@/components/calendar/month-grid"
 import { DayDetail, type CalendarSession } from "@/components/calendar/day-detail"
 import { Card, CardContent } from "@/components/ui/card"
@@ -19,19 +19,11 @@ export default function CalendarPage() {
   const monthStart = startOfMonth(displayMonth)
   const monthEnd = endOfMonth(displayMonth)
 
-  const { data: rangeTasks = [] } = trpc.tasks.getByDateRange.useQuery({
-    startDate: format(monthStart, "yyyy-MM-dd"),
-    endDate: format(monthEnd, "yyyy-MM-dd"),
-  })
+  const { data: rangeTasks = [] } = useTasksByDateRange(format(monthStart, "yyyy-MM-dd"), format(monthEnd, "yyyy-MM-dd"))
 
-  const { data: rangeSessions = [] } = trpc.sessions.getByDateRange.useQuery({
-    startDate: format(monthStart, "yyyy-MM-dd"),
-    endDate: format(monthEnd, "yyyy-MM-dd"),
-  })
+  const { data: rangeSessions = [] } = useSessionsByDateRange(format(monthStart, "yyyy-MM-dd"), format(monthEnd, "yyyy-MM-dd"))
 
-  const { data: settings } = trpc.settings.get.useQuery(undefined, {
-    staleTime: 60_000,
-  })
+  const { data: settings } = useSettingsQuery()
 
   const tasks: CalendarTask[] = useMemo(() =>
     rangeTasks.map(t => ({
