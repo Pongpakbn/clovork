@@ -4,19 +4,15 @@ import { useState, useMemo, useCallback } from "react"
 import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
-import { useSettingsQuery, useTodaySessions } from "@/lib/store"
-import { useAllTasks } from "@/lib/tasks"
+import { useSettingsQuery } from "@/lib/store"
 
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
-import { StreakDisplay } from "@/components/timer/streak-display"
-import { TodayFocus } from "@/components/timer/today-focus"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
 import { TimerControlPill } from "@/components/timer/timer-control-pill"
 import { getBackgroundUrl } from "@/components/timer/animated-background"
-import { SessionNoteDialog } from "@/components/timer/session-note-dialog"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
@@ -34,31 +30,15 @@ export function TimerDashboard() {
   const [breathingOpen, setBreathingOpen] = useState(false)
   const { displayStyle, muted, toggleMute } = useSessionState()
 
-  const [noteDialogOpen, setNoteDialogOpen] = useState(false)
-  const [completedSessionId, setCompletedSessionId] = useState<string | null>(null)
   const { isInstallable, promptInstall } = useInstallPrompt()
 
   const { data: settings } = useSettingsQuery()
 
-  const { data: todaySessions = [] } = useTodaySessions()
-
-  const tasks = useAllTasks()
-
   const {
     timeRemaining, elapsed, mode, setMode, setDuration,
-    isRunning, linkedTaskId, setLinkedTaskId,
+    isRunning,
     start, pause, reset, skip, stop,
   } = useTimer({
-    onSessionComplete: (sessionId) => {
-      setCompletedSessionId(sessionId)
-      const freq = settings?.sessionNoteFrequency ?? "occasionally"
-      if (freq === "off") return
-      if (freq === "always") { setNoteDialogOpen(true); return }
-      const todayCount = todaySessions.filter(s => s.completed && s.type === "work").length
-      if (todayCount <= 1 || todayCount % 4 === 0) {
-        setNoteDialogOpen(true)
-      }
-    },
     onBreakComplete: () => {
       if (settings?.autoBreathingAfterBreak && !breathingOpen) {
         setBreathingOpen(true)
@@ -72,7 +52,6 @@ export function TimerDashboard() {
     (settings?.longBreakDuration ?? 15) * 60
   , [mode, settings?.workDuration, settings?.shortBreakDuration, settings?.longBreakDuration])
 
-  const linkedTask = tasks.find(t => t.id === linkedTaskId)
   const pipBackgroundUrl = getBackgroundUrl(settings?.backgroundId, settings?.customBackgroundUrl)
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported, isFullscreenIdle } = useFullscreen()
 
@@ -88,7 +67,7 @@ export function TimerDashboard() {
 
   const { isPipOpen, togglePip, isSupported: pipSupported } = usePipTimer({
     timeRemaining, mode, isRunning,
-    taskTitle: linkedTask?.title, backgroundUrl: pipBackgroundUrl,
+    backgroundUrl: pipBackgroundUrl,
     onStart: handleStart, onPause: pause, onReset: reset, onSkip: skip,
   })
 
@@ -108,21 +87,9 @@ export function TimerDashboard() {
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
-      {!focusMode && (
-        <div className="hidden md:block fixed top-8 left-8 z-30 space-y-3">
-          <TodayFocus />
-        </div>
-      )}
-
       {!focusMode && mode !== "work" && (
         <div className="hidden md:block fixed top-8 right-8 z-30">
           <BreakSuggestions mode={mode as "short_break" | "long_break"} />
-        </div>
-      )}
-
-      {!focusMode && mode === "work" && (
-        <div className="hidden md:block fixed top-8 right-8 z-30">
-          <StreakDisplay />
         </div>
       )}
 
@@ -169,8 +136,6 @@ export function TimerDashboard() {
       )}
 
       <TimerControlPill
-        linkedTaskId={linkedTaskId}
-        onSelectTask={setLinkedTaskId}
         isFullscreen={isFullscreen}
         fullscreenSupported={fullscreenSupported}
         toggleFullscreen={toggleFullscreen}
@@ -189,9 +154,6 @@ export function TimerDashboard() {
         totalTime={totalTime}
         mode={mode}
         isRunning={isRunning}
-        taskTitle={linkedTask?.title}
-        pomodorosCompleted={linkedTask?.pomodorosCompleted}
-        pomodorosEstimate={linkedTask?.pomodorosEstimate}
         backgroundId={settings?.backgroundId ?? "cozy-room"}
         customBackgroundUrl={settings?.customBackgroundUrl}
         mascot={settings?.mascot ?? undefined}
@@ -216,12 +178,6 @@ export function TimerDashboard() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <SessionNoteDialog
-        open={noteDialogOpen}
-        onClose={() => setNoteDialogOpen(false)}
-        sessionId={completedSessionId}
-      />
     </div>
   )
 }

@@ -4,12 +4,10 @@ import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
-import { StreakDisplay } from "./streak-display"
 import { TimerProgress } from "./timer-progress"
 import { AnimatedBackground } from "./animated-background"
 import { Button } from "@/components/ui/button"
 import { X, Volume2, VolumeX } from "lucide-react"
-import { PomodoroDots } from "@/components/timer/pomodoro-dots"
 
 interface FocusModeProps {
   open: boolean
@@ -18,9 +16,6 @@ interface FocusModeProps {
   totalTime: number
   mode: "work" | "short_break" | "long_break"
   isRunning: boolean
-  taskTitle?: string | null
-  pomodorosCompleted?: number | null
-  pomodorosEstimate?: number | null
   backgroundId?: string | null
   customBackgroundUrl?: string | null
   mascot?: string
@@ -53,9 +48,6 @@ export function FocusMode({
   totalTime,
   mode,
   isRunning,
-  taskTitle,
-  pomodorosCompleted,
-  pomodorosEstimate,
   backgroundId,
   customBackgroundUrl,
   mascot,
@@ -96,15 +88,6 @@ export function FocusMode({
         Exit Focus Mode
       </Button>
 
-      {taskTitle && (
-        <div className="flex items-center gap-3">
-          <p className="text-lg text-foreground/80 font-medium tracking-wide">
-            {taskTitle}
-          </p>
-          <PomodoroDots completed={pomodorosCompleted} estimate={pomodorosEstimate} size="lg" />
-        </div>
-      )}
-
       <FlipTimer
         timeRemaining={timeRemaining}
         mode={mode}
@@ -112,8 +95,6 @@ export function FocusMode({
       />
 
       <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} mascot={mascot} customMascotUrl={customMascotUrl} />
-
-      <StreakDisplay className="text-base" />
 
       <p className="text-xl font-medium text-muted-foreground">
         {message}

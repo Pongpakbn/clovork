@@ -14,8 +14,6 @@ export const updateSettingsSchema = z.object({
   cafeVolume: z.number().min(0).max(100).optional(),
   fireEnabled: z.boolean().optional(),
   fireVolume: z.number().min(0).max(100).optional(),
-  dailyPomodoroGoal: z.number().min(1).max(20).optional(),
-  weeklyPomodoroGoal: z.number().min(1).max(200).optional(),
   alarmSound: z.enum(["chime", "bell", "ding", "gong", "whistle"]).optional(),
   backgroundId: z.string().optional(),
   customBackgroundUrl: z.string().refine(
@@ -28,7 +26,6 @@ export const updateSettingsSchema = z.object({
   notifyBreakComplete: z.boolean().optional(),
   notifyIdleReminder: z.boolean().optional(),
   clockFormat: z.enum(["12h", "24h"]).optional(),
-  sessionNoteFrequency: z.enum(["off", "occasionally", "always"]).optional(),
   mascot: z.enum(["party_blob", "cat_tap", "mario_yoshi", "duck", "custom"]).optional(),
   customMascotUrl: z.string().refine(
     (val) => val.startsWith("data:") || val.startsWith("/") || val.startsWith("http://") || val.startsWith("https://"),

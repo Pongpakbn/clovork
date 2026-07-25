@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useSyncExternalStore, type ReactNode } from "react"
 
 export function LoadingSpinner() {
   return (
@@ -10,6 +10,16 @@ export function LoadingSpinner() {
   )
 }
 
+const emptySubscribe = () => () => {}
+
+/**
+ * True only on the client after hydration. Uses `useSyncExternalStore` (the
+ * React-recommended hydration-safe primitive) rather than setState-in-effect.
+ */
+function useIsClient() {
+  return useSyncExternalStore(emptySubscribe, () => true, () => false)
+}
+
 /**
  * Renders children only after the client has mounted. Used to wrap page
  * content that derives from `new Date()` or localStorage, where the
@@ -17,7 +27,5 @@ export function LoadingSpinner() {
  * and trigger a hydration mismatch.
  */
 export function ClientOnly({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-  return mounted ? <>{children}</> : (fallback ?? <LoadingSpinner />)
+  return useIsClient() ? <>{children}</> : (fallback ?? <LoadingSpinner />)
 }

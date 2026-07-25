@@ -9,11 +9,7 @@ const KEY_MAP: Record<string, string> = {
   "poromodo-master-volume": "clovork-master-volume",
   "poromodo_display_style": "clovork_display_style",
   "poromodo_onboarded": "clovork_onboarded",
-  "poromodo_daily_plan": "clovork_daily_plan",
-  "poromodo_daily_plan_date": "clovork_daily_plan_date",
-  "poromodo_daily_intention": "clovork_daily_intention",
   "poromodo-quote-dismissed": "clovork-quote-dismissed",
-  "poromodo_guest_id": "clovork_guest_id",
   "poromodo_completed_sessions": "clovork_completed_sessions",
   "poromodo_timer_state": "clovork_timer_state",
 }

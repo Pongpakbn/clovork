@@ -88,12 +88,4 @@ describe("updateSettingsSchema", () => {
   it("rejects invalid clock format", () => {
     expect(updateSettingsSchema.safeParse({ clockFormat: "48h" }).success).toBe(false)
   })
-
-  it("rejects dailyPomodoroGoal > 20", () => {
-    expect(updateSettingsSchema.safeParse({ dailyPomodoroGoal: 25 }).success).toBe(false)
-  })
-
-  it("rejects weeklyPomodoroGoal > 200", () => {
-    expect(updateSettingsSchema.safeParse({ weeklyPomodoroGoal: 300 }).success).toBe(false)
-  })
 })

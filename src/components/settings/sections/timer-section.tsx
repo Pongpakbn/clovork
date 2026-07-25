@@ -61,23 +61,6 @@ export function TimerSection() {
       </div>
 
       <div className="space-y-4">
-        <h3 className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Goals</h3>
-        {s.goalSliders.map(sl => (
-          <div key={sl.key} className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <Label className="text-[13px]">{sl.label}</Label>
-              <span className="font-mono text-[13px] tabular-nums text-muted-foreground">{sl.value}</span>
-            </div>
-            <Slider
-              value={[sl.value]}
-              onValueChange={([v]) => { sl.setter(v); s.debouncedUpdate(sl.key, v) }}
-              min={sl.min} max={sl.max} step={sl.step}
-            />
-          </div>
-        ))}
-      </div>
-
-      <div className="space-y-4">
         <h3 className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Options</h3>
         <div className="space-y-3">
           <div className="flex items-center justify-between py-1">
@@ -108,23 +91,6 @@ export function TimerSection() {
               </div>
             </div>
           )}
-          <div className="flex items-center justify-between py-1">
-            <Label className="text-[13px]">Session Feedback</Label>
-            <div className="grid grid-cols-3 gap-0.5 bg-muted/60 rounded-lg p-0.5">
-              {(["off", "occasionally", "always"] as const).map(opt => (
-                <button
-                  key={opt}
-                  onClick={() => s.setSessionNoteFrequency(opt)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-md text-xs font-medium transition-all whitespace-nowrap",
-                    s.sessionNoteFrequency === opt ? "bg-background shadow-sm text-foreground" : "text-muted-foreground/60 hover:text-foreground"
-                  )}
-                >
-                  {opt === "off" ? "Off" : opt === "occasionally" ? "Sometimes" : "Always"}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </div>

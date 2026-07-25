@@ -32,10 +32,6 @@ describe("computeRecoveredTime", () => {
       isRunning: false,
       startTime: 0,
       baseTimeRemaining: 300,
-      currentSessionId: null,
-      linkedTaskId: null,
-      linkedTagId: null,
-      completedSessions: 0,
     }
     expect(computeRecoveredTime(state)).toBe(300)
   })
@@ -47,10 +43,6 @@ describe("computeRecoveredTime", () => {
       isRunning: true,
       startTime: now - 60_000, // started 60s ago
       baseTimeRemaining: 300,
-      currentSessionId: null,
-      linkedTaskId: null,
-      linkedTagId: null,
-      completedSessions: 0,
     }
     expect(computeRecoveredTime(state)).toBe(240)
   })
@@ -62,10 +54,6 @@ describe("computeRecoveredTime", () => {
       isRunning: true,
       startTime: now - 600_000, // started 600s ago
       baseTimeRemaining: 300,
-      currentSessionId: null,
-      linkedTaskId: null,
-      linkedTagId: null,
-      completedSessions: 0,
     }
     expect(computeRecoveredTime(state)).toBe(0)
   })

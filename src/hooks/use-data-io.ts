@@ -17,7 +17,7 @@ export function useDataIO() {
       a.download = `clovork-backup-${new Date().toISOString().split("T")[0]}.json`
       a.click()
       URL.revokeObjectURL(url)
-      toast.success(`Backup exported: ${data.tasks.length} tasks, ${data.sessions.length} sessions, ${data.columns.length} columns`)
+      toast.success("Backup exported")
     },
     onError: () => toast.error("Export failed"),
   })
@@ -40,18 +40,12 @@ export function useDataIO() {
           toast.error("Invalid backup file: missing version field")
           return
         }
-        if (!Array.isArray(parsed.tasks)) {
-          toast.error("Invalid backup file: missing tasks array")
-          return
-        }
         importAll.mutate(text, {
           onSuccess: (res) => {
-            const msg = `Restored ${res.imported.tasks} tasks and ${res.imported.sessions} sessions`
-            if (res.imported.skippedTaskTags > 0) {
-              toast.success(`${msg}. ${res.imported.skippedTaskTags} task-tag links skipped due to missing references.`)
-            } else {
-              toast.success(msg)
-            }
+            const parts: string[] = []
+            if (res.imported.settings) parts.push("settings")
+            if (res.imported.userName) parts.push("name")
+            toast.success(parts.length ? `Restored ${parts.join(" and ")}` : "Nothing to restore")
           },
           onError: (err) => toast.error(err.message ?? "Import failed", { duration: 8000 }),
         })

@@ -12,8 +12,6 @@ export interface SettingsState {
   shortBreakDuration: number
   longBreakDuration: number
   sessionsBeforeLongBreak: number
-  dailyPomodoroGoal: number
-  weeklyPomodoroGoal: number
   alarmSound: AlarmType
   backgroundId: string
   customBackgroundUrl: string
@@ -23,7 +21,6 @@ export interface SettingsState {
   notifyBreakComplete: boolean
   notifyIdleReminder: boolean
   clockFormat: "12h" | "24h"
-  sessionNoteFrequency: "off" | "occasionally" | "always"
   mascot: MascotType
   customMascotUrl: string
   autoBreathingAfterBreak: boolean
@@ -36,9 +33,9 @@ type Action =
 
 const KEYS: (keyof SettingsState)[] = [
   "workDuration", "shortBreakDuration", "longBreakDuration", "sessionsBeforeLongBreak",
-  "dailyPomodoroGoal", "weeklyPomodoroGoal", "alarmSound", "backgroundId",
+  "alarmSound", "backgroundId",
   "customBackgroundUrl", "autoStartTimer", "notificationsEnabled", "notifyWorkComplete",
-  "notifyBreakComplete", "notifyIdleReminder", "clockFormat", "sessionNoteFrequency",
+  "notifyBreakComplete", "notifyIdleReminder", "clockFormat",
   "mascot", "customMascotUrl", "autoBreathingAfterBreak", "timerTheme",
 ]
 
@@ -47,8 +44,6 @@ const initialState: SettingsState = {
   shortBreakDuration: DEFAULT_SETTINGS.shortBreakDuration,
   longBreakDuration: DEFAULT_SETTINGS.longBreakDuration,
   sessionsBeforeLongBreak: DEFAULT_SETTINGS.sessionsBeforeLongBreak,
-  dailyPomodoroGoal: DEFAULT_SETTINGS.dailyPomodoroGoal,
-  weeklyPomodoroGoal: DEFAULT_SETTINGS.weeklyPomodoroGoal,
   alarmSound: DEFAULT_SETTINGS.alarmSound as AlarmType,
   backgroundId: DEFAULT_SETTINGS.backgroundId,
   customBackgroundUrl: "",
@@ -58,7 +53,6 @@ const initialState: SettingsState = {
   notifyBreakComplete: DEFAULT_SETTINGS.notifyBreakComplete,
   notifyIdleReminder: DEFAULT_SETTINGS.notifyIdleReminder,
   clockFormat: DEFAULT_SETTINGS.clockFormat as "12h" | "24h",
-  sessionNoteFrequency: DEFAULT_SETTINGS.sessionNoteFrequency as "off" | "occasionally" | "always",
   mascot: DEFAULT_SETTINGS.mascot as MascotType,
   customMascotUrl: "",
   autoBreathingAfterBreak: DEFAULT_SETTINGS.autoBreathingAfterBreak,
@@ -141,11 +135,6 @@ export function useSettings() {
     { label: "Sessions before long break", value: state.sessionsBeforeLongBreak, setter: (v: number) => dispatch({ type: "SET", key: "sessionsBeforeLongBreak", value: v }), key: "sessionsBeforeLongBreak", min: 2, max: 8, step: 1 },
   ], [state.workDuration, state.shortBreakDuration, state.longBreakDuration, state.sessionsBeforeLongBreak])
 
-  const goalSliders = useMemo(() => [
-    { label: "Daily goal", value: state.dailyPomodoroGoal, setter: (v: number) => dispatch({ type: "SET", key: "dailyPomodoroGoal", value: v }), key: "dailyPomodoroGoal", min: 1, max: 20, step: 1 },
-    { label: "Weekly goal", value: state.weeklyPomodoroGoal, setter: (v: number) => dispatch({ type: "SET", key: "weeklyPomodoroGoal", value: v }), key: "weeklyPomodoroGoal", min: 7, max: 100, step: 1 },
-  ], [state.dailyPomodoroGoal, state.weeklyPomodoroGoal])
-
   const saveCustomBackground = useCallback(() => {
     if (!customUrlInput.trim()) {
       toast.error("Please enter a URL")
@@ -195,7 +184,6 @@ export function useSettings() {
     setNotifyBreakComplete: (v: boolean) => set("notifyBreakComplete", v),
     setNotifyIdleReminder: (v: boolean) => set("notifyIdleReminder", v),
     setClockFormat: (v: "12h" | "24h") => set("clockFormat", v),
-    setSessionNoteFrequency: (v: "off" | "occasionally" | "always") => set("sessionNoteFrequency", v),
     setMascot: (v: MascotType) => set("mascot", v),
     setAutoBreathingAfterBreak: (v: boolean) => set("autoBreathingAfterBreak", v),
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
@@ -207,7 +195,6 @@ export function useSettings() {
     set,
     debouncedUpdate,
     durationSliders,
-    goalSliders,
     customUrlInput,
     setCustomUrlInput,
     saveCustomBackground,

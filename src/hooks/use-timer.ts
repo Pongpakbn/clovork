@@ -1,10 +1,9 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
-import { db, qk, useSettingsQuery, useStatStreak } from "@/lib/store"
+import { useSettingsQuery } from "@/lib/store"
 import {
   type TimerMode,
   type PersistedTimerState,
@@ -17,13 +16,11 @@ import {
   getNextMode,
 } from "@/lib/timer-persistence"
 import { sendNotification, requestNotificationPermission } from "@/lib/timer-notifications"
-import { STREAK_MILESTONES } from "@/lib/constants"
 
 export type { TimerMode } from "@/lib/timer-persistence"
 
 interface UseTimerOptions {
   onComplete?: () => void
-  onSessionComplete?: (sessionId: string) => void
   onBreakComplete?: () => void
 }
 
@@ -40,21 +37,8 @@ function getDurationFromSettings(
   return Math.max(60, seconds)
 }
 
-function showStreakToasts(currentStreak: number, prevStreak: number): number {
-  for (const m of STREAK_MILESTONES) {
-    if (currentStreak >= m.threshold && prevStreak < m.threshold) {
-      toast.success(`${m.icon} ${m.message}`, { duration: 5000 })
-    }
-  }
-  return currentStreak
-}
-
-export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: UseTimerOptions = {}) {
-  const qc = useQueryClient()
-
+export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) {
   const { data: settings } = useSettingsQuery()
-
-  const { data: streakData } = useStatStreak()
 
   // Recover persisted timer state (once)
   const recoveredRef = useRef<PersistedTimerState | null>(null)
@@ -71,29 +55,21 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
   const [durationOverride, setDurationOverride] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [isRunning, setIsRunning] = useState(recovered?.isRunning ?? false)
-  const [currentSessionId, setCurrentSessionId] = useState<string | null>(recovered?.currentSessionId ?? null)
-  const [linkedTaskId, setLinkedTaskId] = useState<string | null>(recovered?.linkedTaskId ?? null)
-  const [linkedTagId, setLinkedTagId] = useState<string | null>(recovered?.linkedTagId ?? null)
 
   // Refs
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const completedSessionsRef = useRef(recovered?.completedSessions ?? loadCompletedSessions())
+  const completedSessionsRef = useRef(loadCompletedSessions())
   const settingsSyncedRef = useRef(false)
-  const prevStreakRef = useRef(0)
   const startTimeRef = useRef<number>(recovered?.isRunning ? recovered.startTime : 0)
   const baseTimeRef = useRef<number>(recovered?.isRunning ? recovered.baseTimeRemaining : 0)
   const baseElapsedRef = useRef<number>(0)
   const completingRef = useRef(false)
-  const streakDataRef = useRef(streakData)
-  const startRef = useRef<(taskIdOverride?: string) => Promise<void>>(undefined)
+  const startRef = useRef<() => void>(undefined)
 
   const getDuration = useCallback(
     (m: TimerMode) => durationOverride ?? getDurationFromSettings(m, settings),
     [settings, durationOverride]
   )
-
-  // Keep streakData ref in sync
-  useEffect(() => { streakDataRef.current = streakData }, [streakData])
 
   // Sync timer with settings on first load
   useEffect(() => {
@@ -118,16 +94,11 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
   }, [])
 
   // Shared cleanup for reset/skip/stop
-  const abandonAndClear = useCallback(() => {
-    if (currentSessionId) {
-      db.abandonSession(currentSessionId)
-      qc.invalidateQueries({ queryKey: qk.sessions.all })
-    }
+  const clearAndStop = useCallback(() => {
     clearTimer()
     setIsRunning(false)
-    setCurrentSessionId(null)
     clearTimerState()
-  }, [clearTimer, currentSessionId, qc])
+  }, [clearTimer])
 
   const handleComplete = useCallback(async () => {
     if (completingRef.current) return
@@ -139,44 +110,13 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
     playAlarm(alarmType).catch((err) => console.error("[timer] Alarm playback failed:", err))
 
     const notificationsEnabled = settings?.notificationsEnabled ?? true
-    let earnedBadges: { id: string; name: string; icon: string }[] = []
-
-    if (currentSessionId) {
-      try {
-        const result = db.completeSession(currentSessionId)
-        qc.invalidateQueries({ queryKey: qk.tasks })
-        qc.invalidateQueries({ queryKey: qk.sessions.all })
-        qc.invalidateQueries({ queryKey: qk.stats.all })
-        qc.invalidateQueries({ queryKey: qk.achievements })
-
-        if (mode === "work" && result?.earnedBadges) {
-          earnedBadges = result.earnedBadges
-          for (const badge of earnedBadges) {
-            toast.success(`${badge.icon} Achievement Unlocked: ${badge.name}!`, {
-              description: badge.name,
-            })
-          }
-        }
-      } catch (err) {
-        console.error("[timer] Failed to complete session:", err)
-        toast.error("Failed to save session — your session may not be recorded")
-      }
-    }
-
     const duration = getDuration(mode) / 60
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
 
     if (mode === "work") {
       completedSessionsRef.current += 1
       saveCompletedSessions(completedSessionsRef.current)
-      toast.success(`Work session complete! (${duration} min)`, {
-        description: earnedBadges.length > 0
-          ? `${earnedBadges.length} new achievement${earnedBadges.length > 1 ? "s" : ""} unlocked!`
-          : undefined,
-      })
-
-      const currentStreak = streakDataRef.current?.streak ?? 0
-      prevStreakRef.current = showStreakToasts(currentStreak, prevStreakRef.current)
+      toast.success(`Work session complete! (${duration} min)`)
 
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
         const breakType = completedSessionsRef.current % longBreakAfter === 0 ? "long" : "short"
@@ -201,10 +141,6 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
       onBreakComplete?.()
     }
 
-    if (currentSessionId && onSessionComplete) {
-      onSessionComplete(currentSessionId)
-    }
-    setCurrentSessionId(null)
     clearTimerState()
     completingRef.current = false
 
@@ -212,11 +148,11 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
       setTimeout(() => startRef.current?.(), 300)
     }
   }, [
-    clearTimer, currentSessionId, qc, mode, getDuration,
-    settings, onComplete, onSessionComplete, onBreakComplete,
+    clearTimer, mode, getDuration,
+    settings, onComplete, onBreakComplete,
   ])
 
-  // Reset completion guard when starting a new session
+  // Reset completion guard when starting a new interval
   useEffect(() => { if (isRunning) completingRef.current = false }, [isRunning])
 
   // Recovery: if timer completed while away, auto-complete it
@@ -227,7 +163,6 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
       if (recovered.isRunning && computeRecoveredTime(recovered) <= 0) {
         clearTimerState()
         setIsRunning(false)
-        setCurrentSessionId(null)
         const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
         if (recovered.mode === "work") {
           completedSessionsRef.current += 1
@@ -301,50 +236,25 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
           isRunning: true,
           startTime: startTimeRef.current,
           baseTimeRemaining: baseTimeRef.current,
-          currentSessionId,
-          linkedTaskId,
-          linkedTagId,
-          completedSessions: completedSessionsRef.current,
         })
       }
     }
     window.addEventListener("beforeunload", handleBeforeUnload)
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
-  }, [isRunning, mode, currentSessionId, linkedTaskId, linkedTagId])
+  }, [isRunning, mode])
 
-  const start = useCallback(async (taskIdOverride?: string) => {
+  const start = useCallback(() => {
     if (isRunning || completingRef.current) return
 
     requestNotificationPermission()
 
     const duration = getDuration(mode)
-    const effectiveTaskId = taskIdOverride ?? linkedTaskId
-
-    let sessionId: string | null = null
-    const finalTaskId = effectiveTaskId
-    const finalTagId = linkedTagId
-    try {
-      const session = db.startSession({
-        taskId: effectiveTaskId ?? null,
-        type: mode,
-        durationMinutes: Math.ceil(duration / 60),
-        tagId: linkedTagId ?? null,
-      })
-      sessionId = session.id
-      setCurrentSessionId(sessionId)
-      qc.invalidateQueries({ queryKey: qk.sessions.all })
-    } catch {
-      toast.error("Failed to start session")
-      return
-    }
 
     setIsRunning(true)
     saveTimerState({
       mode, isRunning: true, startTime: Date.now(), baseTimeRemaining: duration,
-      currentSessionId: sessionId, linkedTaskId: finalTaskId, linkedTagId: finalTagId,
-      completedSessions: completedSessionsRef.current,
     })
-  }, [isRunning, getDuration, mode, linkedTaskId, linkedTagId, qc])
+  }, [isRunning, getDuration, mode])
 
   startRef.current = start
 
@@ -352,32 +262,29 @@ export function useTimer({ onComplete, onSessionComplete, onBreakComplete }: Use
     setIsRunning(false)
     saveTimerState({
       mode, isRunning: false, startTime: 0, baseTimeRemaining: timeRemaining,
-      currentSessionId, linkedTaskId, linkedTagId,
-      completedSessions: completedSessionsRef.current,
     })
-  }, [mode, timeRemaining, currentSessionId, linkedTaskId, linkedTagId])
+  }, [mode, timeRemaining])
 
   const reset = useCallback(() => {
-    abandonAndClear()
+    clearAndStop()
     setTimeRemaining(getDuration(mode))
     setElapsed(0)
-  }, [abandonAndClear, getDuration, mode])
+  }, [clearAndStop, getDuration, mode])
 
   const skip = useCallback(() => {
-    abandonAndClear()
+    clearAndStop()
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
     const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
     setMode(nextMode)
     setTimeRemaining(getDuration(nextMode))
-  }, [abandonAndClear, mode, settings, getDuration])
+  }, [clearAndStop, mode, settings, getDuration])
 
   const stop = useCallback(() => {
-    abandonAndClear()
-  }, [abandonAndClear])
+    clearAndStop()
+  }, [clearAndStop])
 
   return {
     timeRemaining, elapsed, mode, setMode, setDuration: setDurationOverride,
-    isRunning, linkedTaskId, setLinkedTaskId, linkedTagId, setLinkedTagId,
-    start, pause, reset, skip, stop,
+    isRunning, start, pause, reset, skip, stop,
   }
 }

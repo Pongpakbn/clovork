@@ -13,8 +13,6 @@ export const DEFAULT_SETTINGS = {
   cafeVolume: 50,
   fireEnabled: false,
   fireVolume: 50,
-  dailyPomodoroGoal: 8,
-  weeklyPomodoroGoal: 40,
   alarmSound: "chime",
   backgroundId: "cozy-room",
   customBackgroundUrl: null,
@@ -24,7 +22,6 @@ export const DEFAULT_SETTINGS = {
   notifyBreakComplete: true,
   notifyIdleReminder: true,
   clockFormat: "24h" as const,
-  sessionNoteFrequency: "occasionally" as const,
   mascot: "mario_yoshi" as const,
   autoBreathingAfterBreak: false,
 } as const

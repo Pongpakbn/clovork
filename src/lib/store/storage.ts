@@ -2,13 +2,6 @@ import { z } from "zod"
 
 // localStorage key registry — keeps the `clovork_*` prefix convention.
 export const KEYS = {
-  columns: "clovork_columns",
-  tasks: "clovork_tasks",
-  sessions: "clovork_sessions",
-  tags: "clovork_tags",
-  taskTags: "clovork_task_tags",
-  dailyStats: "clovork_daily_stats",
-  achievements: "clovork_achievements",
   settings: "clovork_settings",
   userName: "clovork_user_name",
 } as const

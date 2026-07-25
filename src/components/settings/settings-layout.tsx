@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { cn } from "@/lib/utils"
 import {
-  Sun,
   Timer,
   FlipHorizontal,
   Volume2,
@@ -11,7 +10,6 @@ import {
   Palette,
   Database,
 } from "lucide-react"
-import { SessionSection } from "./sections/session-section"
 import { TimerSection } from "./sections/timer-section"
 import { DisplaySection } from "./sections/display-section"
 import { SoundSection } from "./sections/sound-section"
@@ -20,7 +18,6 @@ import { AppearanceSection } from "./sections/appearance-section"
 import { DataSection } from "./sections/data-section"
 
 const SECTIONS = [
-  { id: "session", icon: Sun, label: "Session" },
   { id: "timer", icon: Timer, label: "Timer" },
   { id: "display", icon: FlipHorizontal, label: "Display" },
   { id: "sound", icon: Volume2, label: "Sound" },
@@ -32,7 +29,6 @@ const SECTIONS = [
 type SectionId = typeof SECTIONS[number]["id"]
 
 const SECTION_COMPONENTS: Record<SectionId, React.ComponentType> = {
-  session: SessionSection,
   timer: TimerSection,
   display: DisplaySection,
   sound: SoundSection,
@@ -42,7 +38,7 @@ const SECTION_COMPONENTS: Record<SectionId, React.ComponentType> = {
 }
 
 export function SettingsLayout() {
-  const [active, setActive] = useState<SectionId>("session")
+  const [active, setActive] = useState<SectionId>("timer")
   const Content = SECTION_COMPONENTS[active]
 
   return (

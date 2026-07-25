@@ -9,14 +9,12 @@ const persistedTimerStateSchema = z.object({
   isRunning: z.boolean(),
   startTime: z.number(),
   baseTimeRemaining: z.number(),
-  currentSessionId: z.string().nullable(),
-  linkedTaskId: z.string().nullable(),
-  linkedTagId: z.string().nullable(),
-  completedSessions: z.number(),
 })
 
 export type PersistedTimerState = z.infer<typeof persistedTimerStateSchema>
 
+// Separate counter for the long-break cadence — kept independent of the timer
+// state blob so it survives across completed work intervals.
 const COMPLETED_SESSIONS_KEY = "clovork_completed_sessions"
 const TIMER_STATE_KEY = "clovork_timer_state"
 

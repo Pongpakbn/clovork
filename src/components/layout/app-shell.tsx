@@ -20,13 +20,11 @@ import { PageSheet } from "@/components/layout/page-sheet"
 import { SessionStateProvider } from "@/hooks/use-session-state"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useCallback } from "react"
-import { useSettingsQuery, useProcessRecurring } from "@/lib/store"
+import { useSettingsQuery } from "@/lib/store"
 
-type DockPage = "timer" | "calendar" | "stats" | "settings" | null
+type DockPage = "timer" | "settings" | null
 
 const SHEET_TITLES: Record<string, string> = {
-  calendar: "Calendar",
-  stats: "Statistics",
   settings: "Settings",
 }
 
@@ -35,27 +33,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [showOnboarding, setShowOnboarding] = useState(false)
   const { data: settings } = useSettingsQuery()
-  const processRecurring = useProcessRecurring()
 
   const isTimerPage = pathname === "/timer"
 
   const routeToPage: Record<string, DockPage> = {
-    "/calendar": "calendar",
-    "/stats": "stats",
     "/settings": "settings",
   }
   const activeSheet = isTimerPage ? null : (routeToPage[pathname] ?? null)
 
   useEffect(() => {
+    // isOnboarded() reads localStorage (client-only); we must read it after
+    // mount and update state to avoid an SSR/client hydration mismatch.
     if (!isOnboarded()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setShowOnboarding(true)
     }
-  }, [])
-
-  // Reset daily/weekly recurring tasks once on mount.
-  useEffect(() => {
-    processRecurring.mutate()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleCloseSheet = useCallback(() => {
@@ -93,14 +85,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </SectionErrorBoundary>
         </div>
 
-        {/* Right drawer for all pages */}
+        {/* Right drawer for settings */}
         <PageSheet
           open={isRightDrawer}
           onClose={handleCloseSheet}
           title={activeSheet ? SHEET_TITLES[activeSheet] ?? "" : ""}
           side="right"
         >
-          <div className={activeSheet === "settings" ? "h-full overflow-hidden flex flex-col p-6" : "p-6"}>
+          <div className="h-full overflow-hidden flex flex-col p-6">
             <SectionErrorBoundary name={activeSheet ?? "Page"}>
               {!isTimerPage && children}
             </SectionErrorBoundary>
