@@ -16,30 +16,13 @@ const TimerDashboard = dynamic(
   () => import("@/components/timer/timer-dashboard").then(m => ({ default: m.TimerDashboard })),
   { ssr: false, loading: () => <div className="relative min-h-screen" aria-hidden /> }
 )
-import { PageSheet } from "@/components/layout/page-sheet"
 import { SessionStateProvider } from "@/hooks/use-session-state"
-import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState } from "react"
 import { useSettingsQuery } from "@/lib/store"
 
-type DockPage = "timer" | "settings" | null
-
-const SHEET_TITLES: Record<string, string> = {
-  settings: "Settings",
-}
-
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const router = useRouter()
+export function AppShell() {
   const [showOnboarding, setShowOnboarding] = useState(false)
   const { data: settings } = useSettingsQuery()
-
-  const isTimerPage = pathname === "/timer"
-
-  const routeToPage: Record<string, DockPage> = {
-    "/settings": "settings",
-  }
-  const activeSheet = isTimerPage ? null : (routeToPage[pathname] ?? null)
 
   useEffect(() => {
     // isOnboarded() reads localStorage (client-only); we must read it after
@@ -49,12 +32,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setShowOnboarding(true)
     }
   }, [])
-
-  const handleCloseSheet = useCallback(() => {
-    router.push("/timer")
-  }, [router])
-
-  const isRightDrawer = activeSheet !== null
 
   return (
     <>
@@ -84,20 +61,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <TimerDashboard />
           </SectionErrorBoundary>
         </div>
-
-        {/* Right drawer for settings */}
-        <PageSheet
-          open={isRightDrawer}
-          onClose={handleCloseSheet}
-          title={activeSheet ? SHEET_TITLES[activeSheet] ?? "" : ""}
-          side="right"
-        >
-          <div className="h-full overflow-hidden flex flex-col p-6">
-            <SectionErrorBoundary name={activeSheet ?? "Page"}>
-              {!isTimerPage && children}
-            </SectionErrorBoundary>
-          </div>
-        </PageSheet>
       </SessionStateProvider>
     </>
   )

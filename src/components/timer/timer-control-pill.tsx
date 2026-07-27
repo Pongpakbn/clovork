@@ -1,14 +1,13 @@
 "use client"
 
-import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   Maximize2,
-  Cog,
   BellOff,
   Download,
 } from "lucide-react"
 import { SoundPopover } from "@/components/timer/sound-popover"
+import { SettingsPopover } from "@/components/timer/settings-popover"
 
 interface TimerControlPillProps {
   isFullscreen: boolean
@@ -31,16 +30,7 @@ export function TimerControlPill({
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
       {/* Navigation Pill */}
       <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-          asChild
-        >
-          <Link href="/settings" aria-label="Settings">
-            <Cog className="h-4 w-4 sm:h-5 sm:w-5" />
-          </Link>
-        </Button>
+        <SettingsPopover />
       </div>
 
       {/* Actions Pill */}
