@@ -20,7 +20,6 @@ import { sendNotification, requestNotificationPermission } from "@/lib/timer-not
 export type { TimerMode } from "@/lib/timer-persistence"
 
 interface UseTimerOptions {
-  onComplete?: () => void
   onBreakComplete?: () => void
 }
 
@@ -37,7 +36,7 @@ function getDurationFromSettings(
   return Math.max(60, seconds)
 }
 
-export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) {
+export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const { data: settings } = useSettingsQuery()
 
   // Recover persisted timer state (once)
@@ -53,7 +52,6 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
     recovered ? computeRecoveredTime(recovered) : 25 * 60
   )
   const [durationOverride, setDurationOverride] = useState<number | null>(null)
-  const [elapsed, setElapsed] = useState(0)
   const [isRunning, setIsRunning] = useState(recovered?.isRunning ?? false)
 
   // Refs
@@ -62,9 +60,9 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
   const settingsSyncedRef = useRef(false)
   const startTimeRef = useRef<number>(recovered?.isRunning ? recovered.startTime : 0)
   const baseTimeRef = useRef<number>(recovered?.isRunning ? recovered.baseTimeRemaining : 0)
-  const baseElapsedRef = useRef<number>(0)
   const completingRef = useRef(false)
   const startRef = useRef<() => void>(undefined)
+  const autoStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const getDuration = useCallback(
     (m: TimerMode) => durationOverride ?? getDurationFromSettings(m, settings),
@@ -96,6 +94,10 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
   // Shared cleanup for reset/skip/stop
   const clearAndStop = useCallback(() => {
     clearTimer()
+    if (autoStartTimerRef.current) {
+      clearTimeout(autoStartTimerRef.current)
+      autoStartTimerRef.current = null
+    }
     setIsRunning(false)
     clearTimerState()
   }, [clearTimer])
@@ -123,21 +125,20 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
         sendNotification("Work session complete!", `Great job! Time for a ${breakType} break.`)
       }
 
+      // Clear the override first so the next mode isn't staged with the work
+      // override value — compute the new duration straight from settings.
       const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
-      setMode(nextMode)
-      setTimeRemaining(getDuration(nextMode))
-      setElapsed(0)
       setDurationOverride(null)
-      onComplete?.()
+      setMode(nextMode)
+      setTimeRemaining(getDurationFromSettings(nextMode, settings))
     } else {
       toast.success(`Break complete! Time to work.`)
       if (notificationsEnabled && settings?.notifyBreakComplete !== false) {
         sendNotification("Break complete!", "Time to focus again!")
       }
-      setMode("work")
-      setTimeRemaining(getDuration("work"))
-      setElapsed(0)
       setDurationOverride(null)
+      setMode("work")
+      setTimeRemaining(getDurationFromSettings("work", settings))
       onBreakComplete?.()
     }
 
@@ -145,11 +146,13 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
     completingRef.current = false
 
     if (settings?.autoStartTimer) {
-      setTimeout(() => startRef.current?.(), 300)
+      autoStartTimerRef.current = setTimeout(() => {
+        autoStartTimerRef.current = null
+        startRef.current?.()
+      }, 300)
     }
   }, [
-    clearTimer, mode, getDuration,
-    settings, onComplete, onBreakComplete,
+    clearTimer, mode, getDuration, settings, onBreakComplete,
   ])
 
   // Reset completion guard when starting a new interval
@@ -186,7 +189,6 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
       if (startTimeRef.current === 0) {
         startTimeRef.current = Date.now()
         baseTimeRef.current = timeRemaining
-        baseElapsedRef.current = elapsed
       }
       intervalRef.current = setInterval(() => {
         const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
@@ -204,7 +206,7 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
       startTimeRef.current = 0
     }
     return clearTimer
-  // timeRemaining and elapsed intentionally excluded — the interval reads from refs
+  // timeRemaining intentionally excluded — the interval reads from refs
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRunning, clearTimer, handleComplete])
 
@@ -243,6 +245,11 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [isRunning, mode])
 
+  // Clear any pending auto-start if the component unmounts
+  useEffect(() => () => {
+    if (autoStartTimerRef.current) clearTimeout(autoStartTimerRef.current)
+  }, [])
+
   const start = useCallback(() => {
     if (isRunning || completingRef.current) return
 
@@ -268,7 +275,6 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
   const reset = useCallback(() => {
     clearAndStop()
     setTimeRemaining(getDuration(mode))
-    setElapsed(0)
   }, [clearAndStop, getDuration, mode])
 
   const skip = useCallback(() => {
@@ -284,7 +290,7 @@ export function useTimer({ onComplete, onBreakComplete }: UseTimerOptions = {}) 
   }, [clearAndStop])
 
   return {
-    timeRemaining, elapsed, mode, setMode, setDuration: setDurationOverride,
+    timeRemaining, mode, setMode, setDuration: setDurationOverride,
     isRunning, start, pause, reset, skip, stop,
   }
 }

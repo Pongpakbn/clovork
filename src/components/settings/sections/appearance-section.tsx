@@ -16,7 +16,7 @@ import { useSessionState } from "@/hooks/use-session-state"
 export function AppearanceSection() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const s = useSettings()
-  const { displayStyle, toggleDisplayStyle } = useSessionState()
+  const { displayStyle, setDisplayStyle } = useSessionState()
 
   return (
     <div className="space-y-8 pb-8">
@@ -26,7 +26,7 @@ export function AppearanceSection() {
           <Button
             variant={displayStyle === "circle" ? "default" : "outline"}
             className="flex-1 gap-2"
-            onClick={toggleDisplayStyle}
+            onClick={() => setDisplayStyle("circle")}
           >
             <div className="h-3 w-3 rounded-full border-2 border-current" />
             Circle
@@ -34,7 +34,7 @@ export function AppearanceSection() {
           <Button
             variant={displayStyle === "flip" ? "default" : "outline"}
             className="flex-1 gap-2"
-            onClick={toggleDisplayStyle}
+            onClick={() => setDisplayStyle("flip")}
           >
             <FlipHorizontal className="h-4 w-4" />
             Flip

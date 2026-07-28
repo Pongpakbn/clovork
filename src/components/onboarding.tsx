@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Timer, Trophy, ArrowRight, Check, Bell } from "lucide-react"
+import { Timer, Music, ArrowRight, Bell } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
@@ -24,11 +24,11 @@ const steps = [
     bg: "bg-red-500/10",
   },
   {
-    icon: Trophy,
-    title: "Achievements",
-    description: "Unlock badges for streaks, milestones, and consistency. Track your progress with detailed statistics.",
-    color: "text-yellow-500",
-    bg: "bg-yellow-500/10",
+    icon: Music,
+    title: "Ambiance & Calm",
+    description: "Set the mood with rain, café, fireplace, and lofi ambient sounds. Unwind between sessions with guided 4-7-8 breathing exercises.",
+    color: "text-emerald-500",
+    bg: "bg-emerald-500/10",
   },
   {
     icon: Bell,
@@ -48,22 +48,12 @@ const PRESETS = [
 export function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [step, setStep] = useState(0)
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
-  const [nickname, setNickname] = useState("")
 
   const qc = useQueryClient()
 
-  const submitNickname = () => {
-    const name = nickname.trim()
-    if (!name) return
-    db.setUserName(name)
-    qc.invalidateQueries({ queryKey: ["userName"] as const })
-    setStep((s) => s + 1)
-  }
-
-  // Step 0 = nickname, Steps 1-3 = feature tour, Step 4 = preset, Step 5 = done
-  const isNicknameStep = step === 0
-  const isPresetStep = step === steps.length + 1
-  const isFinished = step > steps.length + 1
+  // Steps 0-(n-1) = feature tour, Step n = preset, Step n+1 = done
+  const isPresetStep = step === steps.length
+  const isFinished = step > steps.length
 
   if (isFinished) return null
 
@@ -119,52 +109,9 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
     )
   }
 
-  // Nickname step (first step)
-  if (isNicknameStep) {
-    return (
-      <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
-          <div>
-            <h2 className="text-2xl font-bold">Welcome to Clovork</h2>
-            <p className="text-muted-foreground mt-2">What should we call you?</p>
-          </div>
-
-          <input
-            type="text"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") submitNickname()
-            }}
-            placeholder="Your nickname"
-            maxLength={50}
-            autoFocus
-            className="w-full rounded-xl border-2 border-border bg-transparent px-4 py-3 text-center text-lg outline-none transition-colors focus:border-primary placeholder:text-muted-foreground/50"
-          />
-
-          <div className="flex items-center justify-between">
-            <button
-              onClick={() => setStep(s => s + 1)}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Skip
-            </button>
-            <Button
-              size="lg"
-              className="rounded-full px-8"
-              disabled={!nickname.trim()}
-              onClick={submitNickname}
-            >
-              Continue <ArrowRight className="h-4 w-4 ml-1" />
-            </Button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Feature tour steps (steps 1-3)
-  const current = steps[step - 1]
+  // Feature tour steps (0-(n-1))
+  const current = steps[step]
+  const isLastStep = step === steps.length - 1
 
   return (
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -176,7 +123,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               key={i}
               className={cn(
                 "h-2 rounded-full transition-all",
-                i === step - 1 ? "w-8 bg-primary" : i < step - 1 ? "w-2 bg-primary/50" : "w-2 bg-muted"
+                i === step ? "w-8 bg-primary" : i < step ? "w-2 bg-primary/50" : "w-2 bg-muted"
               )}
             />
           ))}
@@ -201,7 +148,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
           >
             Skip
           </button>
-          {step === 3 ? (
+          {isLastStep ? (
             <div className="flex gap-2">
               <Button
                 variant="ghost"
@@ -241,11 +188,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               className="rounded-full px-8"
               onClick={() => setStep(s => s + 1)}
             >
-              {step < steps.length ? (
-                <>Next <ArrowRight className="h-4 w-4 ml-1" /></>
-              ) : (
-                <>Continue <Check className="h-4 w-4 ml-1" /></>
-              )}
+              Next <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           )}
         </div>

@@ -17,6 +17,7 @@ interface SessionState {
   displayStyle: "circle" | "flip"
   muted: boolean
   toggleDisplayStyle: () => void
+  setDisplayStyle: (style: "circle" | "flip") => void
   toggleMute: () => void
   setMuted: (m: boolean) => void
 }
@@ -35,12 +36,17 @@ export function SessionStateProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const selectDisplayStyle = useCallback((style: "circle" | "flip") => {
+    setDisplayStyle(style)
+    try { localStorage.setItem(DISPLAY_STYLE_KEY, style) } catch {}
+  }, [])
+
   const toggleMute = useCallback(() => {
     setMuted(m => !m)
   }, [])
 
   return (
-    <SessionStateContext.Provider value={{ displayStyle, muted, toggleDisplayStyle, toggleMute, setMuted }}>
+    <SessionStateContext.Provider value={{ displayStyle, muted, toggleDisplayStyle, setDisplayStyle: selectDisplayStyle, toggleMute, setMuted }}>
       {children}
     </SessionStateContext.Provider>
   )

@@ -5,9 +5,16 @@ import {
   Maximize2,
   BellOff,
   Download,
+  Timer,
+  Wind,
+  Palette,
 } from "lucide-react"
 import { SoundPopover } from "@/components/timer/sound-popover"
-import { SettingsPopover } from "@/components/timer/settings-popover"
+import { SectionDrawer } from "@/components/timer/section-drawer"
+import { SectionDialog } from "@/components/timer/section-dialog"
+import { TimerSection } from "@/components/settings/sections/timer-section"
+import { FocusSection } from "@/components/settings/sections/focus-section"
+import { AppearanceSection } from "@/components/settings/sections/appearance-section"
 
 interface TimerControlPillProps {
   isFullscreen: boolean
@@ -28,9 +35,17 @@ export function TimerControlPill({
 }: TimerControlPillProps) {
   return (
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
-      {/* Navigation Pill */}
+      {/* Settings Pills */}
       <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
-        <SettingsPopover />
+        <SectionDrawer icon={Timer} label="Timer">
+          <TimerSection />
+        </SectionDrawer>
+        <SectionDialog icon={Wind} label="Focus">
+          <FocusSection />
+        </SectionDialog>
+        <SectionDrawer icon={Palette} label="Appearance">
+          <AppearanceSection />
+        </SectionDrawer>
       </div>
 
       {/* Actions Pill */}

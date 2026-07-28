@@ -40,6 +40,7 @@ export function TimerControls({
         onClick={onReset}
         className="h-12 w-12 rounded-full"
         title="Reset"
+        aria-label="Reset"
       >
         <RotateCcw className="h-5 w-5" />
       </Button>

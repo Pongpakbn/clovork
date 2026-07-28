@@ -211,9 +211,3 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
     </div>
   )
 }
-
-export function getBackgroundUrl(backgroundId: string | null | undefined, customUrl?: string | null): string | null {
-  if (!backgroundId || backgroundId === "none") return null
-  if (backgroundId === "custom") return customUrl ?? null
-  return BUILT_IN_BACKGROUNDS.find(b => b.id === backgroundId)?.url ?? null
-}

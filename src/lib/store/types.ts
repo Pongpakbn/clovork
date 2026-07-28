@@ -11,7 +11,6 @@ export interface Settings {
   shortBreakDuration: number
   longBreakDuration: number
   sessionsBeforeLongBreak: number
-  theme: "light" | "dark" | "system"
   timerTheme: TimerThemeType
   lofiEnabled: boolean
   lofiVolume: number

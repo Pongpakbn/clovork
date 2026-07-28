@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Play, Pause, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
-import { playAlarm } from "@/lib/audio"
+import { playAlarm, playBreathCue } from "@/lib/audio"
 import { cn } from "@/lib/utils"
 
 type BreathPhase = "inhale" | "hold" | "exhale" | "idle"
@@ -20,8 +20,8 @@ const PHASES = [
   { phase: "exhale" as BreathPhase, label: "Breathe Out", seconds: 8, color: "#34d399" },
 ]
 
-const CIRCLE_MIN = 80
-const CIRCLE_MAX = 220
+const CIRCLE_MIN = 64
+const CIRCLE_MAX = 180
 
 function scaleForPhase(p: BreathPhase, prog: number): number {
   if (p === "idle") return 0
@@ -29,6 +29,15 @@ function scaleForPhase(p: BreathPhase, prog: number): number {
   if (p === "hold")   return CIRCLE_MAX
   if (p === "exhale") return CIRCLE_MAX - (CIRCLE_MAX - CIRCLE_MIN) * prog
   return 0
+}
+
+// Gentle haptic per phase transition — longer buzz on the exhale release.
+// Only fires where the Vibration API exists (mostly mobile).
+function vibrate(phase: BreathPhase): void {
+  if (phase === "idle") return
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) return
+  const ms = phase === "inhale" ? 30 : phase === "hold" ? 20 : 50
+  navigator.vibrate?.(ms)
 }
 
 export function BreathingExercise({
@@ -74,6 +83,14 @@ export function BreathingExercise({
     setSecondsLeft(seconds)
     const initialProg = (def.seconds - seconds) / def.seconds
     setScale(scaleForPhase(def.phase, initialProg))
+
+    // Sound + haptic cue at each fresh phase start so the exercise guides
+    // eyes-closed breathing, not just the on-screen animation. Skipped on
+    // resume (startSeconds is set) since the user already knows the phase.
+    if (startSeconds === undefined) {
+      playBreathCue(def.phase).catch((err) => console.error("[breathing] cue failed:", err))
+      vibrate(def.phase)
+    }
 
     intervalRef.current = setInterval(() => {
       if (unmountedRef.current) { clearBreathing(); return }
@@ -149,6 +166,10 @@ export function BreathingExercise({
   }
 
   useEffect(() => {
+    // Reset on (re)mount so the unmount guard isn't left "true" after React
+    // StrictMode's mount → unmount → remount cycle in dev, which would make
+    // runPhase bail out and the Start button do nothing.
+    unmountedRef.current = false
     return () => {
       unmountedRef.current = true
       clearBreathing()
@@ -169,7 +190,7 @@ export function BreathingExercise({
       </p>
 
       {/* Animated circle */}
-      <div className="relative flex items-center justify-center w-64 h-64">
+      <div className="relative flex items-center justify-center w-52 h-52">
         {/* Outer ring glow */}
         {phase !== "idle" && (
           <div
@@ -198,7 +219,7 @@ export function BreathingExercise({
         >
           {phase !== "idle" && (
             <span
-              className="text-4xl font-bold font-mono tabular-nums"
+              className="text-2xl font-light tabular-nums"
               style={{ color: currentPhaseDef?.color }}
             >
               {secondsLeft}
@@ -225,6 +246,7 @@ export function BreathingExercise({
               size="icon"
               className="h-12 w-12 rounded-full"
               onClick={reset}
+              aria-label="Reset"
             >
               <RotateCcw className="h-5 w-5" />
             </Button>
@@ -243,6 +265,7 @@ export function BreathingExercise({
               size="icon"
               className="h-12 w-12 rounded-full"
               onClick={reset}
+              aria-label="Reset"
             >
               <RotateCcw className="h-5 w-5" />
             </Button>

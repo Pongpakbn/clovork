@@ -495,3 +495,31 @@ export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
     }
   }
 }
+
+// ── Breathing phase cues ────────────────────────────────────────────────────
+// Soft, distinct tone per phase so the exercise can be followed with eyes
+// closed — a light lift for "in", a steady mid for hold, a lower settle for
+// "out". "idle" is a no-op (no cue until a real phase starts).
+
+export async function playBreathCue(phase: "inhale" | "hold" | "exhale" | "idle"): Promise<void> {
+  if (phase === "idle") return
+  const ctx = getAlarmContext()
+  if (ctx.state === "suspended") await ctx.resume()
+
+  const masterGain = ctx.createGain()
+  masterGain.gain.value = 0.25
+  masterGain.connect(ctx.destination)
+
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = "sine"
+  osc.frequency.value = phase === "inhale" ? 523.25 : phase === "hold" ? 440 : 349.23
+  osc.connect(gain); gain.connect(masterGain)
+
+  const t = ctx.currentTime
+  const dur = phase === "hold" ? 0.4 : 0.6
+  gain.gain.setValueAtTime(0, t)
+  gain.gain.linearRampToValueAtTime(0.5, t + 0.03)
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur)
+  osc.start(t); osc.stop(t + dur)
+}

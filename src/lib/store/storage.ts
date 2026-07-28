@@ -37,10 +37,3 @@ export function saveJSON(key: string, value: unknown): void {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {}
 }
-
-export function removeKey(key: string): void {
-  if (typeof window === "undefined") return
-  try {
-    localStorage.removeItem(key)
-  } catch {}
-}

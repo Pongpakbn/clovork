@@ -24,7 +24,7 @@ const bebasNeue = Bebas_Neue({
 
 export const metadata: Metadata = {
   title: "Clovork",
-  description: "Gamified Pomodoro timer with task management and productivity statistics",
+  description: "A calm, focused Pomodoro timer with ambient sounds, breathing exercises, and themes",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

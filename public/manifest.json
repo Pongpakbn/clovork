@@ -1,11 +1,11 @@
 {
   "name": "Clovork",
   "short_name": "Clovork",
-  "description": "Gamified Pomodoro timer with task management and productivity statistics",
+  "description": "A calm, focused Pomodoro timer with ambient sounds, breathing exercises, and themes",
   "start_url": "/timer",
   "display": "standalone",
   "background_color": "#09090b",
-  "theme_color": "#ef4444",
+  "theme_color": "#09090b",
   "orientation": "any",
   "icons": [
     {
@@ -28,13 +28,6 @@
       "short_name": "Timer",
       "description": "Open the Pomodoro timer",
       "url": "/timer",
-      "icons": [{ "src": "/clovork.png", "sizes": "512x512", "type": "image/png" }]
-    },
-    {
-      "name": "Statistics",
-      "short_name": "Stats",
-      "description": "View your focus statistics",
-      "url": "/stats",
       "icons": [{ "src": "/clovork.png", "sizes": "512x512", "type": "image/png" }]
     }
   ]

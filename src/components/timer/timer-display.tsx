@@ -2,9 +2,6 @@
 
 interface TimerDisplayProps {
   timeRemaining: number
-  totalTime: number
-  mode: "work" | "short_break" | "long_break"
-  elapsed?: number
 }
 
 export function TimerDisplay({

@@ -22,7 +22,9 @@ export function loadCompletedSessions(): number {
   if (typeof window === "undefined") return 0
   try {
     const stored = localStorage.getItem(COMPLETED_SESSIONS_KEY)
-    return stored ? parseInt(stored, 10) : 0
+    if (!stored) return 0
+    const n = parseInt(stored, 10)
+    return Number.isFinite(n) ? n : 0
   } catch {
     return 0
   }

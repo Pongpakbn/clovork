@@ -20,11 +20,9 @@ interface FocusModeProps {
   customBackgroundUrl?: string | null
   mascot?: string
   customMascotUrl?: string
-  elapsed?: number
   onStart: () => void
   onPause: () => void
   onReset: () => void
-  onSkip: () => void
   muted?: boolean
   onToggleMute?: () => void
 }
@@ -72,7 +70,12 @@ export function FocusMode({
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/90 backdrop-blur-3xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Focus mode"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/90 backdrop-blur-3xl"
+    >
       <div className="absolute inset-0 opacity-40">
         <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
       </div>

@@ -8,7 +8,6 @@ const MIGRATION_KEY = "clovork_storage_migrated"
 const KEY_MAP: Record<string, string> = {
   "poromodo_display_style": "clovork_display_style",
   "poromodo_onboarded": "clovork_onboarded",
-  "poromodo-quote-dismissed": "clovork-quote-dismissed",
   "poromodo_completed_sessions": "clovork_completed_sessions",
   "poromodo_timer_state": "clovork_timer_state",
 }

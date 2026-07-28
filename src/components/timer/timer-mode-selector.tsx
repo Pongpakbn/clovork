@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 
 interface TimerModeSelectorProps {
   mode: "work" | "short_break" | "long_break"
-  isRunning: boolean
   workDuration: number
   shortBreakDuration: number
   longBreakDuration: number

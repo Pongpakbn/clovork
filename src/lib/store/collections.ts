@@ -18,11 +18,6 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   return next
 }
 
-export function getUserName(): string {
-  const stored = loadJSON<string>(KEYS.userName, z.string(), "")
-  return stored || "Friend"
-}
-
 export function setUserName(name: string): void {
   saveJSON(KEYS.userName, (name || "").trim())
 }

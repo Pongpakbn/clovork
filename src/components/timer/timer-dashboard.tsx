@@ -33,7 +33,7 @@ export function TimerDashboard() {
   const { data: settings } = useSettingsQuery()
 
   const {
-    timeRemaining, elapsed, mode, setMode, setDuration,
+    timeRemaining, mode, setMode, setDuration,
     isRunning,
     start, pause, reset, skip, stop,
   } = useTimer({
@@ -87,7 +87,6 @@ export function TimerDashboard() {
         <div className="flex flex-col items-center justify-center gap-6 sm:gap-10 md:gap-14 p-4 sm:p-8 min-h-screen">
           <TimerModeSelector
             mode={mode}
-            isRunning={isRunning}
             workDuration={settings?.workDuration ?? 25}
             shortBreakDuration={settings?.shortBreakDuration ?? 5}
             longBreakDuration={settings?.longBreakDuration ?? 15}
@@ -96,12 +95,7 @@ export function TimerDashboard() {
 
           <div>
             {displayStyle === "circle" ? (
-              <TimerDisplay
-                timeRemaining={timeRemaining}
-                totalTime={totalTime}
-                mode={mode}
-                elapsed={elapsed}
-              />
+              <TimerDisplay timeRemaining={timeRemaining} />
             ) : (
               <FlipTimer
                 timeRemaining={timeRemaining}
@@ -145,11 +139,9 @@ export function TimerDashboard() {
         customBackgroundUrl={settings?.customBackgroundUrl}
         mascot={settings?.mascot ?? undefined}
         customMascotUrl={settings?.customMascotUrl ?? undefined}
-        elapsed={elapsed}
         onStart={handleStart}
         onPause={pause}
         onReset={reset}
-        onSkip={skip}
         muted={muted}
         onToggleMute={toggleMute}
       />
