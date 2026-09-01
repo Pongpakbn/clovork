@@ -56,7 +56,14 @@ export function FocusMode({
   muted = false,
   onToggleMute,
 }: FocusModeProps) {
-  const [message] = useState(() => pickMessage())
+  // Pick a fresh message each time the overlay opens (the component stays
+  // mounted, so a mount-time pick would freeze it for the app's lifetime).
+  const [message, setMessage] = useState(pickMessage)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
+    if (open) setMessage(pickMessage())
+  }
 
   useEffect(() => {
     if (!open) return

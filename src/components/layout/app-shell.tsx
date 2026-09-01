@@ -1,26 +1,23 @@
 "use client"
 
 import dynamic from "next/dynamic"
+import type { ReactNode } from "react"
 import { Onboarding, isOnboarded } from "@/components/onboarding"
 import { SectionErrorBoundary } from "@/components/section-error-boundary"
 
-// These components derive their output from `settings`, which is read from
-// localStorage (undefined on the server, populated on the client). Loading them
-// client-only avoids hydration mismatches — e.g. FlipTimer vs TimerDisplay, or
-// a background image layer that's `null` on the server but present on the client.
+// The background derives its output from `settings`, which is read from
+// localStorage (undefined on the server, populated on the client). Loading it
+// client-only avoids hydration mismatches — e.g. a background image layer
+// that's `null` on the server but present on the client.
 const AnimatedBackground = dynamic(
   () => import("@/components/timer/animated-background").then(m => ({ default: m.AnimatedBackground })),
   { ssr: false }
-)
-const TimerDashboard = dynamic(
-  () => import("@/components/timer/timer-dashboard").then(m => ({ default: m.TimerDashboard })),
-  { ssr: false, loading: () => <div className="relative min-h-screen" aria-hidden /> }
 )
 import { SessionStateProvider } from "@/hooks/use-session-state"
 import { useEffect, useState } from "react"
 import { useSettingsQuery } from "@/lib/store"
 
-export function AppShell() {
+export function AppShell({ children }: { children: ReactNode }) {
   const [showOnboarding, setShowOnboarding] = useState(false)
   const { data: settings } = useSettingsQuery()
 
@@ -55,10 +52,10 @@ export function AppShell() {
           />
         </div>
 
-        {/* Timer as the always-visible background */}
+        {/* Page content over the background */}
         <div className="relative z-10 min-h-screen overflow-y-auto">
           <SectionErrorBoundary name="Timer">
-            <TimerDashboard />
+            {children}
           </SectionErrorBoundary>
         </div>
       </SessionStateProvider>

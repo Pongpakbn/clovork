@@ -7,7 +7,7 @@ interface TimerModeSelectorProps {
   workDuration: number
   shortBreakDuration: number
   longBreakDuration: number
-  onModeChange: (mode: "work" | "short_break" | "long_break", durationSeconds: number) => void
+  onModeChange: (mode: "work" | "short_break" | "long_break") => void
 }
 
 const MODES = [
@@ -35,12 +35,7 @@ export function TimerModeSelector({
             variant={mode === m.key ? "default" : "outline"}
             size="sm"
             className="text-xs sm:text-sm rounded-full px-4 sm:px-6 py-1.5 sm:py-2 h-8 sm:h-10"
-            onClick={() => {
-              const secs = m.key === "work" ? workDuration * 60
-                : m.key === "short_break" ? shortBreakDuration * 60
-                : longBreakDuration * 60
-              onModeChange(m.key, secs)
-            }}
+            onClick={() => onModeChange(m.key)}
           >
             {m.label} {mins}m
           </Button>

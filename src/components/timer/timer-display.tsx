@@ -1,5 +1,7 @@
 "use client"
 
+import { splitClock } from "@/lib/utils"
+
 interface TimerDisplayProps {
   timeRemaining: number
 }
@@ -7,16 +9,24 @@ interface TimerDisplayProps {
 export function TimerDisplay({
   timeRemaining,
 }: TimerDisplayProps) {
-  const displayMinutes = Math.floor(timeRemaining / 60)
-  const displaySeconds = timeRemaining % 60
+  const [displayMinutes, displaySeconds] = splitClock(timeRemaining)
+  const minutesRemaining = Math.floor(timeRemaining / 60)
 
   return (
-    <span
-      className="text-[4rem] sm:text-[8rem] md:text-[12rem] leading-none font-bold font-mono tabular-nums text-foreground"
-      aria-live="polite"
-      aria-label={`${displayMinutes} minutes ${displaySeconds} seconds remaining`}
-    >
-      {String(displayMinutes).padStart(2, "0")}:{String(displaySeconds).padStart(2, "0")}
-    </span>
+    <>
+      <span
+        className="text-[4rem] sm:text-[8rem] md:text-[12rem] leading-none font-bold font-mono tabular-nums text-foreground"
+        aria-hidden="true"
+      >
+        {displayMinutes}:{displaySeconds}
+      </span>
+      {/* Announce once per minute, not on every tick — a per-second live
+          region would spam screen readers. */}
+      <span className="sr-only" role="status">
+        {minutesRemaining > 0
+          ? `${minutesRemaining} minute${minutesRemaining === 1 ? "" : "s"} remaining`
+          : "Less than a minute remaining"}
+      </span>
+    </>
   )
 }

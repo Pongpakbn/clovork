@@ -1,44 +1,45 @@
-// Settings shape for the pure timer. Widened explicitly (not derived from
-// `typeof DEFAULT_SETTINGS`) so the `as const` defaults don't narrow every
-// field to a single literal and break comparisons in consumers.
-import type { AlarmType } from "@/lib/audio"
-import type { MascotType } from "@/lib/mascots"
-import type { TimerThemeType } from "@/lib/themes"
+// Settings shape for the pure timer, validated at the storage boundary.
+// Every field carries a `.catch()` fallback so one corrupt value can't poison
+// the whole blob (or reach the timer as NaN) — it degrades to that field's
+// default instead.
+import { z } from "zod"
+import { ALARM_SOUNDS, type AlarmType } from "@/lib/audio"
+import { MASCOT_OPTIONS, type MascotType } from "@/lib/mascots"
+import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
 
-export interface Settings {
-  workDuration: number
-  shortBreakDuration: number
-  longBreakDuration: number
-  sessionsBeforeLongBreak: number
-  timerTheme: TimerThemeType
-  lofiEnabled: boolean
-  lofiVolume: number
-  rainEnabled: boolean
-  rainVolume: number
-  cafeEnabled: boolean
-  cafeVolume: number
-  fireEnabled: boolean
-  fireVolume: number
-  masterVolume: number
-  alarmSound: AlarmType
-  backgroundId: string
-  customBackgroundUrl: string
-  autoStartTimer: boolean
-  notificationsEnabled: boolean
-  notifyWorkComplete: boolean
-  notifyBreakComplete: boolean
-  notifyIdleReminder: boolean
-  clockFormat: "12h" | "24h"
-  mascot: MascotType
-  customMascotUrl: string
-  autoBreathingAfterBreak: boolean
-}
+const TIMER_THEME_IDS = Object.keys(TIMER_THEMES) as [TimerThemeType, ...TimerThemeType[]]
+const MASCOT_IDS = MASCOT_OPTIONS.map((m) => m.id) as [MascotType, ...MascotType[]]
+const ALARM_IDS = ALARM_SOUNDS.map((a) => a.id) as [AlarmType, ...AlarmType[]]
 
-export function defaultSettings(): Settings {
-  return {
-    ...DEFAULT_SETTINGS,
-    customBackgroundUrl: "",
-    customMascotUrl: "",
-  }
-}
+const volume = (fallback: number) => z.number().min(0).max(100).catch(fallback)
+
+export const settingsSchema = z.object({
+  workDuration: z.number().int().min(1).max(180).catch(DEFAULT_SETTINGS.workDuration),
+  shortBreakDuration: z.number().int().min(1).max(60).catch(DEFAULT_SETTINGS.shortBreakDuration),
+  longBreakDuration: z.number().int().min(1).max(90).catch(DEFAULT_SETTINGS.longBreakDuration),
+  sessionsBeforeLongBreak: z.number().int().min(1).max(12).catch(DEFAULT_SETTINGS.sessionsBeforeLongBreak),
+  timerTheme: z.enum(TIMER_THEME_IDS).catch(DEFAULT_SETTINGS.timerTheme),
+  lofiEnabled: z.boolean().catch(DEFAULT_SETTINGS.lofiEnabled),
+  lofiVolume: volume(DEFAULT_SETTINGS.lofiVolume),
+  rainEnabled: z.boolean().catch(DEFAULT_SETTINGS.rainEnabled),
+  rainVolume: volume(DEFAULT_SETTINGS.rainVolume),
+  cafeEnabled: z.boolean().catch(DEFAULT_SETTINGS.cafeEnabled),
+  cafeVolume: volume(DEFAULT_SETTINGS.cafeVolume),
+  fireEnabled: z.boolean().catch(DEFAULT_SETTINGS.fireEnabled),
+  fireVolume: volume(DEFAULT_SETTINGS.fireVolume),
+  masterVolume: volume(DEFAULT_SETTINGS.masterVolume),
+  alarmSound: z.enum(ALARM_IDS).catch(DEFAULT_SETTINGS.alarmSound),
+  backgroundId: z.string().catch(DEFAULT_SETTINGS.backgroundId),
+  customBackgroundUrl: z.string().catch(""),
+  customMascotUrl: z.string().catch(""),
+  autoStartTimer: z.boolean().catch(DEFAULT_SETTINGS.autoStartTimer),
+  notificationsEnabled: z.boolean().catch(DEFAULT_SETTINGS.notificationsEnabled),
+  notifyWorkComplete: z.boolean().catch(DEFAULT_SETTINGS.notifyWorkComplete),
+  notifyBreakComplete: z.boolean().catch(DEFAULT_SETTINGS.notifyBreakComplete),
+  notifyIdleReminder: z.boolean().catch(DEFAULT_SETTINGS.notifyIdleReminder),
+  mascot: z.enum(MASCOT_IDS).catch(DEFAULT_SETTINGS.mascot),
+  autoBreathingAfterBreak: z.boolean().catch(DEFAULT_SETTINGS.autoBreathingAfterBreak),
+})
+
+export type Settings = z.infer<typeof settingsSchema>

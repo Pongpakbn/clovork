@@ -16,7 +16,7 @@ import { TimerSection } from "@/components/settings/sections/timer-section"
 import { FocusSection } from "@/components/settings/sections/focus-section"
 import { AppearanceSection } from "@/components/settings/sections/appearance-section"
 
-interface TimerControlPillProps {
+interface ControlDockProps {
   isFullscreen: boolean
   fullscreenSupported: boolean
   toggleFullscreen: () => void
@@ -25,14 +25,19 @@ interface TimerControlPillProps {
   notificationsBlocked: boolean
 }
 
-export function TimerControlPill({
+/**
+ * The fixed bottom dock: settings sections on the left, quick actions
+ * (sound, fullscreen, install) on the right. Not to be confused with
+ * TimerControls — the Start/Pause/Reset pair inside the timer itself.
+ */
+export function ControlDock({
   isFullscreen,
   fullscreenSupported,
   toggleFullscreen,
   isInstallable,
   promptInstall,
   notificationsBlocked,
-}: TimerControlPillProps) {
+}: ControlDockProps) {
   return (
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
       {/* Settings Pills */}
@@ -51,8 +56,13 @@ export function TimerControlPill({
       {/* Actions Pill */}
       <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
         {notificationsBlocked && (
-          <div title="Notifications are blocked. Enable them in your browser settings.">
-            <BellOff className="h-4 w-4 text-orange-500" />
+          <div
+            role="status"
+            aria-label="Notifications are blocked. Enable them in your browser's site settings."
+            title="Notifications are blocked. Enable them in your browser settings."
+            className="grid place-items-center h-9 w-9 sm:h-11 sm:w-11"
+          >
+            <BellOff className="h-4 w-4 sm:h-5 sm:w-5 text-orange-500" aria-hidden="true" />
           </div>
         )}
         <SoundPopover />

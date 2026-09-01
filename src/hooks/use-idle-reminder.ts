@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import { sendNotification } from "@/lib/timer-notifications"
 
 export function useIdleReminder(isRunning: boolean, enabled: boolean | undefined) {
   useEffect(() => {
@@ -9,39 +10,27 @@ export function useIdleReminder(isRunning: boolean, enabled: boolean | undefined
 
     let idleTimer: ReturnType<typeof setTimeout>
     let repeatTimer: ReturnType<typeof setInterval>
-    let activityDetected = false
 
-    const sendNotification = () => {
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Ready to focus?", {
-          body: "You've been idle for a while. Start a pomodoro session!",
-          icon: "/icon.svg",
-          tag: "clovork-idle",
-        })
-      }
-    }
+    const notify = () =>
+      sendNotification("Ready to focus?", "You've been idle for a while. Start a pomodoro session!", "clovork-idle")
 
-    const scheduleIdleReminder = () => {
-      activityDetected = false
+    // Arm the idle clock: after 5 quiet minutes, nudge, then repeat every
+    // 10 minutes until activity arrives.
+    const arm = () => {
       idleTimer = setTimeout(() => {
-        if (!activityDetected) {
-          sendNotification()
-          repeatTimer = setInterval(() => {
-            if (!activityDetected) sendNotification()
-            activityDetected = false
-          }, 10 * 60 * 1000)
-        }
+        notify()
+        repeatTimer = setInterval(notify, 10 * 60 * 1000)
       }, 5 * 60 * 1000)
     }
 
+    // Any activity cancels the pending reminder and re-arms the idle clock.
     const resetIdle = () => {
-      activityDetected = true
       clearTimeout(idleTimer)
       clearInterval(repeatTimer)
-      scheduleIdleReminder()
+      arm()
     }
 
-    scheduleIdleReminder()
+    arm()
 
     const events = ["mousemove", "keydown", "mousedown", "touchstart", "scroll"] as const
     events.forEach(e => window.addEventListener(e, resetIdle, { passive: true }))

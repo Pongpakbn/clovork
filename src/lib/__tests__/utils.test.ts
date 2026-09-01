@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { cn } from "@/lib/utils"
+import { cn, splitClock } from "@/lib/utils"
 
 describe("cn", () => {
   it("merges class names", () => {
@@ -20,5 +20,17 @@ describe("cn", () => {
 
   it("handles empty input", () => {
     expect(cn()).toBe("")
+  })
+})
+
+describe("splitClock", () => {
+  it("splits and zero-pads minutes and seconds", () => {
+    expect(splitClock(1500)).toEqual(["25", "00"])
+    expect(splitClock(65)).toEqual(["01", "05"])
+    expect(splitClock(9)).toEqual(["00", "09"])
+  })
+
+  it("handles zero", () => {
+    expect(splitClock(0)).toEqual(["00", "00"])
   })
 })

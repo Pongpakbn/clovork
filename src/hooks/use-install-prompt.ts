@@ -17,8 +17,18 @@ export function useInstallPrompt() {
       setDeferredPrompt(e as BeforeInstallPromptEvent)
       setIsInstallable(true)
     }
+    // Installing through browser chrome (not our prompt) must clear the
+    // install button too.
+    const onInstalled = () => {
+      setDeferredPrompt(null)
+      setIsInstallable(false)
+    }
     window.addEventListener("beforeinstallprompt", handler)
-    return () => window.removeEventListener("beforeinstallprompt", handler)
+    window.addEventListener("appinstalled", onInstalled)
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handler)
+      window.removeEventListener("appinstalled", onInstalled)
+    }
   }, [])
 
   const promptInstall = async () => {

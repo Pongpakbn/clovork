@@ -39,25 +39,42 @@ function getDurationFromSettings(
 export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const { data: settings } = useSettingsQuery()
 
-  // Recover persisted timer state (once)
-  const recoveredRef = useRef<PersistedTimerState | null>(null)
-  if (recoveredRef.current === null) {
-    recoveredRef.current = loadTimerState()
-  }
-  const recovered = recoveredRef.current
+  // Recover persisted timer state exactly once. State (not a ref) so the
+  // recovered snapshot can seed the hooks below without reading refs in render.
+  const [recovered] = useState<PersistedTimerState | null>(() => loadTimerState())
+  const [initialCompletedSessions] = useState(() => loadCompletedSessions())
+  const completedSessionsRef = useRef(initialCompletedSessions)
+
+  // Did the persisted run finish while the app was closed? Derive it up front
+  // so the initial state already reflects the completed session — the effect
+  // below only performs the accompanying side effects.
+  const completedWhileAway =
+    !!recovered?.isRunning && computeRecoveredTime(recovered) <= 0
+  const awayNextMode = completedWhileAway
+    ? getNextMode(recovered!.mode, initialCompletedSessions + 1, 4)
+    : null
 
   // Core state
-  const [mode, setMode] = useState<TimerMode>(recovered?.mode ?? "work")
-  const [timeRemaining, setTimeRemaining] = useState(
-    recovered ? computeRecoveredTime(recovered) : 25 * 60
+  const [mode, setMode] = useState<TimerMode>(
+    completedWhileAway ? awayNextMode! : (recovered?.mode ?? "work")
   )
-  const [durationOverride, setDurationOverride] = useState<number | null>(null)
-  const [isRunning, setIsRunning] = useState(recovered?.isRunning ?? false)
+  const [timeRemaining, setTimeRemaining] = useState(() => {
+    if (completedWhileAway) return getDurationFromSettings(awayNextMode!, null)
+    if (!recovered) return getDurationFromSettings("work", null)
+    const t = computeRecoveredTime(recovered)
+    // A stopped snapshot with an empty base is stale storage — show the mode's
+    // full duration instead of 0:00 forever.
+    if (!recovered.isRunning && t === 0 && recovered.baseTimeRemaining === 0) {
+      return getDurationFromSettings(recovered.mode, null)
+    }
+    return t
+  })
+  const [isRunning, setIsRunning] = useState(
+    completedWhileAway ? false : (recovered?.isRunning ?? false)
+  )
 
   // Refs
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const completedSessionsRef = useRef(loadCompletedSessions())
-  const settingsSyncedRef = useRef(false)
   const startTimeRef = useRef<number>(recovered?.isRunning ? recovered.startTime : 0)
   const baseTimeRef = useRef<number>(recovered?.isRunning ? recovered.baseTimeRemaining : 0)
   const completingRef = useRef(false)
@@ -65,24 +82,22 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const autoStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const getDuration = useCallback(
-    (m: TimerMode) => durationOverride ?? getDurationFromSettings(m, settings),
-    [settings, durationOverride]
+    (m: TimerMode) => getDurationFromSettings(m, settings),
+    [settings]
   )
 
-  // Sync timer with settings on first load
-  useEffect(() => {
-    if (settings && !settingsSyncedRef.current) {
-      settingsSyncedRef.current = true
-      if (!recovered || (!recovered.isRunning && recovered.baseTimeRemaining === 0)) {
-        setTimeRemaining(getDuration(mode))
-      }
-    }
-  }, [settings, getDuration, mode, recovered])
+  // Duration the stopped display should show for the current mode. Compared by
+  // value (not callback identity) so an unrelated settings change can't wipe a
+  // paused session's remaining time.
+  const stoppedDuration = getDurationFromSettings(mode, settings)
 
-  // Update display when mode changes while stopped
-  useEffect(() => {
-    if (!isRunning) setTimeRemaining(getDuration(mode))
-  }, [mode, isRunning, getDuration])
+  // Adjust the stopped display during render only when the mode's duration
+  // actually changes — the React-endorsed replacement for a reset effect.
+  const [prevStoppedDuration, setPrevStoppedDuration] = useState(stoppedDuration)
+  if (!isRunning && prevStoppedDuration !== stoppedDuration) {
+    setPrevStoppedDuration(stoppedDuration)
+    setTimeRemaining(stoppedDuration)
+  }
 
   const clearTimer = useCallback(() => {
     if (intervalRef.current) {
@@ -98,6 +113,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       clearTimeout(autoStartTimerRef.current)
       autoStartTimerRef.current = null
     }
+    completingRef.current = false
     setIsRunning(false)
     clearTimerState()
   }, [clearTimer])
@@ -107,9 +123,14 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     completingRef.current = true
     clearTimer()
     setIsRunning(false)
+    // End the run immediately so a racing visibilitychange handler can't
+    // compute a stale remaining time and complete this session twice.
+    startTimeRef.current = 0
+    baseTimeRef.current = 0
 
     const alarmType = (settings?.alarmSound as AlarmType) ?? "chime"
-    playAlarm(alarmType).catch((err) => console.error("[timer] Alarm playback failed:", err))
+    playAlarm(alarmType, (settings?.masterVolume ?? 100) / 100)
+      .catch((err) => console.error("[timer] Alarm playback failed:", err))
 
     const notificationsEnabled = settings?.notificationsEnabled ?? true
     const duration = getDuration(mode) / 60
@@ -125,10 +146,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
         sendNotification("Work session complete!", `Great job! Time for a ${breakType} break.`)
       }
 
-      // Clear the override first so the next mode isn't staged with the work
-      // override value — compute the new duration straight from settings.
       const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
-      setDurationOverride(null)
       setMode(nextMode)
       setTimeRemaining(getDurationFromSettings(nextMode, settings))
     } else {
@@ -136,18 +154,19 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       if (notificationsEnabled && settings?.notifyBreakComplete !== false) {
         sendNotification("Break complete!", "Time to focus again!")
       }
-      setDurationOverride(null)
       setMode("work")
       setTimeRemaining(getDurationFromSettings("work", settings))
       onBreakComplete?.()
     }
 
     clearTimerState()
-    completingRef.current = false
+    // completingRef resets once the post-completion state settles (effect
+    // below) or when auto-start fires — not synchronously here.
 
     if (settings?.autoStartTimer) {
       autoStartTimerRef.current = setTimeout(() => {
         autoStartTimerRef.current = null
+        completingRef.current = false
         startRef.current?.()
       }, 300)
     }
@@ -155,48 +174,51 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     clearTimer, mode, getDuration, settings, onBreakComplete,
   ])
 
-  // Reset completion guard when starting a new interval
-  useEffect(() => { if (isRunning) completingRef.current = false }, [isRunning])
+  // Keep the latest completion logic reachable from stable effect subscriptions
+  const handleCompleteRef = useRef(handleComplete)
+  useEffect(() => { handleCompleteRef.current = handleComplete }, [handleComplete])
 
-  // Recovery: if timer completed while away, auto-complete it
-  const recoveryHandledRef = useRef(false)
+  // Reset the completion guard once the stopped post-completion state settles
   useEffect(() => {
-    if (recovered && !recoveryHandledRef.current) {
-      recoveryHandledRef.current = true
-      if (recovered.isRunning && computeRecoveredTime(recovered) <= 0) {
-        clearTimerState()
-        setIsRunning(false)
-        const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
-        if (recovered.mode === "work") {
-          completedSessionsRef.current += 1
-          saveCompletedSessions(completedSessionsRef.current)
-          const nextMode = getNextMode(recovered.mode, completedSessionsRef.current, longBreakAfter)
-          setMode(nextMode)
-          setTimeRemaining(getDuration(nextMode))
-          toast.success("Your session completed while you were away!")
-        } else {
-          setMode("work")
-          setTimeRemaining(getDuration("work"))
-          toast.success("Your break completed while you were away!")
-        }
+    if (!isRunning && timeRemaining > 0) completingRef.current = false
+  }, [isRunning, timeRemaining])
+
+  // Finalize a session that completed while the app was closed — side effects
+  // only; the initial state above already reflects the completion.
+  const awayFinalizedRef = useRef(false)
+  useEffect(() => {
+    if (!completedWhileAway || awayFinalizedRef.current) return
+    awayFinalizedRef.current = true
+    clearTimerState()
+    startTimeRef.current = 0
+    baseTimeRef.current = 0
+    const notificationsEnabled = settings?.notificationsEnabled ?? true
+    if (recovered?.mode === "work") {
+      completedSessionsRef.current += 1
+      saveCompletedSessions(completedSessionsRef.current)
+      toast.success("Your session completed while you were away!")
+      if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
+        sendNotification("Work session complete!", "Great job! Time for a break.")
+      }
+    } else {
+      toast.success("Your break completed while you were away!")
+      if (notificationsEnabled && settings?.notifyBreakComplete !== false) {
+        sendNotification("Break complete!", "Time to focus again!")
       }
     }
-  }, [recovered, settings, getDuration, mode])
+  }, [completedWhileAway, recovered?.mode, settings])
 
-  // Timer tick
+  // Timer tick — subscribed once per run; remaining time is always derived
+  // from Date.now() against the run's start/base refs, never accumulated.
   useEffect(() => {
     if (isRunning) {
-      if (startTimeRef.current === 0) {
-        startTimeRef.current = Date.now()
-        baseTimeRef.current = timeRemaining
-      }
       intervalRef.current = setInterval(() => {
         const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
         const nextRemaining = baseTimeRef.current - deltaSeconds
         if (nextRemaining <= 0) {
           clearTimer()
           setTimeRemaining(0)
-          handleComplete()
+          handleCompleteRef.current()
         } else {
           setTimeRemaining(nextRemaining)
         }
@@ -206,28 +228,27 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       startTimeRef.current = 0
     }
     return clearTimer
-  // timeRemaining intentionally excluded — the interval reads from refs
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRunning, clearTimer, handleComplete])
+  }, [isRunning, clearTimer])
 
   // Sleep/wake recovery
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState !== "visible" || !isRunning) return
+      if (startTimeRef.current === 0) return // no active run (just completed)
 
       const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
       const nextRemaining = baseTimeRef.current - deltaSeconds
       if (nextRemaining <= 0) {
         clearTimer()
         setTimeRemaining(0)
-        handleComplete()
+        handleCompleteRef.current()
       } else {
         setTimeRemaining(nextRemaining)
       }
     }
     document.addEventListener("visibilitychange", handleVisibility)
     return () => document.removeEventListener("visibilitychange", handleVisibility)
-  }, [isRunning, handleComplete, clearTimer])
+  }, [isRunning, clearTimer])
 
   // Tab close persistence
   useEffect(() => {
@@ -255,15 +276,17 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
 
     requestNotificationPermission()
 
-    const duration = getDuration(mode)
-
+    // Seed the run's reference points from the current remainder so the tick
+    // and crash recovery both resume this session instead of restarting it.
+    startTimeRef.current = Date.now()
+    baseTimeRef.current = timeRemaining
     setIsRunning(true)
     saveTimerState({
-      mode, isRunning: true, startTime: Date.now(), baseTimeRemaining: duration,
+      mode, isRunning: true, startTime: startTimeRef.current, baseTimeRemaining: timeRemaining,
     })
-  }, [isRunning, getDuration, mode])
+  }, [isRunning, mode, timeRemaining])
 
-  startRef.current = start
+  useEffect(() => { startRef.current = start }, [start])
 
   const pause = useCallback(() => {
     setIsRunning(false)
@@ -290,7 +313,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   }, [clearAndStop])
 
   return {
-    timeRemaining, mode, setMode, setDuration: setDurationOverride,
+    timeRemaining, mode, setMode,
     isRunning, start, pause, reset, skip, stop,
   }
 }

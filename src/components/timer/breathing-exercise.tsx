@@ -118,10 +118,8 @@ export function BreathingExercise({
             toast.success("Breathing exercise complete! Feel refreshed.")
             onCompleteRef.current?.()
           } else {
-            setCycle(c => {
-              cycleRef.current = c + 1
-              return c + 1
-            })
+            cycleRef.current = cycleNum + 1
+            setCycle(cycleNum + 1)
             runPhaseRef.current?.(0, cycleNum + 1)
           }
         }
@@ -175,6 +173,18 @@ export function BreathingExercise({
       clearBreathing()
     }
   }, [clearBreathing])
+
+  const resetButton = (
+    <Button
+      variant="outline"
+      size="icon"
+      className="h-12 w-12 rounded-full"
+      onClick={reset}
+      aria-label="Reset"
+    >
+      <RotateCcw className="h-5 w-5" />
+    </Button>
+  )
 
   return (
     <div className="flex flex-col items-center gap-6">
@@ -241,15 +251,7 @@ export function BreathingExercise({
           </Button>
         ) : isPaused ? (
           <>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-12 w-12 rounded-full"
-              onClick={reset}
-              aria-label="Reset"
-            >
-              <RotateCcw className="h-5 w-5" />
-            </Button>
+            {resetButton}
             <Button
               size="lg"
               className="gap-2 rounded-full px-8"
@@ -260,15 +262,7 @@ export function BreathingExercise({
           </>
         ) : (
           <>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-12 w-12 rounded-full"
-              onClick={reset}
-              aria-label="Reset"
-            >
-              <RotateCcw className="h-5 w-5" />
-            </Button>
+            {resetButton}
             <Button
               size="lg"
               className="gap-2 rounded-full px-8"

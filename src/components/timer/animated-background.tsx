@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Image from "next/image"
+import { isVideoUrl, isGifUrl, resolveMediaUrl } from "@/lib/media-url"
 
 export interface BackgroundOption {
   id: string
@@ -84,55 +85,6 @@ export const BUILT_IN_BACKGROUNDS: BackgroundOption[] = [
     url: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=1920&q=80",
   },
 ]
-
-function isVideoUrl(url: string): boolean {
-  return /\.(mp4|webm)(\?|$)/i.test(url)
-}
-
-function isGifUrl(url: string): boolean {
-  return /\.gif(\?|$)/i.test(url)
-}
-
-/** Convert share URLs into direct media URLs */
-function resolveMediaUrl(raw: string): string {
-  try {
-    const url = new URL(raw)
-
-    // Giphy: giphy.com/gifs/xxx or giphy.com/gifs/name-xxx
-    if (url.hostname === "giphy.com" || url.hostname === "www.giphy.com") {
-      const parts = url.pathname.split("/").filter(Boolean)
-      // /gifs/OuQmhmAAdJFLi or /gifs/username-OuQmhmAAdJFLi
-      if (parts[0] === "gifs" && parts[1]) {
-        const id = parts[parts.length - 1]
-        return `https://media.giphy.com/media/${id}/giphy.gif`
-      }
-    }
-
-    // Tenor: tenor.com/view/xxx-xxx or tenor.com/xxx.gif
-    if (url.hostname === "tenor.com" || url.hostname === "www.tenor.com") {
-      if (url.pathname.endsWith(".gif")) {
-        return raw
-      }
-      // Extract the GIF ID from view URL
-      const match = url.pathname.match(/(\d+)$/)
-      if (match) {
-        return `https://media.tenor.com/${match[1]}/AC8KnkNjJYMAAAAd/test.gif`
-      }
-    }
-
-    // Imgur: imgur.com/xxx → i.imgur.com/xxx.gif
-    if (url.hostname === "imgur.com" || url.hostname === "www.imgur.com") {
-      const id = url.pathname.split("/").filter(Boolean)[0]
-      if (id && !id.includes(".")) {
-        return `https://i.imgur.com/${id}.gif`
-      }
-    }
-  } catch {
-    // Not a valid URL, return as-is
-  }
-
-  return raw
-}
 
 interface AnimatedBackgroundProps {
   backgroundId: string | null | undefined

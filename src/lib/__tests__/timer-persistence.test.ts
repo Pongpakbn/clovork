@@ -1,5 +1,13 @@
-import { describe, it, expect } from "vitest"
-import { getNextMode, computeRecoveredTime } from "@/lib/timer-persistence"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
+import {
+  getNextMode,
+  computeRecoveredTime,
+  loadCompletedSessions,
+  saveCompletedSessions,
+  loadTimerState,
+  saveTimerState,
+  clearTimerState,
+} from "@/lib/timer-persistence"
 import type { PersistedTimerState } from "@/lib/timer-persistence"
 
 describe("getNextMode", () => {
@@ -23,9 +31,25 @@ describe("getNextMode", () => {
     expect(getNextMode("short_break", 1, 4)).toBe("work")
     expect(getNextMode("long_break", 4, 4)).toBe("work")
   })
+
+  it("treats a non-positive threshold as 1 instead of producing NaN", () => {
+    expect(getNextMode("work", 4, 0)).toBe("long_break")
+    expect(getNextMode("work", 2, -3)).toBe("long_break")
+  })
 })
 
 describe("computeRecoveredTime", () => {
+  // Pin the clock: the test computes a startTime from Date.now() and the
+  // implementation reads Date.now() again — a second-boundary crossing
+  // between the two made this flaky.
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("returns baseTimeRemaining when not running", () => {
     const state: PersistedTimerState = {
       mode: "work",
@@ -56,5 +80,65 @@ describe("computeRecoveredTime", () => {
       baseTimeRemaining: 300,
     }
     expect(computeRecoveredTime(state)).toBe(0)
+  })
+})
+
+describe("timer state persistence", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it("round-trips a valid state", () => {
+    const state: PersistedTimerState = {
+      mode: "work",
+      isRunning: true,
+      startTime: 1234567890,
+      baseTimeRemaining: 900,
+    }
+    saveTimerState(state)
+    expect(loadTimerState()).toEqual(state)
+  })
+
+  it("clears and returns null for corrupt JSON", () => {
+    localStorage.setItem("clovork_timer_state", "{not json")
+    expect(loadTimerState()).toBeNull()
+    expect(localStorage.getItem("clovork_timer_state")).toBeNull()
+  })
+
+  it("clears and returns null for schema-invalid state", () => {
+    localStorage.setItem("clovork_timer_state", JSON.stringify({ mode: "nap", isRunning: "yes" }))
+    expect(loadTimerState()).toBeNull()
+    expect(localStorage.getItem("clovork_timer_state")).toBeNull()
+  })
+
+  it("clearTimerState removes the stored state", () => {
+    saveTimerState({ mode: "work", isRunning: false, startTime: 0, baseTimeRemaining: 60 })
+    clearTimerState()
+    expect(loadTimerState()).toBeNull()
+  })
+})
+
+describe("completed sessions persistence", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it("round-trips a count", () => {
+    saveCompletedSessions(7)
+    expect(loadCompletedSessions()).toBe(7)
+  })
+
+  it("returns 0 when nothing is stored", () => {
+    expect(loadCompletedSessions()).toBe(0)
+  })
+
+  it("clamps negative garbage to 0", () => {
+    localStorage.setItem("clovork_completed_sessions", "-4")
+    expect(loadCompletedSessions()).toBe(0)
+  })
+
+  it("returns 0 for non-numeric garbage", () => {
+    localStorage.setItem("clovork_completed_sessions", "abc")
+    expect(loadCompletedSessions()).toBe(0)
   })
 })

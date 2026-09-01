@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { migratePoromodoKeys } from "@/lib/migrate-storage"
+import { migratePoromodoKeys, extractEmbeddedCustomBackground } from "@/lib/migrate-storage"
 
 /**
  * Root client providers. Now that the app is browser-only (no server backend),
@@ -24,8 +24,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   )
 
   useEffect(() => {
-    // One-time migration: rename old poromodo_* localStorage keys → clovork_*
+    // One-time migrations: rename old poromodo_* keys, and move an embedded
+    // data-URL background out of the settings blob into its own key.
     migratePoromodoKeys()
+    extractEmbeddedCustomBackground()
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch((err) => {
@@ -37,7 +39,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)")
     const apply = (dark: boolean) => {
-      document.documentElement.className = dark ? "dark" : "light"
+      // Toggle classes rather than overwriting className, so any other class
+      // ever set on <html> survives a theme change.
+      document.documentElement.classList.toggle("dark", dark)
+      document.documentElement.classList.toggle("light", !dark)
     }
     apply(mq.matches)
     const handler = (e: MediaQueryListEvent) => apply(e.matches)

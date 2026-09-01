@@ -7,12 +7,11 @@ import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
 import { db, qk } from "@/lib/store"
-
-const ONBOARDED_KEY = "clovork_onboarded"
+import { KEYS } from "@/lib/store/storage"
 
 export function isOnboarded(): boolean {
   if (typeof window === "undefined") return true
-  return localStorage.getItem(ONBOARDED_KEY) === "true"
+  return localStorage.getItem(KEYS.onboarded) === "true"
 }
 
 const steps = [
@@ -58,7 +57,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   if (isFinished) return null
 
   const handleFinish = () => {
-    localStorage.setItem(ONBOARDED_KEY, "true")
+    localStorage.setItem(KEYS.onboarded, "true")
     onComplete()
   }
 
@@ -66,9 +65,9 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   if (isPresetStep) {
     return (
       <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
+        <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
           <div>
-            <h2 className="text-2xl font-bold">Choose your rhythm</h2>
+            <h2 id="onboarding-title" className="text-2xl font-bold">Choose your rhythm</h2>
             <p className="text-muted-foreground mt-2">Pick a timer preset or customize later in Settings</p>
           </div>
 
@@ -76,6 +75,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
             {PRESETS.map((p, i) => (
               <button
                 key={p.label}
+                aria-pressed={selectedPreset === i}
                 onClick={() => setSelectedPreset(i)}
                 className={cn(
                   "w-full text-left p-4 rounded-xl border-2 transition-all",
@@ -96,8 +96,12 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
             onClick={() => {
               const preset = PRESETS[selectedPreset ?? 2]
               if (preset.work) {
-                db.updateSettings({ workDuration: preset.work, shortBreakDuration: preset.short })
-                qc.invalidateQueries({ queryKey: qk.settings })
+                try {
+                  db.updateSettings({ workDuration: preset.work, shortBreakDuration: preset.short })
+                  qc.invalidateQueries({ queryKey: qk.settings })
+                } catch {
+                  toast.error("Couldn't save the preset", { description: "Browser storage is full or unavailable — the defaults will be used." })
+                }
               }
               handleFinish()
             }}
@@ -115,7 +119,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
+      <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
         {/* Progress dots */}
         <div className="flex justify-center gap-2">
           {steps.map((_, i) => (
@@ -136,7 +140,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
 
         {/* Content */}
         <div>
-          <h2 className="text-2xl font-bold">{current.title}</h2>
+          <h2 id="onboarding-title" className="text-2xl font-bold">{current.title}</h2>
           <p className="text-muted-foreground mt-3 leading-relaxed">{current.description}</p>
         </div>
 

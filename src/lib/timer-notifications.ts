@@ -1,10 +1,20 @@
-export function sendNotification(title: string, body: string) {
+export function sendNotification(title: string, body: string, tag = "clovork-timer") {
   if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-    new Notification(title, {
+    const options: NotificationOptions = {
       body,
-      icon: "/favicon.ico",
-      tag: "clovork-timer",
-    })
+      icon: "/clovork.png",
+      tag,
+    }
+    try {
+      new Notification(title, options)
+    } catch {
+      // Some platforms (notably Android Chrome) throw from the constructor
+      // and require showing the notification via the service-worker
+      // registration instead.
+      navigator.serviceWorker?.ready
+        .then((registration) => registration.showNotification(title, options))
+        .catch(() => {})
+    }
   }
 }
 

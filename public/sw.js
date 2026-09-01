@@ -1,5 +1,5 @@
 // Bump this version with each deploy to invalidate cached assets
-const CACHE_VERSION = "v4"
+const CACHE_VERSION = "v5"
 const CACHE_NAME = `clovork-${CACHE_VERSION}`
 
 const STATIC_ASSETS = [
@@ -65,9 +65,10 @@ self.addEventListener("fetch", (event) => {
         return caches.match(request).then((cached) => {
           if (cached) return cached
 
-          // For navigation requests, return the cached timer page
+          // For navigation requests, return the cached timer page — and a
+          // 503 if it failed to precache, rather than an undefined response.
           if (request.mode === "navigate") {
-            return caches.match("/timer")
+            return caches.match("/timer").then((page) => page || new Response("Offline", { status: 503 }))
           }
 
           return new Response("Offline", { status: 503 })
@@ -78,11 +79,17 @@ self.addEventListener("fetch", (event) => {
 
 // Push notification support (for timer completion)
 self.addEventListener("push", (event) => {
-  if (!event.data) return
+  // Tolerate missing or non-JSON payloads instead of throwing the
+  // notification away.
+  const data = { title: "Clovork", body: "Session complete!", url: "/timer" }
+  if (event.data) {
+    try {
+      Object.assign(data, event.data.json())
+    } catch {}
+  }
 
-  const data = event.data.json()
   const options = {
-    body: data.body || "Session complete!",
+    body: data.body,
     icon: "/clovork.png",
     badge: "/clovork.png",
     vibrate: [200, 100, 200],

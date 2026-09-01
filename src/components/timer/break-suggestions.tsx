@@ -52,10 +52,9 @@ const categoryLabels: Record<string, string> = {
 
 interface BreakSuggestionsProps {
   mode: BreakType
-  onDismiss?: () => void
 }
 
-export function BreakSuggestions({ mode, onDismiss }: BreakSuggestionsProps) {
+export function BreakSuggestions({ mode }: BreakSuggestionsProps) {
   const list = mode === "long_break" ? LONG_BREAK_SUGGESTIONS : SHORT_BREAK_SUGGESTIONS
   const [index, setIndex] = useState(() => Math.floor(Math.random() * list.length))
   const [visible, setVisible] = useState(true)
@@ -76,8 +75,7 @@ export function BreakSuggestions({ mode, onDismiss }: BreakSuggestionsProps) {
 
   const handleDismiss = useCallback(() => {
     setVisible(false)
-    if (onDismiss) onDismiss()
-  }, [onDismiss])
+  }, [])
 
   return (
     <AnimatePresence mode="wait">

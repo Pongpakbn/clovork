@@ -5,7 +5,9 @@
 // this lives in an external file rather than inline.
 try {
   var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  document.documentElement.className = dark ? "dark" : "light";
-} catch (e) {
-  document.documentElement.className = "dark";
+  var el = document.documentElement;
+  el.classList.toggle("dark", dark);
+  el.classList.toggle("light", !dark);
+} catch {
+  document.documentElement.classList.add("dark");
 }

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { KEYS } from "@/lib/store/storage"
 
 export type TimerMode = "work" | "short_break" | "long_break"
 
@@ -13,18 +14,15 @@ const persistedTimerStateSchema = z.object({
 
 export type PersistedTimerState = z.infer<typeof persistedTimerStateSchema>
 
-// Separate counter for the long-break cadence — kept independent of the timer
-// state blob so it survives across completed work intervals.
-const COMPLETED_SESSIONS_KEY = "clovork_completed_sessions"
-const TIMER_STATE_KEY = "clovork_timer_state"
+// Key names live in the store's registry (storage.ts KEYS).
 
 export function loadCompletedSessions(): number {
   if (typeof window === "undefined") return 0
   try {
-    const stored = localStorage.getItem(COMPLETED_SESSIONS_KEY)
+    const stored = localStorage.getItem(KEYS.completedSessions)
     if (!stored) return 0
     const n = parseInt(stored, 10)
-    return Number.isFinite(n) ? n : 0
+    return Number.isFinite(n) ? Math.max(0, n) : 0
   } catch {
     return 0
   }
@@ -33,28 +31,28 @@ export function loadCompletedSessions(): number {
 export function saveCompletedSessions(count: number) {
   if (typeof window === "undefined") return
   try {
-    localStorage.setItem(COMPLETED_SESSIONS_KEY, String(count))
+    localStorage.setItem(KEYS.completedSessions, String(count))
   } catch {}
 }
 
 export function saveTimerState(state: PersistedTimerState) {
   if (typeof window === "undefined") return
   try {
-    localStorage.setItem(TIMER_STATE_KEY, JSON.stringify(state))
+    localStorage.setItem(KEYS.timerState, JSON.stringify(state))
   } catch {}
 }
 
 export function clearTimerState() {
   if (typeof window === "undefined") return
   try {
-    localStorage.removeItem(TIMER_STATE_KEY)
+    localStorage.removeItem(KEYS.timerState)
   } catch {}
 }
 
 export function loadTimerState(): PersistedTimerState | null {
   if (typeof window === "undefined") return null
   try {
-    const raw = localStorage.getItem(TIMER_STATE_KEY)
+    const raw = localStorage.getItem(KEYS.timerState)
     if (!raw) return null
     const parsed = JSON.parse(raw)
     const result = persistedTimerStateSchema.safeParse(parsed)
@@ -64,6 +62,8 @@ export function loadTimerState(): PersistedTimerState | null {
     }
     return result.data
   } catch {
+    // Unparseable JSON is just as corrupt as a schema violation
+    clearTimerState()
     return null
   }
 }
@@ -80,7 +80,10 @@ export function getNextMode(
   sessionsBeforeLongBreak: number
 ): TimerMode {
   if (currentMode === "work") {
-    return completedSessions % sessionsBeforeLongBreak === 0
+    // A non-positive threshold would make the modulo NaN and disable long
+    // breaks entirely — fall back to a safe cadence instead.
+    const threshold = Math.max(1, sessionsBeforeLongBreak)
+    return completedSessions % threshold === 0
       ? "long_break"
       : "short_break"
   }

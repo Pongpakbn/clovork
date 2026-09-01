@@ -2,6 +2,8 @@
 
 // Web Audio API ambient sound generators
 
+import { toast } from "sonner"
+
 type SoundType = "rain" | "cafe" | "fire" | "lofi"
 
 interface AudioNodes {
@@ -12,6 +14,20 @@ interface AudioNodes {
 
 const contexts: Partial<Record<SoundType, AudioNodes>> = {}
 let lofiAudio: HTMLAudioElement | null = null
+
+// Live lofi stream. Cross-origin and inherently offline-unavailable —
+// failures are surfaced (rate-limited) in playSound rather than swallowed.
+const LOFI_STREAM_URL = "https://live.lofiradio.ru/mp3_128"
+let lastLofiErrorAt = 0
+
+// The autoplay policy can leave an AudioContext suspended until a user
+// gesture happens; retrying the resume on every playSound call lets a later
+// gesture revive a context that was created too early.
+function resumeContext(ctx: AudioContext): void {
+  if (ctx.state === "suspended") {
+    ctx.resume().catch(() => {})
+  }
+}
 
 // Crossfade length for seamless loop (in samples)
 const CROSSFADE = 512
@@ -333,20 +349,33 @@ export function playSound(type: SoundType, volume: number): void {
       lofiAudio.volume = volume
       return
     }
-    lofiAudio = new Audio("https://live.lofiradio.ru/mp3_128")
-    lofiAudio.volume = volume
-    lofiAudio.loop = true
-    lofiAudio.play().catch(() => {})
+    const el = new Audio(LOFI_STREAM_URL)
+    el.volume = volume
+    el.loop = true
+    lofiAudio = el
+    el.play().catch(() => {
+      // Stream unreachable/blocked — clear so the next toggle retries, and
+      // surface it (at most once every 30s) instead of failing silently.
+      if (lofiAudio === el) lofiAudio = null
+      const now = Date.now()
+      if (now - lastLofiErrorAt > 30_000) {
+        lastLofiErrorAt = now
+        toast.error("Lofi stream unavailable", {
+          description: "The live stream couldn't be reached — check your connection and toggle it again to retry.",
+        })
+      }
+    })
     return
   }
 
   if (contexts[type]) {
     setVolume(type, volume)
+    resumeContext(contexts[type]!.ctx)
     return
   }
 
   const ctx = new AudioContext()
-  if (ctx.state === "suspended") ctx.resume()
+  resumeContext(ctx)
   const gain = ctx.createGain()
   gain.gain.value = volume
   gain.connect(ctx.destination)
@@ -370,6 +399,10 @@ export function stopSound(type: SoundType): void {
 
   const c = contexts[type]
   if (!c) return
+  // Anchor the ramp at the current value first — without a preceding
+  // setValueAtTime the ramp start point is the last *scheduled* event, which
+  // is undefined here and behaves inconsistently across browsers.
+  c.gain.gain.setValueAtTime(c.gain.gain.value, c.ctx.currentTime)
   c.gain.gain.linearRampToValueAtTime(0, c.ctx.currentTime + 0.5)
   setTimeout(() => {
     c.nodes.forEach(n => {
@@ -416,12 +449,12 @@ function getAlarmContext(): AudioContext {
   return alarmCtx
 }
 
-export async function playAlarm(type: AlarmType = "chime"): Promise<void> {
+export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Promise<void> {
   const ctx = getAlarmContext()
   if (ctx.state === "suspended") await ctx.resume()
 
   const masterGain = ctx.createGain()
-  masterGain.gain.value = 0.5
+  masterGain.gain.value = 0.5 * Math.min(1, Math.max(0, masterVolume))
   masterGain.connect(ctx.destination)
 
   switch (type) {

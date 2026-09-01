@@ -1,3 +1,10 @@
+// Single source of truth for default settings. The field-level zod catches in
+// `store/types.ts` read from here, so any corrupt stored value falls back to
+// these instead of flowing into the timer.
+//
+// Deliberately NOT annotated as `Settings` — the schema's `.catch()`s infer
+// from these values, so annotating with the schema-derived type would create
+// a circular type reference.
 export const DEFAULT_SETTINGS = {
   workDuration: 25,
   shortBreakDuration: 5,
@@ -13,15 +20,15 @@ export const DEFAULT_SETTINGS = {
   fireEnabled: false,
   fireVolume: 50,
   masterVolume: 100,
-  alarmSound: "chime",
+  alarmSound: "chime" as const,
   backgroundId: "cozy-room",
-  customBackgroundUrl: null,
+  customBackgroundUrl: "",
+  customMascotUrl: "",
   autoStartTimer: false,
   notificationsEnabled: true,
   notifyWorkComplete: true,
   notifyBreakComplete: true,
   notifyIdleReminder: true,
-  clockFormat: "24h" as const,
   mascot: "mario_yoshi" as const,
   autoBreathingAfterBreak: false,
-} as const
+}

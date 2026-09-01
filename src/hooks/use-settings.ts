@@ -1,3 +1,5 @@
+"use client"
+
 import { useReducer, useEffect, useRef, useCallback, useMemo, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -5,113 +7,61 @@ import type { AlarmType } from "@/lib/audio"
 import type { MascotType } from "@/lib/mascots"
 import type { TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
+import { isUnsupportedShareUrl } from "@/lib/media-url"
 import { db, qk, useSettingsQuery, type Settings } from "@/lib/store"
 
 export type SoundKey = "rain" | "cafe" | "fire" | "lofi"
 
-export interface SettingsState {
-  workDuration: number
-  shortBreakDuration: number
-  longBreakDuration: number
-  sessionsBeforeLongBreak: number
-  alarmSound: AlarmType
-  backgroundId: string
-  customBackgroundUrl: string
-  autoStartTimer: boolean
-  notificationsEnabled: boolean
-  notifyWorkComplete: boolean
-  notifyBreakComplete: boolean
-  notifyIdleReminder: boolean
-  clockFormat: "12h" | "24h"
-  mascot: MascotType
-  customMascotUrl: string
-  autoBreathingAfterBreak: boolean
-  timerTheme: TimerThemeType
-  rainEnabled: boolean
-  rainVolume: number
-  cafeEnabled: boolean
-  cafeVolume: number
-  fireEnabled: boolean
-  fireVolume: number
-  lofiEnabled: boolean
-  lofiVolume: number
-  masterVolume: number
-}
-
 type Action =
-  | { type: "SYNC"; payload: Record<string, unknown> }
-  | { type: "SET"; key: keyof SettingsState; value: SettingsState[keyof SettingsState] }
+  | { type: "SYNC"; payload: Settings }
+  | { type: "SET"; key: keyof Settings; value: Settings[keyof Settings] }
 
-const KEYS: (keyof SettingsState)[] = [
-  "workDuration", "shortBreakDuration", "longBreakDuration", "sessionsBeforeLongBreak",
-  "alarmSound", "backgroundId",
-  "customBackgroundUrl", "autoStartTimer", "notificationsEnabled", "notifyWorkComplete",
-  "notifyBreakComplete", "notifyIdleReminder", "clockFormat",
-  "mascot", "customMascotUrl", "autoBreathingAfterBreak", "timerTheme",
-  "rainEnabled", "rainVolume", "cafeEnabled", "cafeVolume",
-  "fireEnabled", "fireVolume", "lofiEnabled", "lofiVolume", "masterVolume",
-]
-
-const initialState: SettingsState = {
-  workDuration: DEFAULT_SETTINGS.workDuration,
-  shortBreakDuration: DEFAULT_SETTINGS.shortBreakDuration,
-  longBreakDuration: DEFAULT_SETTINGS.longBreakDuration,
-  sessionsBeforeLongBreak: DEFAULT_SETTINGS.sessionsBeforeLongBreak,
-  alarmSound: DEFAULT_SETTINGS.alarmSound as AlarmType,
-  backgroundId: DEFAULT_SETTINGS.backgroundId,
-  customBackgroundUrl: "",
-  autoStartTimer: DEFAULT_SETTINGS.autoStartTimer,
-  notificationsEnabled: DEFAULT_SETTINGS.notificationsEnabled,
-  notifyWorkComplete: DEFAULT_SETTINGS.notifyWorkComplete,
-  notifyBreakComplete: DEFAULT_SETTINGS.notifyBreakComplete,
-  notifyIdleReminder: DEFAULT_SETTINGS.notifyIdleReminder,
-  clockFormat: DEFAULT_SETTINGS.clockFormat as "12h" | "24h",
-  mascot: DEFAULT_SETTINGS.mascot as MascotType,
-  customMascotUrl: "",
-  autoBreathingAfterBreak: DEFAULT_SETTINGS.autoBreathingAfterBreak,
-  timerTheme: DEFAULT_SETTINGS.timerTheme as TimerThemeType,
-  rainEnabled: DEFAULT_SETTINGS.rainEnabled,
-  rainVolume: DEFAULT_SETTINGS.rainVolume,
-  cafeEnabled: DEFAULT_SETTINGS.cafeEnabled,
-  cafeVolume: DEFAULT_SETTINGS.cafeVolume,
-  fireEnabled: DEFAULT_SETTINGS.fireEnabled,
-  fireVolume: DEFAULT_SETTINGS.fireVolume,
-  lofiEnabled: DEFAULT_SETTINGS.lofiEnabled,
-  lofiVolume: DEFAULT_SETTINGS.lofiVolume,
-  masterVolume: DEFAULT_SETTINGS.masterVolume,
-}
-
-function reducer(state: SettingsState, action: Action): SettingsState {
-  if (action.type === "SYNC") {
-    const next = { ...state }
-    for (const k of KEYS) (next as Record<string, unknown>)[k] = action.payload[k] ?? initialState[k]
-    return next
-  }
+function reducer(state: Settings, action: Action): Settings {
+  if (action.type === "SYNC") return { ...state, ...action.payload }
   return { ...state, [action.key]: action.value }
 }
+
+const STORAGE_FULL_HINT =
+  "Browser storage is full or unavailable — changes apply for this session only."
 
 export function useSettings() {
   const qc = useQueryClient()
   const { data: settings } = useSettingsQuery()
 
-  const persist = useCallback((patch: Partial<Settings>) => {
-    db.updateSettings(patch)
+  const persist = useCallback((patch: Partial<Settings>): boolean => {
+    try {
+      db.updateSettings(patch)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save settings", {
+        description: STORAGE_FULL_HINT,
+      })
+      return false
+    }
     qc.invalidateQueries({ queryKey: qk.settings })
+    return true
   }, [qc])
 
-  const [state, dispatch] = useReducer(reducer, initialState)
-  const synced = useRef(false)
+  const [state, dispatch] = useReducer(reducer, DEFAULT_SETTINGS)
 
+  const [customUrlInput, setCustomUrlInput] = useState("")
+  const [customMascotUrlInput, setCustomMascotUrlInput] = useState("")
+  const [isUploading, setIsUploading] = useState(false)
+
+  // Keep the local reducer mirroring the query data on every change — not
+  // just the first load — so sibling useSettings() instances (settings UI,
+  // sound mixer, ambient-sound effect) never act on a stale snapshot.
+  const syncedInputsRef = useRef(false)
   useEffect(() => {
-    if (settings && !synced.current) {
-      synced.current = true
-      dispatch({ type: "SYNC", payload: settings as unknown as Record<string, unknown> })
+    if (!settings) return
+    dispatch({ type: "SYNC", payload: settings })
+    if (!syncedInputsRef.current) {
+      syncedInputsRef.current = true
       setCustomUrlInput(settings.customBackgroundUrl ?? "")
       setCustomMascotUrlInput(settings.customMascotUrl ?? "")
     }
   }, [settings])
 
-  const set = useCallback(<K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
+  const set = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     dispatch({ type: "SET", key, value })
     persist({ [key]: value } as Partial<Settings>)
   }, [persist])
@@ -123,10 +73,30 @@ export function useSettings() {
     debounceTimersRef.current[key] = setTimeout(() => persist({ [key]: value } as Partial<Settings>), 500)
   }, [persist])
 
-  const [customUrlInput, setCustomUrlInput] = useState("")
-  const [customMascotUrlInput, setCustomMascotUrlInput] = useState("")
+  // Flush pending debounced writes' cleanup on unmount
+  useEffect(() => () => {
+    for (const t of Object.values(debounceTimersRef.current)) clearTimeout(t)
+  }, [])
 
-  const [isUploading, setIsUploading] = useState(false)
+  const durationDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /**
+   * Apply duration-setting edits as one group: dispatch locally right away,
+   * persist as a single patch after a short debounce. Grouping matters because
+   * a preset click touches four keys at once.
+   */
+  const setDurationValues = useCallback((patch: Partial<Settings>) => {
+    for (const [k, v] of Object.entries(patch)) {
+      dispatch({ type: "SET", key: k as keyof Settings, value: v as Settings[keyof Settings] })
+    }
+    if (durationDebounceRef.current) clearTimeout(durationDebounceRef.current)
+    durationDebounceRef.current = setTimeout(() => persist(patch), 500)
+  }, [persist])
+
+  useEffect(() => () => {
+    if (durationDebounceRef.current) clearTimeout(durationDebounceRef.current)
+  }, [])
+
   const uploadFile = useCallback(async (file: File) => {
     setIsUploading(true)
     try {
@@ -139,7 +109,9 @@ export function useSettings() {
         reader.onerror = () => reject(new Error("Failed to read file"))
         reader.readAsDataURL(file)
       })
-      persist({ backgroundId: "custom", customBackgroundUrl: dataUrl })
+      if (!persist({ backgroundId: "custom", customBackgroundUrl: dataUrl })) {
+        throw new Error("Couldn't save the image — browser storage is full.")
+      }
       dispatch({ type: "SET", key: "customBackgroundUrl", value: dataUrl })
       setCustomUrlInput(dataUrl)
       toast.success("Background uploaded")
@@ -148,18 +120,27 @@ export function useSettings() {
     } finally {
       setIsUploading(false)
     }
-  }, [persist])
+  }, [persist, dispatch, setCustomUrlInput])
 
   const durationSliders = useMemo(() => [
-    { label: "Work", value: state.workDuration, setter: (v: number) => dispatch({ type: "SET", key: "workDuration", value: v }), key: "workDuration", min: 5, max: 60, step: 5 },
-    { label: "Short Break", value: state.shortBreakDuration, setter: (v: number) => dispatch({ type: "SET", key: "shortBreakDuration", value: v }), key: "shortBreakDuration", min: 1, max: 15, step: 1 },
-    { label: "Long Break", value: state.longBreakDuration, setter: (v: number) => dispatch({ type: "SET", key: "longBreakDuration", value: v }), key: "longBreakDuration", min: 5, max: 30, step: 5 },
-    { label: "Sessions before long break", value: state.sessionsBeforeLongBreak, setter: (v: number) => dispatch({ type: "SET", key: "sessionsBeforeLongBreak", value: v }), key: "sessionsBeforeLongBreak", min: 2, max: 8, step: 1 },
-  ], [state.workDuration, state.shortBreakDuration, state.longBreakDuration, state.sessionsBeforeLongBreak])
+    { label: "Work", value: state.workDuration, key: "workDuration", min: 5, max: 60, step: 5 },
+    { label: "Short Break", value: state.shortBreakDuration, key: "shortBreakDuration", min: 1, max: 15, step: 1 },
+    { label: "Long Break", value: state.longBreakDuration, key: "longBreakDuration", min: 5, max: 30, step: 5 },
+    { label: "Sessions before long break", value: state.sessionsBeforeLongBreak, key: "sessionsBeforeLongBreak", min: 2, max: 8, step: 1 },
+  ] as const, [state.workDuration, state.shortBreakDuration, state.longBreakDuration, state.sessionsBeforeLongBreak])
+
+  // Slider changes dispatch locally and persist through the group debounce —
+  // self-contained so consumers can't forget the persist half.
 
   const saveCustomBackground = useCallback(() => {
     if (!customUrlInput.trim()) {
       toast.error("Please enter a URL")
+      return
+    }
+    if (isUnsupportedShareUrl(customUrlInput.trim())) {
+      toast.error("Tenor page links can't be used directly", {
+        description: "Copy the GIF's direct media link (media.tenor.com/…) and paste that instead.",
+      })
       return
     }
     dispatch({ type: "SET", key: "customBackgroundUrl", value: customUrlInput })
@@ -170,6 +151,12 @@ export function useSettings() {
   const saveCustomMascotUrl = useCallback(() => {
     if (!customMascotUrlInput.trim()) {
       toast.error("Please enter a URL")
+      return
+    }
+    if (isUnsupportedShareUrl(customMascotUrlInput.trim())) {
+      toast.error("Tenor page links can't be used directly", {
+        description: "Copy the GIF's direct media link (media.tenor.com/…) and paste that instead.",
+      })
       return
     }
     dispatch({ type: "SET", key: "customMascotUrl", value: customMascotUrlInput })
@@ -186,11 +173,13 @@ export function useSettings() {
       }
       if (Notification.permission === "default") {
         Notification.requestPermission().then(result => {
-          if (result === "denied") {
-            toast.error("Notification permission denied")
-            return
+          if (result === "granted") {
+            set("notificationsEnabled", true)
+          } else {
+            // "denied" or the prompt being dismissed ("default") — either way
+            // the setting must not read as enabled when nothing can fire.
+            toast.error("Notifications not enabled", { description: "Permission was dismissed. Allow notifications in your browser's site settings to get session reminders." })
           }
-          set("notificationsEnabled", true)
         })
         return
       }
@@ -205,7 +194,6 @@ export function useSettings() {
     setNotifyWorkComplete: (v: boolean) => set("notifyWorkComplete", v),
     setNotifyBreakComplete: (v: boolean) => set("notifyBreakComplete", v),
     setNotifyIdleReminder: (v: boolean) => set("notifyIdleReminder", v),
-    setClockFormat: (v: "12h" | "24h") => set("clockFormat", v),
     setMascot: (v: MascotType) => set("mascot", v),
     setAutoBreathingAfterBreak: (v: boolean) => set("autoBreathingAfterBreak", v),
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
@@ -213,12 +201,12 @@ export function useSettings() {
   }), [set])
 
   const toggleSound = useCallback((key: SoundKey) => {
-    const ek = `${key}Enabled` as keyof SettingsState
+    const ek = `${key}Enabled` as keyof Settings
     set(ek, !state[ek] as never)
   }, [state, set])
 
   const setSoundVolume = useCallback((key: SoundKey, vol: number) => {
-    const vk = `${key}Volume` as keyof SettingsState
+    const vk = `${key}Volume` as keyof Settings
     dispatch({ type: "SET", key: vk, value: vol })
     debouncedUpdate(vk as string, vol)
   }, [debouncedUpdate])
@@ -226,9 +214,8 @@ export function useSettings() {
   return {
     ...state,
     ...namedSetters,
-    set,
-    debouncedUpdate,
     durationSliders,
+    setDurationValues,
     toggleSound,
     setSoundVolume,
     customUrlInput,

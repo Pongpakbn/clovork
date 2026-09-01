@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { SectionTrigger } from "@/components/timer/section-trigger"
 import type { LucideIcon } from "lucide-react"
 
 interface SectionDialogProps {
@@ -22,18 +22,11 @@ interface SectionDialogProps {
  * the control pill stays consistent, but opens as a centered, modal dialog with
  * an overlay (closes via outside click, Escape, or the built-in X button).
  */
-export function SectionDialog({ icon: Icon, label, children }: SectionDialogProps) {
+export function SectionDialog({ icon, label, children }: SectionDialogProps) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-          aria-label={label}
-        >
-          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-        </Button>
+        <SectionTrigger icon={icon} label={label} />
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>

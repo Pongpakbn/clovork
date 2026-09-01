@@ -11,7 +11,7 @@ import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
-import { TimerControlPill } from "@/components/timer/timer-control-pill"
+import { ControlDock } from "@/components/timer/control-dock"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
@@ -33,7 +33,7 @@ export function TimerDashboard() {
   const { data: settings } = useSettingsQuery()
 
   const {
-    timeRemaining, mode, setMode, setDuration,
+    timeRemaining, mode, setMode,
     isRunning,
     start, pause, reset, skip, stop,
   } = useTimer({
@@ -56,11 +56,12 @@ export function TimerDashboard() {
     start()
   }, [start])
 
-  const handleModeChange = useCallback((newMode: "work" | "short_break" | "long_break", secs: number) => {
+  // The new mode's duration always comes fresh from settings — never a
+  // click-time snapshot, which would go stale when a preset changes it.
+  const handleModeChange = useCallback((newMode: "work" | "short_break" | "long_break") => {
     if (isRunning) stop()
     setMode(newMode)
-    setDuration(secs)
-  }, [isRunning, stop, setMode, setDuration])
+  }, [isRunning, stop, setMode])
 
   useKeyboardShortcuts({
     onStart: isRunning ? pause : handleStart,
@@ -119,7 +120,7 @@ export function TimerDashboard() {
         </div>
       )}
 
-      <TimerControlPill
+      <ControlDock
         isFullscreen={isFullscreen}
         fullscreenSupported={fullscreenSupported}
         toggleFullscreen={toggleFullscreen}

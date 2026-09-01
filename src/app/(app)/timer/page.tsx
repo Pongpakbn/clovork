@@ -1,5 +1,5 @@
-// Timer is rendered by AppShell as the background layer.
-// This page is a passthrough — navigating to /timer shows the timer.
+import { TimerView } from "./timer-view"
+
 export default function TimerPage() {
-  return null
+  return <TimerView />
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { cn } from "@/lib/utils"
+import { cn, splitClock } from "@/lib/utils"
 import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
 import { FlipDigit } from "./flip-digit"
 
@@ -19,8 +19,7 @@ export function FlipTimer({
   showLabel = true,
   timerTheme = "default",
 }: FlipTimerProps) {
-  const displayMinutes = Math.floor(timeRemaining / 60)
-  const displaySeconds = timeRemaining % 60
+  const [displayMinutes, displaySeconds] = splitClock(timeRemaining)
 
   const modeLabels: Record<string, string> = {
     work: "Focus Time",
@@ -28,10 +27,10 @@ export function FlipTimer({
     long_break: "Long Break",
   }
 
-  const min1 = Math.floor(displayMinutes / 10)
-  const min2 = displayMinutes % 10
-  const sec1 = Math.floor(displaySeconds / 10)
-  const sec2 = displaySeconds % 10
+  const min1 = Number(displayMinutes[0])
+  const min2 = Number(displayMinutes[1])
+  const sec1 = Number(displaySeconds[0])
+  const sec2 = Number(displaySeconds[1])
 
   const theme = getTimerTheme(timerTheme)
 
@@ -53,24 +52,18 @@ export function FlipTimer({
         <FlipDigit value={min2} theme={theme} />
 
         <div className="flex flex-col items-center justify-center gap-3 px-1 md:px-2">
-          <div
-            className="rounded-full transition-all duration-500"
-            style={{
-              width: "clamp(4px, 0.6vw, 8px)",
-              height: "clamp(4px, 0.6vw, 8px)",
-              backgroundColor: theme.digitColor,
-              opacity: isRunning ? 1 : 0.4,
-            }}
-          />
-          <div
-            className="rounded-full transition-all duration-500"
-            style={{
-              width: "clamp(4px, 0.6vw, 8px)",
-              height: "clamp(4px, 0.6vw, 8px)",
-              backgroundColor: theme.digitColor,
-              opacity: isRunning ? 1 : 0.4,
-            }}
-          />
+          {[0, 1].map(dot => (
+            <div
+              key={dot}
+              className="rounded-full transition-all duration-500"
+              style={{
+                width: "clamp(4px, 0.6vw, 8px)",
+                height: "clamp(4px, 0.6vw, 8px)",
+                backgroundColor: theme.digitColor,
+                opacity: isRunning ? 1 : 0.4,
+              }}
+            />
+          ))}
         </div>
 
         <FlipDigit value={sec1} theme={theme} />

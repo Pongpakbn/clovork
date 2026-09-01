@@ -2,6 +2,7 @@
 
 import { Sheet, SheetContent, SheetTrigger, SheetClose, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
+import { SectionTrigger } from "@/components/timer/section-trigger"
 import type { LucideIcon } from "lucide-react"
 import { X } from "lucide-react"
 
@@ -11,18 +12,11 @@ interface SectionDrawerProps {
   children: React.ReactNode
 }
 
-export function SectionDrawer({ icon: Icon, label, children }: SectionDrawerProps) {
+export function SectionDrawer({ icon, label, children }: SectionDrawerProps) {
   return (
     <Sheet modal={false}>
       <SheetTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-          aria-label={label}
-        >
-          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-        </Button>
+        <SectionTrigger icon={icon} label={label} />
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
@@ -30,6 +24,8 @@ export function SectionDrawer({ icon: Icon, label, children }: SectionDrawerProp
             <h2 className="text-sm font-semibold">{label}</h2>
           </SheetTitle>
           <SheetDescription className="sr-only">{label} settings</SheetDescription>
+          {/* ui/sheet ships no built-in close (unlike ui/dialog), so this
+              custom X is required. */}
           <SheetClose asChild>
             <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2" aria-label="Close">
               <X className="h-4 w-4" />

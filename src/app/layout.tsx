@@ -50,7 +50,10 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#09090b" />
+        {/* Track the OS color scheme (the same signal theme-init.js and
+            Providers use) so browser chrome matches in light mode too. */}
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         {/* No-flash theme script. React 19 treats an <script async src> as a
             hoistable Resource, so it is hoisted into <head> and is the one
             warning-free way to load executable JS from a component. Sync or

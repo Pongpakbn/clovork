@@ -5,29 +5,30 @@ import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { useSettings } from "@/hooks/use-settings"
+import { SettingsGroup } from "@/components/settings/settings-group"
 
 export function TimerSection() {
   const s = useSettings()
 
   return (
     <div className="space-y-8 pb-8">
-      <div className="space-y-3">
-        <h3 className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Preset</h3>
+      <SettingsGroup title="Preset">
         <div className="grid grid-cols-3 gap-2">
           {([
             { label: "Classic", desc: "25/5/15", work: 25, short: 5, long: 15, sessions: 4 },
             { label: "Sprint", desc: "15/3/10", work: 15, short: 3, long: 10, sessions: 3 },
             { label: "Deep Work", desc: "50/10/20", work: 50, short: 10, long: 20, sessions: 2 },
           ] as const).map(p => {
-            const isActive = s.durationSliders[0].value === p.work && s.durationSliders[1].value === p.short && s.durationSliders[2].value === p.long
+            const isActive = s.workDuration === p.work && s.shortBreakDuration === p.short && s.longBreakDuration === p.long && s.sessionsBeforeLongBreak === p.sessions
             return (
               <button
                 key={p.label}
                 onClick={() => {
-                  s.durationSliders.forEach(sl => {
-                    const map: Record<string, number> = { workDuration: p.work, shortBreakDuration: p.short, longBreakDuration: p.long, sessionsBeforeLongBreak: p.sessions }
-                    const v = map[sl.key]
-                    if (v != null) { sl.setter(v); s.debouncedUpdate(sl.key, v) }
+                  s.setDurationValues({
+                    workDuration: p.work,
+                    shortBreakDuration: p.short,
+                    longBreakDuration: p.long,
+                    sessionsBeforeLongBreak: p.sessions,
                   })
                 }}
                 className={cn(
@@ -41,10 +42,9 @@ export function TimerSection() {
             )
           })}
         </div>
-      </div>
+      </SettingsGroup>
 
-      <div className="space-y-4">
-        <h3 className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Durations</h3>
+      <SettingsGroup title="Durations" className="space-y-4">
         {s.durationSliders.map(sl => (
           <div key={sl.key} className="space-y-2">
             <div className="flex justify-between text-sm">
@@ -53,15 +53,14 @@ export function TimerSection() {
             </div>
             <Slider
               value={[sl.value]}
-              onValueChange={([v]) => { sl.setter(v); s.debouncedUpdate(sl.key, v) }}
+              onValueChange={([v]) => s.setDurationValues({ [sl.key]: v })}
               min={sl.min} max={sl.max} step={sl.step}
             />
           </div>
         ))}
-      </div>
+      </SettingsGroup>
 
-      <div className="space-y-4">
-        <h3 className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Options</h3>
+      <SettingsGroup title="Options" className="space-y-4">
         <div className="space-y-3">
           <div className="flex items-center justify-between py-1">
             <Label className="text-[13px]">Auto-start next session</Label>
@@ -92,7 +91,7 @@ export function TimerSection() {
             </div>
           )}
         </div>
-      </div>
+      </SettingsGroup>
     </div>
   )
 }
