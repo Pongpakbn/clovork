@@ -1,5 +1,8 @@
 import { z } from "zod"
 
+// Every key this app owns starts with this prefix.
+export const KEY_PREFIX = "clovork_"
+
 // localStorage key registry — the single home of every `clovork_*` key so the
 // prefix convention and cross-module migrations stay in one place.
 export const KEYS = {
@@ -10,6 +13,8 @@ export const KEYS = {
   onboarded: "clovork_onboarded",
   displayStyle: "clovork_display_style",
   muted: "clovork_muted",
+  lastActiveDay: "clovork_last_active_day",
+  bgExtracted: "clovork_bg_extracted",
   storageMigrated: "clovork_storage_migrated",
 } as const
 
@@ -73,5 +78,35 @@ export function clearCustomBackgroundData(): void {
   if (typeof window === "undefined") return
   try {
     localStorage.removeItem(KEYS.customBackground)
+  } catch {}
+}
+
+/**
+ * Factory reset: remove every clovork_* key. The caller reloads afterward so
+ * the app boots back into its first-run state. Keys this app doesn't own are
+ * left untouched.
+ *
+ * Sweeps by prefix rather than iterating the KEYS registry: one-off migration
+ * flags have drifted outside the registry before, and a factory reset must
+ * catch every clovork_* key regardless.
+ */
+export function clearAllClovorkData(): void {
+  if (typeof window === "undefined") return
+  try {
+    // Enumerate through the Storage API (length/key) rather than
+    // Object.keys: the latter can miss items when the storage object
+    // carries own properties (e.g. a monkey-patched setItem). The registry
+    // union covers anything enumeration fails to surface, and the prefix
+    // filter catches keys that drifted outside KEYS.
+    const targets = new Set<string>(Object.values(KEYS))
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k) targets.add(k)
+    }
+    for (const key of targets) {
+      if (key.startsWith(KEY_PREFIX)) {
+        try { localStorage.removeItem(key) } catch {}
+      }
+    }
   } catch {}
 }

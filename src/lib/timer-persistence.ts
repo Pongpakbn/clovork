@@ -16,9 +16,22 @@ export type PersistedTimerState = z.infer<typeof persistedTimerStateSchema>
 
 // Key names live in the store's registry (storage.ts KEYS).
 
+// The completed-sessions counter is per-day: yesterday's sessions don't count
+// toward today's long-break cadence — the cycle restarts every morning. The
+// day stamp lives next to the counter; a load that crosses midnight resets.
+function localDay(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
 export function loadCompletedSessions(): number {
   if (typeof window === "undefined") return 0
   try {
+    const today = localDay()
+    if (localStorage.getItem(KEYS.lastActiveDay) !== today) {
+      localStorage.setItem(KEYS.lastActiveDay, today)
+      localStorage.setItem(KEYS.completedSessions, "0")
+      return 0
+    }
     const stored = localStorage.getItem(KEYS.completedSessions)
     if (!stored) return 0
     const n = parseInt(stored, 10)
@@ -32,6 +45,7 @@ export function saveCompletedSessions(count: number) {
   if (typeof window === "undefined") return
   try {
     localStorage.setItem(KEYS.completedSessions, String(count))
+    localStorage.setItem(KEYS.lastActiveDay, localDay())
   } catch {}
 }
 

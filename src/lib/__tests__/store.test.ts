@@ -1,7 +1,7 @@
 ﻿import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { getSettings, updateSettings } from "@/lib/store/collections"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
-import { KEYS } from "@/lib/store/storage"
+import { KEYS, clearAllClovorkData } from "@/lib/store/storage"
 
 describe("getSettings", () => {
   beforeEach(() => {
@@ -155,5 +155,29 @@ describe("migratePoromodoKeys", () => {
     localStorage.setItem("poromodo_display_style", "circle")
     migratePoromodoKeys()
     expect(localStorage.getItem("clovork_display_style")).toBe("flip")
+  })
+})
+
+describe("clearAllClovorkData", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it("removes every clovork_* key and leaves foreign keys alone", () => {
+    for (const key of Object.values(KEYS)) {
+      localStorage.setItem(key, "x")
+    }
+    // A clovork_-prefixed key that drifted outside the KEYS registry must
+    // still go — the sweep is by prefix, not by registry membership.
+    localStorage.setItem("clovork_rogue_migration_flag", "x")
+    localStorage.setItem("someone_elses_key", "keep me")
+
+    clearAllClovorkData()
+
+    for (const key of Object.values(KEYS)) {
+      expect(localStorage.getItem(key)).toBeNull()
+    }
+    expect(localStorage.getItem("clovork_rogue_migration_flag")).toBeNull()
+    expect(localStorage.getItem("someone_elses_key")).toBe("keep me")
   })
 })

@@ -27,8 +27,6 @@ export function migratePoromodoKeys() {
   localStorage.setItem(KEYS.storageMigrated, "1")
 }
 
-const BG_EXTRACTED_FLAG = "clovork_bg_extracted"
-
 /**
  * Move a data-URL custom background that older versions embedded inside the
  * settings blob out to its dedicated key, so the blob goes back to being
@@ -36,7 +34,7 @@ const BG_EXTRACTED_FLAG = "clovork_bg_extracted"
  */
 export function extractEmbeddedCustomBackground() {
   if (typeof window === "undefined") return
-  if (localStorage.getItem(BG_EXTRACTED_FLAG)) return
+  if (localStorage.getItem(KEYS.bgExtracted)) return
 
   try {
     const raw = localStorage.getItem(KEYS.settings)
@@ -52,7 +50,7 @@ export function extractEmbeddedCustomBackground() {
         localStorage.setItem(KEYS.settings, JSON.stringify({ ...rest, customBackgroundUrl: "" }))
       }
     }
-    localStorage.setItem(BG_EXTRACTED_FLAG, "1")
+    localStorage.setItem(KEYS.bgExtracted, "1")
   } catch {
     // Corrupt blob — leave the flag unset; getSettings will clear/normalize
     // it on first read and the next load retries the migration.

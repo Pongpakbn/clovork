@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { useSettings } from "@/hooks/use-settings"
 import { SettingsGroup } from "@/components/settings/settings-group"
+import { DataSection } from "@/components/settings/sections/data-section"
 
 export function TimerSection() {
   const s = useSettings()
@@ -92,6 +93,8 @@ export function TimerSection() {
           )}
         </div>
       </SettingsGroup>
+
+      <DataSection />
     </div>
   )
 }

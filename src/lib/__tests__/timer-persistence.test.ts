@@ -126,11 +126,18 @@ describe("timer state persistence", () => {
 })
 
 describe("completed sessions persistence", () => {
+  // The counter is day-stamped — pin the clock so same-day / rollover
+  // behaviour is deterministic.
   beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-09-07T12:00:00"))
     localStorage.clear()
   })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
-  it("round-trips a count", () => {
+  it("round-trips a count within the same day", () => {
     saveCompletedSessions(7)
     expect(loadCompletedSessions()).toBe(7)
   })
@@ -139,12 +146,28 @@ describe("completed sessions persistence", () => {
     expect(loadCompletedSessions()).toBe(0)
   })
 
+  it("resets to 0 when the day rolls over", () => {
+    saveCompletedSessions(6)
+    vi.setSystemTime(new Date("2026-09-08T08:00:00"))
+    expect(loadCompletedSessions()).toBe(0)
+    expect(localStorage.getItem("clovork_completed_sessions")).toBe("0")
+    expect(localStorage.getItem("clovork_last_active_day")).toBe("2026-09-08")
+  })
+
+  it("keeps counting across same-day loads", () => {
+    saveCompletedSessions(2)
+    vi.setSystemTime(new Date("2026-09-07T20:00:00"))
+    expect(loadCompletedSessions()).toBe(2)
+  })
+
   it("clamps negative garbage to 0", () => {
+    saveCompletedSessions(3) // stamps the day so the parse path is reached
     localStorage.setItem("clovork_completed_sessions", "-4")
     expect(loadCompletedSessions()).toBe(0)
   })
 
   it("returns 0 for non-numeric garbage", () => {
+    saveCompletedSessions(3)
     localStorage.setItem("clovork_completed_sessions", "abc")
     expect(loadCompletedSessions()).toBe(0)
   })
