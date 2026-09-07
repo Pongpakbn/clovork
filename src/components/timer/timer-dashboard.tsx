@@ -16,6 +16,7 @@ import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 import { useSessionState } from "@/hooks/use-session-state"
+import { useTabTitle } from "@/hooks/use-tab-title"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
 import { useFullscreen } from "@/hooks/use-fullscreen"
 import { useIdleReminder } from "@/hooks/use-idle-reminder"
@@ -49,6 +50,8 @@ export function TimerDashboard() {
     mode === "short_break" ? (settings?.shortBreakDuration ?? 5) * 60 :
     (settings?.longBreakDuration ?? 15) * 60
   , [mode, settings?.workDuration, settings?.shortBreakDuration, settings?.longBreakDuration])
+
+  useTabTitle(timeRemaining, totalTime, mode, isRunning)
 
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported, isFullscreenIdle } = useFullscreen()
 

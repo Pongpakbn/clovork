@@ -28,10 +28,11 @@ describe("getSettings", () => {
   })
 
   it("falls back per-field on out-of-range values", () => {
-    localStorage.setItem(KEYS.settings, JSON.stringify({ workDuration: 9999, masterVolume: -5 }))
+    localStorage.setItem(KEYS.settings, JSON.stringify({ workDuration: 9999, masterVolume: -5, alarmVolume: 999 }))
     const s = getSettings()
     expect(s.workDuration).toBe(DEFAULT_SETTINGS.workDuration)
     expect(s.masterVolume).toBe(DEFAULT_SETTINGS.masterVolume)
+    expect(s.alarmVolume).toBe(DEFAULT_SETTINGS.alarmVolume)
   })
 
   it("falls back for an unknown enum value", () => {

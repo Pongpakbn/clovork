@@ -20,6 +20,9 @@ export const DEFAULT_SETTINGS = {
   fireEnabled: false,
   fireVolume: 50,
   masterVolume: 100,
+  // Independent of masterVolume (which drives the ambient mixer): quieting
+  // ambience must never quiet the end-of-session alarm with it.
+  alarmVolume: 100,
   alarmSound: "chime" as const,
   backgroundId: "cozy-room",
   customBackgroundUrl: "",

@@ -29,6 +29,7 @@ export const settingsSchema = z.object({
   fireEnabled: z.boolean().catch(DEFAULT_SETTINGS.fireEnabled),
   fireVolume: volume(DEFAULT_SETTINGS.fireVolume),
   masterVolume: volume(DEFAULT_SETTINGS.masterVolume),
+  alarmVolume: volume(DEFAULT_SETTINGS.alarmVolume),
   alarmSound: z.enum(ALARM_IDS).catch(DEFAULT_SETTINGS.alarmSound),
   backgroundId: z.string().catch(DEFAULT_SETTINGS.backgroundId),
   customBackgroundUrl: z.string().catch(""),

@@ -212,6 +212,7 @@ export function useSettings() {
     setAutoBreathingAfterBreak: (v: boolean) => set("autoBreathingAfterBreak", v),
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
     setMasterVolume: (v: number) => set("masterVolume", v),
+    setAlarmVolume: (v: number) => set("alarmVolume", v),
   }), [set])
 
   const toggleSound = useCallback((key: SoundKey) => {

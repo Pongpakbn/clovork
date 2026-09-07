@@ -145,7 +145,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     baseTimeRef.current = 0
 
     const alarmType = (settings?.alarmSound as AlarmType) ?? "chime"
-    playAlarm(alarmType, (settings?.masterVolume ?? 100) / 100)
+    // alarmVolume, not masterVolume: the ambient mixer's master must not
+    // decide how loud the end-of-session alarm rings.
+    playAlarm(alarmType, (settings?.alarmVolume ?? 100) / 100)
       .catch((err) => console.error("[timer] Alarm playback failed:", err))
 
     const notificationsEnabled = settings?.notificationsEnabled ?? false
