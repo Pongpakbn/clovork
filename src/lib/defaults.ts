@@ -25,7 +25,9 @@ export const DEFAULT_SETTINGS = {
   customBackgroundUrl: "",
   customMascotUrl: "",
   autoStartTimer: false,
-  notificationsEnabled: true,
+  // Opt-in: notifications fire only after the user explicitly enables them
+  // (onboarding "Enable" or the Timer settings toggle) — never by default.
+  notificationsEnabled: false,
   notifyWorkComplete: true,
   notifyBreakComplete: true,
   notifyIdleReminder: true,

@@ -8,8 +8,10 @@ import {
   Timer,
   Wind,
   Palette,
+  Focus as FocusIcon,
 } from "lucide-react"
 import { SoundPopover } from "@/components/timer/sound-popover"
+import { ShortcutsPopover } from "@/components/timer/shortcuts-popover"
 import { SectionDrawer } from "@/components/timer/section-drawer"
 import { SectionDialog } from "@/components/timer/section-dialog"
 import { TimerSection } from "@/components/settings/sections/timer-section"
@@ -23,12 +25,14 @@ interface ControlDockProps {
   isInstallable: boolean
   promptInstall: () => void
   notificationsBlocked: boolean
+  onOpenFocusMode: () => void
 }
 
 /**
  * The fixed bottom dock: settings sections on the left, quick actions
- * (sound, fullscreen, install) on the right. Not to be confused with
- * TimerControls — the Start/Pause/Reset pair inside the timer itself.
+ * (focus mode, sound, shortcuts, fullscreen, install) on the right. Not to be
+ * confused with TimerControls — the Start/Pause/Reset/Skip set inside the
+ * timer itself.
  */
 export function ControlDock({
   isFullscreen,
@@ -37,6 +41,7 @@ export function ControlDock({
   isInstallable,
   promptInstall,
   notificationsBlocked,
+  onOpenFocusMode,
 }: ControlDockProps) {
   return (
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
@@ -45,7 +50,7 @@ export function ControlDock({
         <SectionDrawer icon={Timer} label="Timer">
           <TimerSection />
         </SectionDrawer>
-        <SectionDialog icon={Wind} label="Focus">
+        <SectionDialog icon={Wind} label="Breathing">
           <FocusSection />
         </SectionDialog>
         <SectionDrawer icon={Palette} label="Appearance">
@@ -65,7 +70,18 @@ export function ControlDock({
             <BellOff className="h-4 w-4 sm:h-5 sm:w-5 text-orange-500" aria-hidden="true" />
           </div>
         )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onOpenFocusMode}
+          className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+          aria-label="Focus Mode"
+          title="Focus Mode"
+        >
+          <FocusIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+        </Button>
         <SoundPopover />
+        <ShortcutsPopover />
         {fullscreenSupported && (
           <Button
             variant="ghost"

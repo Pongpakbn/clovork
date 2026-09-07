@@ -59,3 +59,13 @@ export function isUnsupportedShareUrl(raw: string): boolean {
     return false
   }
 }
+
+/** True for absolute http(s) URLs — the minimum bar for a pasted media link. */
+export function isValidHttpUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw)
+    return url.protocol === "http:" || url.protocol === "https:"
+  } catch {
+    return false
+  }
+}

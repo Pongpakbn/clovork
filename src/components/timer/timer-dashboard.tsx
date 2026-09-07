@@ -58,10 +58,12 @@ export function TimerDashboard() {
 
   // The new mode's duration always comes fresh from settings — never a
   // click-time snapshot, which would go stale when a preset changes it.
+  // Clicking the already-active pill is a no-op, not a hidden pause.
   const handleModeChange = useCallback((newMode: "work" | "short_break" | "long_break") => {
+    if (newMode === mode) return
     if (isRunning) stop()
     setMode(newMode)
-  }, [isRunning, stop, setMode])
+  }, [mode, isRunning, stop, setMode])
 
   useKeyboardShortcuts({
     onStart: isRunning ? pause : handleStart,
@@ -115,6 +117,7 @@ export function TimerDashboard() {
               onStart={handleStart}
               onPause={pause}
               onReset={reset}
+              onSkip={skip}
             />
           </div>
         </div>
@@ -127,6 +130,7 @@ export function TimerDashboard() {
         isInstallable={isInstallable}
         promptInstall={promptInstall}
         notificationsBlocked={notificationsBlocked}
+        onOpenFocusMode={() => setFocusMode(true)}
       />
 
       <FocusMode
@@ -143,6 +147,7 @@ export function TimerDashboard() {
         onStart={handleStart}
         onPause={pause}
         onReset={reset}
+        onSkip={skip}
         muted={muted}
         onToggleMute={toggleMute}
       />

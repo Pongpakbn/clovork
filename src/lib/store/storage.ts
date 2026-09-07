@@ -9,6 +9,7 @@ export const KEYS = {
   completedSessions: "clovork_completed_sessions",
   onboarded: "clovork_onboarded",
   displayStyle: "clovork_display_style",
+  muted: "clovork_muted",
   storageMigrated: "clovork_storage_migrated",
 } as const
 

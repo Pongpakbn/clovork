@@ -39,9 +39,9 @@ const steps = [
 ]
 
 const PRESETS = [
-  { label: "25/5 Classic", desc: "25 min work, 5 min break", work: 25, short: 5 },
-  { label: "50/10 Deep", desc: "50 min work, 10 min break", work: 50, short: 10 },
-  { label: "Skip for now", desc: "Use default settings", work: null, short: null },
+  { label: "25/5 Classic", desc: "25 min work, 5 min break", work: 25, short: 5, secondary: false },
+  { label: "50/10 Deep", desc: "50 min work, 10 min break", work: 50, short: 10, secondary: false },
+  { label: "Skip for now", desc: "Start with 25/5 defaults", work: null, short: null, secondary: true },
 ]
 
 export function Onboarding({ onComplete }: { onComplete: () => void }) {
@@ -49,6 +49,18 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
 
   const qc = useQueryClient()
+
+  // Permission alone doesn't fire anything — the setting must be on too
+  // (it defaults to opt-in). Called when permission is (already) granted.
+  const enableNotifications = () => {
+    try {
+      db.updateSettings({ notificationsEnabled: true })
+      qc.invalidateQueries({ queryKey: qk.settings })
+    } catch {
+      // Storage failure shouldn't block finishing onboarding — the user can
+      // still enable notifications later from Timer settings.
+    }
+  }
 
   // Steps 0-(n-1) = feature tour, Step n = preset, Step n+1 = done
   const isPresetStep = step === steps.length
@@ -81,7 +93,9 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                   "w-full text-left p-4 rounded-xl border-2 transition-all",
                   selectedPreset === i
                     ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/50"
+                    : p.secondary
+                      ? "border-dashed border-border/60 hover:border-primary/50"
+                      : "border-border hover:border-primary/50"
                 )}
               >
                 <p className="font-medium">{p.label}</p>
@@ -169,12 +183,14 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                   if (!("Notification" in window)) {
                     toast.error("Notifications not supported in this browser")
                   } else if (Notification.permission === "granted") {
+                    enableNotifications()
                     toast.success("Notifications already enabled")
                   } else if (Notification.permission === "denied") {
                     toast.error("Notifications blocked — enable them in your browser settings")
                   } else {
                     const result = await Notification.requestPermission()
                     if (result === "granted") {
+                      enableNotifications()
                       toast.success("Notifications enabled!")
                     } else {
                       toast("Notifications skipped — you can enable later in Settings")

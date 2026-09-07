@@ -36,6 +36,13 @@ describe("getNextMode", () => {
     expect(getNextMode("work", 4, 0)).toBe("long_break")
     expect(getNextMode("work", 2, -3)).toBe("long_break")
   })
+
+  it("returns short_break for zero completed sessions even at threshold", () => {
+    // First-ever skip: no session was completed, so no long break is earned —
+    // the bare modulo (0 % 4 === 0) must not send the user to long_break.
+    expect(getNextMode("work", 0, 4)).toBe("short_break")
+    expect(getNextMode("work", 0, 1)).toBe("short_break")
+  })
 })
 
 describe("computeRecoveredTime", () => {

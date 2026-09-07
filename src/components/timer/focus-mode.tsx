@@ -23,6 +23,7 @@ interface FocusModeProps {
   onStart: () => void
   onPause: () => void
   onReset: () => void
+  onSkip: () => void
   muted?: boolean
   onToggleMute?: () => void
 }
@@ -53,6 +54,7 @@ export function FocusMode({
   onStart,
   onPause,
   onReset,
+  onSkip,
   muted = false,
   onToggleMute,
 }: FocusModeProps) {
@@ -115,6 +117,7 @@ export function FocusMode({
         onStart={onStart}
         onPause={onPause}
         onReset={onReset}
+        onSkip={onSkip}
       />
 
       <Button

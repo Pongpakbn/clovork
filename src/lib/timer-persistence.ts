@@ -83,7 +83,9 @@ export function getNextMode(
     // A non-positive threshold would make the modulo NaN and disable long
     // breaks entirely — fall back to a safe cadence instead.
     const threshold = Math.max(1, sessionsBeforeLongBreak)
-    return completedSessions % threshold === 0
+    // Zero completed sessions earns no long break — the modulo alone would
+    // send a first-time skip straight to long_break.
+    return completedSessions > 0 && completedSessions % threshold === 0
       ? "long_break"
       : "short_break"
   }

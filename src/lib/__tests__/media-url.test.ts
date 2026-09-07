@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { resolveMediaUrl, isUnsupportedShareUrl, isVideoUrl, isGifUrl } from "@/lib/media-url"
+import { resolveMediaUrl, isUnsupportedShareUrl, isVideoUrl, isGifUrl, isValidHttpUrl } from "@/lib/media-url"
 
 describe("resolveMediaUrl", () => {
   it("resolves giphy share URLs to direct media", () => {
@@ -47,6 +47,26 @@ describe("isUnsupportedShareUrl", () => {
     expect(isUnsupportedShareUrl("https://imgur.com/abc")).toBe(false)
     expect(isUnsupportedShareUrl("https://giphy.com/gifs/x")).toBe(false)
     expect(isUnsupportedShareUrl("not a url")).toBe(false)
+  })
+})
+
+describe("isValidHttpUrl", () => {
+  it("accepts absolute http(s) URLs", () => {
+    expect(isValidHttpUrl("https://example.com/cat.gif")).toBe(true)
+    expect(isValidHttpUrl("http://example.com/video.mp4")).toBe(true)
+    expect(isValidHttpUrl("https://media.giphy.com/media/x/giphy.gif")).toBe(true)
+  })
+
+  it("rejects non-URL text and empty input", () => {
+    expect(isValidHttpUrl("not a url")).toBe(false)
+    expect(isValidHttpUrl("")).toBe(false)
+    expect(isValidHttpUrl("cat.gif")).toBe(false)
+  })
+
+  it("rejects non-http protocols", () => {
+    expect(isValidHttpUrl("javascript:alert(1)")).toBe(false)
+    expect(isValidHttpUrl("data:image/png;base64,xxx")).toBe(false)
+    expect(isValidHttpUrl("ftp://example.com/cat.gif")).toBe(false)
   })
 })
 

@@ -37,24 +37,28 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const h = handlersRef.current
 
-      switch (e.key.toLowerCase()) {
-        case " ":
-          if (isInteractiveTarget(e.target)) return
-          e.preventDefault()
-          h.onStart?.()
-          break
-        case "r":
-          e.preventDefault()
-          h.onReset?.()
-          break
-        case "s":
-          e.preventDefault()
-          h.onSkip?.()
-          break
-        case "f":
-          e.preventDefault()
-          h.onToggleFullscreen?.()
-          break
+      // Match the PHYSICAL key (e.code) as well as e.key: on non-Latin
+      // layouts such as Thai Kedmanee, pressing the R/S/F keys types Thai
+      // characters, so e.key alone never matches and the shortcut dies the
+      // moment the user switches input language. e.key keeps Dvorak/AZERTY
+      // working, where the letter lives on a different physical key.
+      const key = e.key.toLowerCase()
+      const matches = (keyName: string, codeName: string) =>
+        key === keyName || e.code === codeName
+
+      if (matches(" ", "Space")) {
+        if (isInteractiveTarget(e.target)) return
+        e.preventDefault()
+        h.onStart?.()
+      } else if (matches("r", "KeyR")) {
+        e.preventDefault()
+        h.onReset?.()
+      } else if (matches("s", "KeyS")) {
+        e.preventDefault()
+        h.onSkip?.()
+      } else if (matches("f", "KeyF")) {
+        e.preventDefault()
+        h.onToggleFullscreen?.()
       }
     }
 

@@ -7,7 +7,7 @@ import type { AlarmType } from "@/lib/audio"
 import type { MascotType } from "@/lib/mascots"
 import type { TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
-import { isUnsupportedShareUrl } from "@/lib/media-url"
+import { isUnsupportedShareUrl, isValidHttpUrl } from "@/lib/media-url"
 import { db, qk, useSettingsQuery, type Settings } from "@/lib/store"
 
 export type SoundKey = "rain" | "cafe" | "fire" | "lofi"
@@ -82,6 +82,7 @@ export function useSettings() {
 
   /**
    * Apply duration-setting edits as one group: dispatch locally right away,
+   * mirror into the query cache so the timer display follows instantly, and
    * persist as a single patch after a short debounce. Grouping matters because
    * a preset click touches four keys at once.
    */
@@ -89,9 +90,10 @@ export function useSettings() {
     for (const [k, v] of Object.entries(patch)) {
       dispatch({ type: "SET", key: k as keyof Settings, value: v as Settings[keyof Settings] })
     }
+    qc.setQueryData<Settings>(qk.settings, prev => (prev ? { ...prev, ...patch } : prev))
     if (durationDebounceRef.current) clearTimeout(durationDebounceRef.current)
     durationDebounceRef.current = setTimeout(() => persist(patch), 500)
-  }, [persist])
+  }, [persist, qc])
 
   useEffect(() => () => {
     if (durationDebounceRef.current) clearTimeout(durationDebounceRef.current)
@@ -137,6 +139,12 @@ export function useSettings() {
       toast.error("Please enter a URL")
       return
     }
+    if (!isValidHttpUrl(customUrlInput.trim())) {
+      toast.error("That doesn't look like a valid link", {
+        description: "Paste a direct image/video URL starting with https://",
+      })
+      return
+    }
     if (isUnsupportedShareUrl(customUrlInput.trim())) {
       toast.error("Tenor page links can't be used directly", {
         description: "Copy the GIF's direct media link (media.tenor.com/…) and paste that instead.",
@@ -151,6 +159,12 @@ export function useSettings() {
   const saveCustomMascotUrl = useCallback(() => {
     if (!customMascotUrlInput.trim()) {
       toast.error("Please enter a URL")
+      return
+    }
+    if (!isValidHttpUrl(customMascotUrlInput.trim())) {
+      toast.error("That doesn't look like a valid link", {
+        description: "Paste a direct image or GIF URL starting with https://",
+      })
       return
     }
     if (isUnsupportedShareUrl(customMascotUrlInput.trim())) {

@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from "react"
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
 import { KEYS } from "@/lib/store/storage"
 
 function loadDisplayStyle(): "circle" | "flip" {
@@ -10,6 +10,14 @@ function loadDisplayStyle(): "circle" | "flip" {
     if (stored === "flip" || stored === "circle") return stored
   } catch {}
   return "circle"
+}
+
+function loadMuted(): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    return localStorage.getItem(KEYS.muted) === "true"
+  } catch {}
+  return false
 }
 
 interface SessionState {
@@ -23,7 +31,7 @@ const SessionStateContext = createContext<SessionState | null>(null)
 
 export function SessionStateProvider({ children }: { children: ReactNode }) {
   const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">(loadDisplayStyle)
-  const [muted, setMuted] = useState(false)
+  const [muted, setMuted] = useState(loadMuted)
 
   // Side effect lives after the setter, never inside a state updater —
   // updaters must stay pure (StrictMode double-invokes them).
@@ -35,6 +43,12 @@ export function SessionStateProvider({ children }: { children: ReactNode }) {
   const toggleMute = useCallback(() => {
     setMuted(m => !m)
   }, [])
+
+  // Mute persists across reloads — a user who silenced the app shouldn't be
+  // surprised by ambient sound coming back on the next visit.
+  useEffect(() => {
+    try { localStorage.setItem(KEYS.muted, String(muted)) } catch {}
+  }, [muted])
 
   return (
     <SessionStateContext.Provider value={{ displayStyle, muted, setDisplayStyle: selectDisplayStyle, toggleMute }}>

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { toast } from "sonner"
 import { playAlarm, type AlarmType } from "@/lib/audio"
-import { useSettingsQuery } from "@/lib/store"
+import { useSettingsQuery, db } from "@/lib/store"
 import {
   type TimerMode,
   type PersistedTimerState,
@@ -39,6 +39,13 @@ function getDurationFromSettings(
 export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const { data: settings } = useSettingsQuery()
 
+  // Settings snapshot for the one-time initial state below. Read synchronously
+  // from storage rather than through the query: the query-fed `settings`
+  // resolves async, and the initial display/mode must already reflect custom
+  // durations on the very first render after a reload — otherwise a stopped
+  // timer shows (and, once started, runs) the DEFAULT length.
+  const [initialSettings] = useState(() => db.getSettings())
+
   // Recover persisted timer state exactly once. State (not a ref) so the
   // recovered snapshot can seed the hooks below without reading refs in render.
   const [recovered] = useState<PersistedTimerState | null>(() => loadTimerState())
@@ -51,7 +58,11 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const completedWhileAway =
     !!recovered?.isRunning && computeRecoveredTime(recovered) <= 0
   const awayNextMode = completedWhileAway
-    ? getNextMode(recovered!.mode, initialCompletedSessions + 1, 4)
+    ? getNextMode(
+        recovered!.mode,
+        initialCompletedSessions + 1,
+        initialSettings.sessionsBeforeLongBreak ?? 4,
+      )
     : null
 
   // Core state
@@ -59,13 +70,13 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     completedWhileAway ? awayNextMode! : (recovered?.mode ?? "work")
   )
   const [timeRemaining, setTimeRemaining] = useState(() => {
-    if (completedWhileAway) return getDurationFromSettings(awayNextMode!, null)
-    if (!recovered) return getDurationFromSettings("work", null)
+    if (completedWhileAway) return getDurationFromSettings(awayNextMode!, initialSettings)
+    if (!recovered) return getDurationFromSettings("work", initialSettings)
     const t = computeRecoveredTime(recovered)
     // A stopped snapshot with an empty base is stale storage — show the mode's
     // full duration instead of 0:00 forever.
     if (!recovered.isRunning && t === 0 && recovered.baseTimeRemaining === 0) {
-      return getDurationFromSettings(recovered.mode, null)
+      return getDurationFromSettings(recovered.mode, initialSettings)
     }
     return t
   })
@@ -93,10 +104,15 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
 
   // Adjust the stopped display during render only when the mode's duration
   // actually changes — the React-endorsed replacement for a reset effect.
+  // An untouched session tracks the new duration, but a paused mid-session
+  // remainder is preserved (clamped if the new duration is now shorter) —
+  // changing a setting must not silently discard paused progress.
   const [prevStoppedDuration, setPrevStoppedDuration] = useState(stoppedDuration)
   if (!isRunning && prevStoppedDuration !== stoppedDuration) {
     setPrevStoppedDuration(stoppedDuration)
-    setTimeRemaining(stoppedDuration)
+    setTimeRemaining(prev =>
+      prev === prevStoppedDuration ? stoppedDuration : Math.min(prev, stoppedDuration)
+    )
   }
 
   const clearTimer = useCallback(() => {
@@ -132,7 +148,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     playAlarm(alarmType, (settings?.masterVolume ?? 100) / 100)
       .catch((err) => console.error("[timer] Alarm playback failed:", err))
 
-    const notificationsEnabled = settings?.notificationsEnabled ?? true
+    const notificationsEnabled = settings?.notificationsEnabled ?? false
     const duration = getDuration(mode) / 60
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
 
@@ -192,7 +208,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     clearTimerState()
     startTimeRef.current = 0
     baseTimeRef.current = 0
-    const notificationsEnabled = settings?.notificationsEnabled ?? true
+    const notificationsEnabled = settings?.notificationsEnabled ?? false
     if (recovered?.mode === "work") {
       completedSessionsRef.current += 1
       saveCompletedSessions(completedSessionsRef.current)
