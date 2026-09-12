@@ -89,17 +89,17 @@ export function FocusMode({
         <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
       </div>
 
-      <div className="relative z-10 flex flex-col items-center justify-center gap-8">
       <Button
         variant="ghost"
         size="sm"
         onClick={onClose}
-        className="absolute top-6 right-6 gap-2 text-muted-foreground"
+        className="absolute top-6 right-6 z-20 gap-2 text-muted-foreground"
       >
         <X className="h-4 w-4" />
         Exit Focus Mode
       </Button>
 
+      <div className="relative z-10 flex flex-col items-center justify-center gap-8">
       <FlipTimer
         timeRemaining={timeRemaining}
         mode={mode}
