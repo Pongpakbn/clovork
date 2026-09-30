@@ -26,9 +26,12 @@ let lofiAudio: HTMLAudioElement | null = null
 // certificate lapsed unrenewed (2026-09-30). The first replacement, SomaFM's
 // Groove Salad, looked fine to curl but 403s real browser requests (hotlink
 // protection on Origin/Referer) — so probe replacements from a page context,
-// not curl. Radio Paradise's Mellow mix (eclectic chill, AAC) verified
-// playing from the app page.
-const LOFI_STREAM_URL = "https://stream.radioparadise.com/mellow-128"
+// not curl. Radio Paradise's Mellow mix played but isn't lofi (eclectic
+// adult-alt, vocals everywhere) — swapped out when flagged as "sounds like
+// songs". Now "Lofi 24/7" (fastcast4u proxy, MP3): verified over HTTPS with
+// browser-like Origin/Referer headers, streaming actual lofi beats
+// (StreamTitle: YODAKA — Sunday Town).
+const LOFI_STREAM_URL = "https://usa9.fastcast4u.com/proxy/jamz?mp=/1"
 let lastLofiErrorAt = 0
 
 // Reports a failed stream (at most once every 30s) and drops the element so
@@ -75,7 +78,7 @@ interface YTPlayer {
   pauseVideo(): void
   setVolume(volume: number): void // 0–100
   loadVideoById(id: string): void
-  loadPlaylist(options: { list: string; listType: "playlist" }): void
+  loadPlaylist(options: { list: string; listType: "playlist"; index?: number }): void
   // Now-playing card support
   getPlayerState(): number // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
   getCurrentTime(): number // seconds
@@ -282,8 +285,10 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
       events: {
         onStateChange: ({ data }) => {
           // A track actually playing ends the error-skip lap (see onError).
-          if (data === 1) ytErrorSkipOrigin = null
-          else if (data === 0) ytHandleEnded()
+          if (data === 1) {
+            ytErrorSkipOrigin = null
+            ytSkipRadioSeed()
+          } else if (data === 0) ytHandleEnded()
         },
         onReady: ({ target }) => {
           ytPlayerReady = true
@@ -539,11 +544,34 @@ export function playYouTubeUrl(url: string): boolean {
   return true
 }
 
+// The radio mix's entry #1 is the seed video itself, and the embed only gets
+// a truncated slice of the mix that wraps around on nextVideo() — both land
+// back on the seed song, which read as "Next replays my song". When the mix
+// starts (or wraps) onto the seed, hop past it. The cooldown keeps a
+// degenerate seed-only mix from spinning nextVideo() in a tight loop.
+let ytRadioSeedId: string | null = null
+let ytSeedSkipAt = 0
+function ytSkipRadioSeed(): void {
+  if (!ytRadioActive || !ytRadioSeedId || !ytPlayer || !ytPlayerReady) return
+  let playing: string | null = null
+  try {
+    playing = ytPlayer.getVideoData()?.video_id || null
+  } catch {
+    return
+  }
+  if (playing !== ytRadioSeedId) return
+  const now = Date.now()
+  if (now - ytSeedSkipAt < 10_000) return
+  ytSeedSkipAt = now
+  ytPlayer.nextVideo()
+}
+
 /**
  * Start the auto-generated radio mix seeded from the currently loaded video
  * (what YouTube's own autoplay rides). The player loads it as a playlist, so
- * nextVideo() then walks the mix. Returns false when there is no ready
- * player or nothing loaded to seed from.
+ * nextVideo() then walks the mix. Starts past the seed (index 1) and
+ * ytSkipRadioSeed covers the wrap-around. Returns false when there is no
+ * ready player or nothing loaded to seed from.
  */
 export function startYouTubeRadio(): boolean {
   if (!ytPlayer || !ytPlayerReady) return false
@@ -555,12 +583,15 @@ export function startYouTubeRadio(): boolean {
   }
   if (!videoId) return false
   try {
-    // Like loadVideoById, loadPlaylist starts playback on its own
-    ytPlayer.loadPlaylist({ list: youTubeRadioListId(videoId), listType: "playlist" })
+    // Like loadVideoById, loadPlaylist starts playback on its own. index: 1
+    // skips the mix's first entry — the seed video itself, which would read
+    // as "Next replayed my song".
+    ytPlayer.loadPlaylist({ list: youTubeRadioListId(videoId), listType: "playlist", index: 1 })
   } catch {
     return false
   }
   ytRadioActive = true
+  ytRadioSeedId = videoId
   ytOverrideUrl = null
   ytPlayWanted = true
   ytUserPaused = false
