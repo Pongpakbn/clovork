@@ -92,7 +92,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   )
 
   // Refs
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const startTimeRef = useRef<number>(recovered?.isRunning ? recovered.startTime : 0)
   const baseTimeRef = useRef<number>(recovered?.isRunning ? recovered.baseTimeRemaining : 0)
   const completingRef = useRef(false)
@@ -123,9 +123,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   }
 
   const clearTimer = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current)
-      intervalRef.current = null
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
     }
   }, [])
 
@@ -241,19 +241,30 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
 
   // Timer tick — subscribed once per run; remaining time is always derived
   // from Date.now() against the run's start/base refs, never accumulated.
+  // A self-correcting setTimeout chain, NOT setInterval: interval ticks drift
+  // and bunch when the main thread is busy (a late tick is followed by an
+  // early one to hold the average rate), which the flip clock renders as
+  // jittery, uneven flips. Each fire re-aims at the run's next whole-second
+  // boundary so every flip lands on the same beat no matter how late the
+  // previous tick fired.
   useEffect(() => {
     if (isRunning) {
-      intervalRef.current = setInterval(() => {
+      const tick = () => {
         const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
         const nextRemaining = baseTimeRef.current - deltaSeconds
         if (nextRemaining <= 0) {
           clearTimer()
           setTimeRemaining(0)
           handleCompleteRef.current()
-        } else {
-          setTimeRemaining(nextRemaining)
+          return
         }
-      }, 1000)
+        setTimeRemaining(nextRemaining)
+        // elapsed % 1000 ∈ [0, 999] for a positive elapsed, so this delay is
+        // always in (0, 1000] — never zero, never a tight loop.
+        const elapsed = Date.now() - startTimeRef.current
+        timeoutRef.current = setTimeout(tick, 1000 - (elapsed % 1000))
+      }
+      tick()
     } else {
       clearTimer()
       startTimeRef.current = 0

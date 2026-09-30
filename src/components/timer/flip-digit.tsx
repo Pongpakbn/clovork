@@ -54,6 +54,11 @@ export function FlipDigit({ value, theme }: FlipDigitProps) {
   const [from, setFrom] = useState(value)
   const [to, setTo] = useState(value)
   const [animating, setAnimating] = useState(false)
+  // Bumped on every animation start. The flaps are keyed on it so a value
+  // that lands while a flip is still running REMOUNTS them — an unchanged
+  // inline animation string would leave the finished keyframes frozen and
+  // the digit would pop with no flip at all.
+  const [epoch, setEpoch] = useState(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const bg = theme?.digitBg ?? "#151020"
@@ -76,6 +81,7 @@ export function FlipDigit({ value, theme }: FlipDigitProps) {
     setFrom(prev)
     setTo(value)
     setAnimating(true)
+    setEpoch(e => e + 1)
 
     timerRef.current = setTimeout(() => {
       setFrom(value)
@@ -120,7 +126,7 @@ export function FlipDigit({ value, theme }: FlipDigitProps) {
 
       {/* Upper flap — old top folds down toward viewer */}
       {animating && (
-        <div style={{
+        <div key={`top-${epoch}`} style={{
           position: "absolute",
           left: 0, right: 0,
           top: 0,
@@ -130,6 +136,7 @@ export function FlipDigit({ value, theme }: FlipDigitProps) {
           borderRadius: `${rad} ${rad} 0 0`,
           transformOrigin: "bottom center",
           backfaceVisibility: "hidden",
+          willChange: "transform",
           animation: `flip-top ${HALF_DUR}ms ease-in forwards`,
           zIndex: 3,
         }}>
@@ -139,7 +146,7 @@ export function FlipDigit({ value, theme }: FlipDigitProps) {
 
       {/* Lower flap — new bottom unfolds into place */}
       {animating && (
-        <div style={{
+        <div key={`bottom-${epoch}`} style={{
           position: "absolute",
           left: 0, right: 0,
           bottom: 0,
@@ -150,6 +157,7 @@ export function FlipDigit({ value, theme }: FlipDigitProps) {
           transformOrigin: "top center",
           transform: "rotateX(90deg)",
           backfaceVisibility: "hidden",
+          willChange: "transform",
           animation: `flip-bottom ${HALF_DUR}ms ease-out ${HALF_DUR}ms forwards`,
           zIndex: 3,
         }}>
