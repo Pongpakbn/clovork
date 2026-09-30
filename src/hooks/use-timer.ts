@@ -54,6 +54,10 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const [recovered] = useState<PersistedTimerState | null>(() => loadTimerState())
   const [initialCompletedSessions] = useState(() => loadCompletedSessions())
   const completedSessionsRef = useRef(initialCompletedSessions)
+  // Mirror of the ref for render-path consumers — the break card picks its
+  // short/long idea list from the upcoming break, and a ref can't be read in
+  // render. Updated wherever the ref moves.
+  const [completedSessions, setCompletedSessions] = useState(initialCompletedSessions)
 
   // Did the persisted run finish while the app was closed? Derive it up front
   // so the initial state already reflects the completed session — the effect
@@ -163,6 +167,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
       completedSessionsRef.current += 1
       saveCompletedSessions(completedSessionsRef.current)
+      setCompletedSessions(completedSessionsRef.current)
       toast.success(`Work session complete! (${duration} min)`)
 
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
@@ -221,6 +226,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
       completedSessionsRef.current += 1
       saveCompletedSessions(completedSessionsRef.current)
+      setCompletedSessions(completedSessionsRef.current)
       toast.success("Your session completed while you were away!")
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
         sendNotification("Work session complete!", "Great job! Time for a break.")
@@ -370,6 +376,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
     // Cadence decisions must use today's count, not one carried past midnight
     completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
+    setCompletedSessions(completedSessionsRef.current)
     const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
     setModeState(nextMode)
     setTimeRemaining(getDuration(nextMode))
@@ -390,5 +397,6 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   return {
     timeRemaining, mode, setMode,
     isRunning, start, pause, reset, skip, stop,
+    completedSessions,
   }
 }

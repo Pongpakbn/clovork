@@ -21,7 +21,12 @@ import { useTabTitle } from "@/hooks/use-tab-title"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
 import { useFullscreen } from "@/hooks/use-fullscreen"
 import { useIdleReminder } from "@/hooks/use-idle-reminder"
+import { getNextMode } from "@/lib/timer-persistence"
 import type { TimerThemeType } from "@/lib/themes"
+
+// The break card already rides the tail of the work session (see its render
+// gate) — this is how long before the alarm it appears.
+const WIND_DOWN_SECONDS = 180
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
@@ -40,6 +45,7 @@ export function TimerDashboard() {
     timeRemaining, mode, setMode,
     isRunning,
     start, pause, reset, skip, stop,
+    completedSessions,
   } = useTimer({
     onBreakComplete: () => {
       if (settings?.autoBreathingAfterBreak && !breathingOpen) {
@@ -55,6 +61,15 @@ export function TimerDashboard() {
   , [mode, settings?.workDuration, settings?.shortBreakDuration, settings?.longBreakDuration])
 
   useTabTitle(timeRemaining, totalTime, mode, isRunning)
+
+  // Which break follows the current work session — the break card shows that
+  // list during the wind-down so the suggestion survives the work→break flip
+  // without remounting (a remount re-rolls to a different idea mid-read).
+  const upcomingBreak = getNextMode(
+    "work",
+    completedSessions + 1,
+    settings?.sessionsBeforeLongBreak ?? 4,
+  )
 
   const { isFullscreen, toggleFullscreen, isSupported: fullscreenSupported, isFullscreenIdle } = useFullscreen()
 
@@ -99,9 +114,9 @@ export function TimerDashboard() {
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
-      {!focusMode && mode !== "work" && (
+      {!focusMode && (mode !== "work" || (isRunning && timeRemaining <= WIND_DOWN_SECONDS)) && (
         <div className="hidden md:block fixed top-8 right-8 z-30">
-          <BreakSuggestions mode={mode as "short_break" | "long_break"} />
+          <BreakSuggestions mode={(mode === "work" ? upcomingBreak : mode) as "short_break" | "long_break"} />
         </div>
       )}
 
