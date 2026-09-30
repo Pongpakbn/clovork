@@ -1,5 +1,5 @@
 // Bump this version with each deploy to invalidate cached assets
-const CACHE_VERSION = "v6"
+const CACHE_VERSION = "v7"
 const CACHE_NAME = `clovork-${CACHE_VERSION}`
 
 const STATIC_ASSETS = [

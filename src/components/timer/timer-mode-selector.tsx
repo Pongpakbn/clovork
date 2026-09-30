@@ -1,5 +1,6 @@
 "use client"
 
+import { memo } from "react"
 import { Button } from "@/components/ui/button"
 
 interface TimerModeSelectorProps {
@@ -16,7 +17,9 @@ const MODES = [
   { key: "long_break" as const, label: "Long", durationKey: "longBreakDuration" as const },
 ]
 
-export function TimerModeSelector({
+// Memoized: props are stable across the timer's per-second re-renders, so the
+// selector only re-renders when the mode or durations actually change.
+export const TimerModeSelector = memo(function TimerModeSelector({
   mode,
   workDuration,
   shortBreakDuration,
@@ -43,4 +46,4 @@ export function TimerModeSelector({
       })}
     </div>
   )
-}
+})

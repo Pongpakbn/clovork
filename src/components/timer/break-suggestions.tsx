@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { memo, useState, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { RefreshCw, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -54,7 +54,9 @@ interface BreakSuggestionsProps {
   mode: BreakType
 }
 
-export function BreakSuggestions({ mode }: BreakSuggestionsProps) {
+// Memoized: `mode` is the only prop, stable across the timer's per-second
+// re-renders during the wind-down.
+export const BreakSuggestions = memo(function BreakSuggestions({ mode }: BreakSuggestionsProps) {
   const list = mode === "long_break" ? LONG_BREAK_SUGGESTIONS : SHORT_BREAK_SUGGESTIONS
   const [index, setIndex] = useState(() => Math.floor(Math.random() * list.length))
   const [visible, setVisible] = useState(true)
@@ -154,4 +156,4 @@ export function BreakSuggestions({ mode }: BreakSuggestionsProps) {
       )}
     </AnimatePresence>
   )
-}
+})

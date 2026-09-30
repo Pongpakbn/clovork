@@ -1,5 +1,6 @@
 "use client"
 
+import { memo } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Maximize2,
@@ -34,7 +35,9 @@ interface ControlDockProps {
  * confused with TimerControls — the Start/Pause/Reset/Skip set inside the
  * timer itself.
  */
-export function ControlDock({
+// Memoized: a heavy subtree (settings sections, popovers) that never depends
+// on the per-second tick — all props are stable while the timer runs.
+export const ControlDock = memo(function ControlDock({
   isFullscreen,
   fullscreenSupported,
   toggleFullscreen,
@@ -107,4 +110,4 @@ export function ControlDock({
       </div>
     </div>
   )
-}
+})

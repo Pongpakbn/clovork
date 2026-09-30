@@ -1,5 +1,6 @@
 "use client"
 
+import { memo } from "react"
 import { Button } from "@/components/ui/button"
 import { Play, Pause, RotateCcw, SkipForward } from "lucide-react"
 
@@ -11,7 +12,10 @@ interface TimerControlsProps {
   onSkip: () => void
 }
 
-export function TimerControls({
+// Memoized: every callback comes from useTimer with a stable identity (the
+// remainder is snapshotted through a ref there), so the per-second tick
+// doesn't re-render these buttons.
+export const TimerControls = memo(function TimerControls({
   isRunning,
   onStart,
   onPause,
@@ -59,4 +63,4 @@ export function TimerControls({
       </Button>
     </div>
   )
-}
+})

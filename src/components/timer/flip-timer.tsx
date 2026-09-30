@@ -1,5 +1,6 @@
 "use client"
 
+import { useMemo } from "react"
 import { cn, splitClock } from "@/lib/utils"
 import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
 import { FlipDigit } from "./flip-digit"
@@ -32,7 +33,9 @@ export function FlipTimer({
   const sec1 = Number(displaySeconds[0])
   const sec2 = Number(displaySeconds[1])
 
-  const theme = getTimerTheme(timerTheme)
+  // Stable identity for the memoized FlipDigit children — getTimerTheme
+  // returns a fresh object per call, which would defeat their memoization.
+  const theme = useMemo(() => getTimerTheme(timerTheme), [timerTheme])
 
   return (
     <div className="flex flex-col items-center gap-6">

@@ -44,13 +44,15 @@ export function TimerProgress({ timeRemaining, totalTime, isRunning, mascot, cus
         )}
       </div>
       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+        {/* scaleX, not width: animating width runs layout every frame for
+            300ms each tick, right when the flip clock needs the main thread. */}
         <div
           className={cn(
-            "h-full rounded-full transition-all duration-300 ease-linear",
+            "h-full w-full origin-left rounded-full transition-transform duration-300 ease-linear",
             isNearEnd && "animate-pulse"
           )}
           style={{
-            width: `${Math.min(progress, 100)}%`,
+            transform: `scaleX(${Math.min(progress, 100) / 100})`,
             backgroundColor: theme.progress,
           }}
         />

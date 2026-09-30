@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
 import type { ThemeColors } from "@/lib/themes"
 
 interface FlipDigitProps {
@@ -49,7 +49,10 @@ function DigitCell({ digit, isTop, color, halfH, fullH, style }: DigitCellProps)
   )
 }
 
-export function FlipDigit({ value, theme }: FlipDigitProps) {
+// Memoized: the timer re-renders every second, but only the digit whose
+// value changed should re-render (and remount its flaps) — the other three
+// skip entirely.
+export const FlipDigit = memo(function FlipDigit({ value, theme }: FlipDigitProps) {
   const prevRef = useRef(value)
   const [from, setFrom] = useState(value)
   const [to, setTo] = useState(value)
@@ -178,4 +181,4 @@ export function FlipDigit({ value, theme }: FlipDigitProps) {
       />
     </div>
   )
-}
+})

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, Reorder, useDragControls, useMotionValue } from "framer-motion"
 import { ChevronDown, GripVertical, Music, Pause, Play, Plus, SkipForward, X } from "lucide-react"
 import Image from "next/image"
@@ -171,7 +171,10 @@ function useMinWidth(px: number): boolean {
  * or the saved link isn't a playable YouTube URL; a skeleton renders until
  * the player reports state.
  */
-export function NowPlayingCard({ muted }: { muted: boolean }) {
+// Memoized: `muted` is the only prop from the dashboard. The card has its
+// own 500ms player poll, but the timer's per-second re-render must not add a
+// second, full re-render of this subtree on top.
+export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: boolean }) {
   const s = useSettings()
   const linkRef = parseYouTubeUrl(s.youtubeUrl ?? "")
   const wide = useMinWidth(1024)
@@ -564,4 +567,4 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
       )}
     </AnimatePresence>
   )
-}
+})

@@ -95,6 +95,12 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const startTimeRef = useRef<number>(recovered?.isRunning ? recovered.startTime : 0)
   const baseTimeRef = useRef<number>(recovered?.isRunning ? recovered.baseTimeRemaining : 0)
+  // Latest remainder for the start/pause snapshots. Keeping timeRemaining
+  // OUT of their deps gives those callbacks stable identities across ticks,
+  // so the dashboard's callback chain (handleStart → TimerControls, keyboard
+  // shortcuts) and the memoized controls/dock don't re-render every second.
+  const latestRemainingRef = useRef(timeRemaining)
+  useEffect(() => { latestRemainingRef.current = timeRemaining })
   const completingRef = useRef(false)
   const startRef = useRef<() => void>(undefined)
   const autoStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -360,22 +366,23 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
 
     // Seed the run's reference points from the current remainder so the tick
     // and crash recovery both resume this session instead of restarting it.
+    const remaining = latestRemainingRef.current
     startTimeRef.current = Date.now()
-    baseTimeRef.current = timeRemaining
+    baseTimeRef.current = remaining
     setIsRunning(true)
     saveTimerState({
-      mode, isRunning: true, startTime: startTimeRef.current, baseTimeRemaining: timeRemaining,
+      mode, isRunning: true, startTime: startTimeRef.current, baseTimeRemaining: remaining,
     })
-  }, [isRunning, mode, timeRemaining])
+  }, [isRunning, mode])
 
   useEffect(() => { startRef.current = start }, [start])
 
   const pause = useCallback(() => {
     setIsRunning(false)
     saveTimerState({
-      mode, isRunning: false, startTime: 0, baseTimeRemaining: timeRemaining,
+      mode, isRunning: false, startTime: 0, baseTimeRemaining: latestRemainingRef.current,
     })
-  }, [mode, timeRemaining])
+  }, [mode])
 
   const reset = useCallback(() => {
     clearAndStop()

@@ -77,6 +77,10 @@ export function TimerDashboard() {
     start()
   }, [start])
 
+  // Stable identity for the memoized ControlDock — an inline arrow would
+  // re-render the whole dock (settings sections included) every second.
+  const handleOpenFocusMode = useCallback(() => setFocusMode(true), [])
+
   // The new mode's duration always comes fresh from settings — never a
   // click-time snapshot, which would go stale when a preset changes it.
   // Clicking the already-active pill is a no-op, not a hidden pause.
@@ -164,7 +168,7 @@ export function TimerDashboard() {
         isInstallable={isInstallable}
         promptInstall={promptInstall}
         notificationsBlocked={notificationsBlocked}
-        onOpenFocusMode={() => setFocusMode(true)}
+        onOpenFocusMode={handleOpenFocusMode}
       />
 
       {/* YouTube now-playing mini card — hides itself when the sound is off */}
