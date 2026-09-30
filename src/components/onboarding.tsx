@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
 import { db, qk } from "@/lib/store"
 import { KEYS } from "@/lib/store/storage"
+import { useModalA11y } from "@/hooks/use-modal-a11y"
 
 export function isOnboarded(): boolean {
   if (typeof window === "undefined") return true
@@ -49,6 +50,9 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
 
   const qc = useQueryClient()
+  // Focus trap + initial focus + restore-on-close for the modal below (the
+  // ref attaches to whichever step's dialog div currently renders).
+  const dialogRef = useModalA11y(true)
 
   // Permission alone doesn't fire anything — the setting must be on too
   // (it defaults to opt-in). Called when permission is (already) granted.
@@ -69,7 +73,12 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   if (isFinished) return null
 
   const handleFinish = () => {
-    localStorage.setItem(KEYS.onboarded, "true")
+    // Best-effort: with storage blocked (private mode, "block all cookies")
+    // this throws — swallow it so onComplete always runs, or the user would be
+    // trapped behind onboarding on every reload.
+    try {
+      localStorage.setItem(KEYS.onboarded, "true")
+    } catch {}
     onComplete()
   }
 
@@ -77,7 +86,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   if (isPresetStep) {
     return (
       <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" tabIndex={-1} className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center outline-none">
           <div>
             <h2 id="onboarding-title" className="text-2xl font-bold">Choose your rhythm</h2>
             <p className="text-muted-foreground mt-2">Pick a timer preset or customize later in Settings</p>
@@ -133,7 +142,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" tabIndex={-1} className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center outline-none">
         {/* Progress dots */}
         <div className="flex justify-center gap-2">
           {steps.map((_, i) => (

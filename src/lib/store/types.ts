@@ -22,6 +22,13 @@ export const settingsSchema = z.object({
   timerTheme: z.enum(TIMER_THEME_IDS).catch(DEFAULT_SETTINGS.timerTheme),
   lofiEnabled: z.boolean().catch(DEFAULT_SETTINGS.lofiEnabled),
   lofiVolume: volume(DEFAULT_SETTINGS.lofiVolume),
+  youtubeEnabled: z.boolean().catch(DEFAULT_SETTINGS.youtubeEnabled),
+  youtubeVolume: volume(DEFAULT_SETTINGS.youtubeVolume),
+  youtubeUrl: z.string().catch(""),
+  // Extra links the now-playing card's "next" button walks (cyclically) —
+  // each entry is validated where it's used (parseYouTubeUrl), and the cap
+  // keeps a corrupt storage blob from bloating the settings.
+  youtubeQueue: z.array(z.string()).max(50).catch([]),
   rainEnabled: z.boolean().catch(DEFAULT_SETTINGS.rainEnabled),
   rainVolume: volume(DEFAULT_SETTINGS.rainVolume),
   cafeEnabled: z.boolean().catch(DEFAULT_SETTINGS.cafeEnabled),

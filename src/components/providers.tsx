@@ -2,13 +2,26 @@
 
 import { useEffect, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { migratePoromodoKeys, extractEmbeddedCustomBackground } from "@/lib/migrate-storage"
+import { MotionConfig } from "framer-motion"
+import { toast } from "sonner"
+import { runBootMigrations } from "@/lib/migrate-storage"
+import { KEY_PREFIX } from "@/lib/store/storage"
+import { qk } from "@/lib/store"
+
+// One-time migrations MUST run before the first storage read of the session.
+// Module scope (not an effect): child components mount — and their useQuery /
+// useState initializers read localStorage — before any parent effect fires,
+// and the settings query pins its first read with staleTime: Infinity, so an
+// effect-time migration would leave migrated users on defaults all session.
+// Guarded for SSR; a throwing migration is caught inside (never crashes boot).
+if (typeof window !== "undefined") {
+  runBootMigrations()
+}
 
 /**
  * Root client providers. Now that the app is browser-only (no server backend),
  * this sets up the React Query client that backs the localStorage data layer in
- * `@/lib/store`, plus one-time migration + service-worker registration and OS
- * dark-mode syncing.
+ * `@/lib/store`, plus service-worker registration and OS dark-mode syncing.
  */
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -17,6 +30,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 5 * 1000,
+            // queryFns here read localStorage synchronously — they can't fail
+            // transiently, so retrying and refetching on reconnect only adds
+            // noise (per-query config in @/lib/store/hooks.ts is stricter).
+            retry: false,
+            refetchOnReconnect: false,
             refetchOnWindowFocus: false,
           },
         },
@@ -24,17 +42,47 @@ export function Providers({ children }: { children: React.ReactNode }) {
   )
 
   useEffect(() => {
-    // One-time migrations: rename old poromodo_* keys, and move an embedded
-    // data-URL background out of the settings blob into its own key.
-    migratePoromodoKeys()
-    extractEmbeddedCustomBackground()
-
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch((err) => {
-        console.warn("[SW] Registration failed:", err)
-      })
+      // updateViaCache: 'none' — the HTTP cache must never serve a stale
+      // sw.js, or a deploy with a bumped CACHE_VERSION reaches users late
+      // (the browser may keep the old worker for up to 24h otherwise).
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .then((registration) => {
+          // Surface a new deploy instead of silently swapping the worker
+          // under a live page (sw.js calls skipWaiting immediately).
+          registration.addEventListener("updatefound", () => {
+            const worker = registration.installing
+            worker?.addEventListener("statechange", () => {
+              if (worker.state === "activated" && navigator.serviceWorker.controller) {
+                toast("A new version is available", {
+                  description: "Reload to pick up the latest changes.",
+                  action: { label: "Reload", onClick: () => window.location.reload() },
+                  duration: Infinity,
+                })
+              }
+            })
+          })
+        })
+        .catch((err) => {
+          console.warn("[SW] Registration failed:", err)
+        })
     }
   }, [])
+
+  // Cross-tab sync: a `storage` event fires only in tabs OTHER than the
+  // writer, so this can't loop. The settings query pins its first read
+  // (staleTime: Infinity) and writes invalidate only the writing tab — without
+  // this, tab B never sees tab A's changes.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key?.startsWith(KEY_PREFIX)) {
+        queryClient.invalidateQueries({ queryKey: qk.settings })
+      }
+    }
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [queryClient])
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)")
@@ -50,5 +98,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", handler)
   }, [])
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  return (
+    <QueryClientProvider client={queryClient}>
+      {/* Every framer-motion animation in the app respects the OS
+          reduced-motion setting (the CSS side lives in globals.css). */}
+      <MotionConfig reducedMotion="user">
+        {children}
+      </MotionConfig>
+    </QueryClientProvider>
+  )
 }

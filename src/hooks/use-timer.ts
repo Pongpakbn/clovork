@@ -8,14 +8,17 @@ import {
   type TimerMode,
   type PersistedTimerState,
   loadCompletedSessions,
+  maybeRolloverCompletedSessions,
   saveCompletedSessions,
   saveTimerState,
   clearTimerState,
   loadTimerState,
+  parseTimerState,
   computeRecoveredTime,
   getNextMode,
 } from "@/lib/timer-persistence"
 import { sendNotification, requestNotificationPermission } from "@/lib/timer-notifications"
+import { KEYS } from "@/lib/store/storage"
 
 export type { TimerMode } from "@/lib/timer-persistence"
 
@@ -66,7 +69,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     : null
 
   // Core state
-  const [mode, setMode] = useState<TimerMode>(
+  const [mode, setModeState] = useState<TimerMode>(
     completedWhileAway ? awayNextMode! : (recovered?.mode ?? "work")
   )
   const [timeRemaining, setTimeRemaining] = useState(() => {
@@ -155,6 +158,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
 
     if (mode === "work") {
+      // A tab left open across midnight must not stamp yesterday's count
+      // onto today's key — roll over before reading/incrementing.
+      completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
       completedSessionsRef.current += 1
       saveCompletedSessions(completedSessionsRef.current)
       toast.success(`Work session complete! (${duration} min)`)
@@ -165,14 +171,14 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       }
 
       const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
-      setMode(nextMode)
+      setModeState(nextMode)
       setTimeRemaining(getDurationFromSettings(nextMode, settings))
     } else {
       toast.success(`Break complete! Time to work.`)
       if (notificationsEnabled && settings?.notifyBreakComplete !== false) {
         sendNotification("Break complete!", "Time to focus again!")
       }
-      setMode("work")
+      setModeState("work")
       setTimeRemaining(getDurationFromSettings("work", settings))
       onBreakComplete?.()
     }
@@ -212,6 +218,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     baseTimeRef.current = 0
     const notificationsEnabled = settings?.notificationsEnabled ?? false
     if (recovered?.mode === "work") {
+      completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
       completedSessionsRef.current += 1
       saveCompletedSessions(completedSessionsRef.current)
       toast.success("Your session completed while you were away!")
@@ -268,21 +275,61 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     return () => document.removeEventListener("visibilitychange", handleVisibility)
   }, [isRunning, clearTimer])
 
-  // Tab close persistence
+  // Tab close / hide persistence. beforeunload alone is not enough — iOS
+  // Safari and modern mobile Chrome ignore it — so the same snapshot is also
+  // written on visibilitychange→hidden and pagehide, the reliable signals.
   useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (isRunning) {
-        saveTimerState({
-          mode,
-          isRunning: true,
-          startTime: startTimeRef.current,
-          baseTimeRemaining: baseTimeRef.current,
-        })
+    const saveSnapshot = () => {
+      if (!isRunning) return
+      saveTimerState({
+        mode,
+        isRunning: true,
+        startTime: startTimeRef.current,
+        baseTimeRemaining: baseTimeRef.current,
+      })
+    }
+    window.addEventListener("beforeunload", saveSnapshot)
+    window.addEventListener("pagehide", saveSnapshot)
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") saveSnapshot()
+    }
+    document.addEventListener("visibilitychange", handleVisibility)
+    return () => {
+      window.removeEventListener("beforeunload", saveSnapshot)
+      window.removeEventListener("pagehide", saveSnapshot)
+      document.removeEventListener("visibilitychange", handleVisibility)
+    }
+  }, [isRunning, mode])
+
+  // Cross-tab sync: another tab wrote the timer state. Storage events fire
+  // only in tabs OTHER than the writer, so adopting here can't loop — last
+  // writer wins, which matches a single user with two windows open.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEYS.timerState) return
+      const incoming = parseTimerState(e.newValue)
+      if (!incoming) return // cleared elsewhere (reset/completed) — nothing to adopt
+      if (autoStartTimerRef.current) {
+        clearTimeout(autoStartTimerRef.current)
+        autoStartTimerRef.current = null
+      }
+      completingRef.current = false
+      clearTimer()
+      setModeState(incoming.mode)
+      setIsRunning(incoming.isRunning)
+      if (incoming.isRunning) {
+        startTimeRef.current = incoming.startTime
+        baseTimeRef.current = incoming.baseTimeRemaining
+        setTimeRemaining(computeRecoveredTime(incoming))
+      } else {
+        startTimeRef.current = 0
+        baseTimeRef.current = incoming.baseTimeRemaining
+        setTimeRemaining(incoming.baseTimeRemaining)
       }
     }
-    window.addEventListener("beforeunload", handleBeforeUnload)
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
-  }, [isRunning, mode])
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [clearTimer])
 
   // Clear any pending auto-start if the component unmounts
   useEffect(() => () => {
@@ -321,14 +368,24 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const skip = useCallback(() => {
     clearAndStop()
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
+    // Cadence decisions must use today's count, not one carried past midnight
+    completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
     const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
-    setMode(nextMode)
+    setModeState(nextMode)
     setTimeRemaining(getDuration(nextMode))
   }, [clearAndStop, mode, settings, getDuration])
 
   const stop = useCallback(() => {
     clearAndStop()
   }, [clearAndStop])
+
+  // Public setMode always ends a live run first — switching mode through the
+  // raw setState would leave the interval ticking against a stale startTimeRef.
+  // Internal transitions (completion, skip, adoption) use setModeState.
+  const setMode = useCallback((nextMode: TimerMode) => {
+    if (isRunning) clearAndStop()
+    setModeState(nextMode)
+  }, [isRunning, clearAndStop])
 
   return {
     timeRemaining, mode, setMode,

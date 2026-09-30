@@ -22,6 +22,10 @@ export function getSettings(): Settings {
  * Merge a patch over the stored settings, normalize the result, and persist.
  * Throws when the write fails (e.g. storage quota) so callers can surface it.
  *
+ * Write order matters: the small settings blob goes first (if it fails,
+ * nothing was written); the large background key goes after, and its failure
+ * reverts the blob so the two keys never disagree.
+ *
  * A data-URL `customBackgroundUrl` in the patch is diverted to the dedicated
  * background key — the settings blob itself only ever holds plain URLs, so
  * routine settings writes stay small. Saving any other URL clears the
@@ -29,13 +33,6 @@ export function getSettings(): Settings {
  */
 export function updateSettings(patch: Partial<Settings>): Settings {
   const { customBackgroundUrl, ...rest } = patch
-  if (customBackgroundUrl !== undefined) {
-    if (customBackgroundUrl.startsWith("data:")) {
-      setCustomBackgroundData(customBackgroundUrl)
-    } else {
-      clearCustomBackgroundData()
-    }
-  }
 
   const stored = loadJSON(KEYS.settings, settingsSchema, settingsSchema.parse({}))
   const urlForBlob =
@@ -47,5 +44,21 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   if (!saveJSON(KEYS.settings, next)) {
     throw new Error("Couldn't save settings — browser storage is full or unavailable.")
   }
+
+  if (customBackgroundUrl !== undefined) {
+    try {
+      if (customBackgroundUrl.startsWith("data:")) {
+        setCustomBackgroundData(customBackgroundUrl)
+      } else {
+        clearCustomBackgroundData()
+      }
+    } catch (e) {
+      // Roll the blob back so it doesn't reference a background that was
+      // never saved (getSettings merges the stored key over the blob's URL).
+      saveJSON(KEYS.settings, stored)
+      throw e
+    }
+  }
+
   return getSettings()
 }

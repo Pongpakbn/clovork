@@ -1,5 +1,5 @@
 // Bump this version with each deploy to invalidate cached assets
-const CACHE_VERSION = "v5"
+const CACHE_VERSION = "v6"
 const CACHE_NAME = `clovork-${CACHE_VERSION}`
 
 const STATIC_ASSETS = [
@@ -11,29 +11,35 @@ const STATIC_ASSETS = [
 // Install: cache static shell (tolerate individual failures)
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(
-        STATIC_ASSETS.map((url) =>
-          cache.add(url).catch(() => {})
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(
+          STATIC_ASSETS.map((url) =>
+            cache.add(url).catch(() => {})
+          )
         )
       )
-    )
+      // skipWaiting must settle inside waitUntil, or the worker can be
+      // terminated before precaching finishes
+      .then(() => self.skipWaiting())
   )
-  self.skipWaiting()
 })
 
 // Activate: clean old caches
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   )
-  self.clients.claim()
 })
 
 // Fetch: network-first, fall back to cache
@@ -42,21 +48,28 @@ self.addEventListener("fetch", (event) => {
 
   // Skip non-GET and cross-origin requests
   if (request.method !== "GET") return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin) return
 
-  // Skip API and auth requests — always hit network
-  if (request.url.includes("/api/") || request.url.includes("/trpc")) return
+  // Skip API requests — always hit network
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/trpc")) return
 
   event.respondWith(
     fetch(request)
       .then((response) => {
         // Cache successful responses for static assets
-        if (response.ok && (
-          request.url.includes("/_next/static/") ||
-          request.url.includes("/clovork") ||
-          request.url.includes("/manifest")
-        )) {
+        if (
+          response.ok &&
+          (url.pathname.startsWith("/_next/static/") ||
+            url.pathname.startsWith("/clovork") ||
+            url.pathname.startsWith("/manifest"))
+        ) {
+          // The write must be inside waitUntil — the response is returned
+          // immediately and the worker can be killed before the put lands
           const clone = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone))
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone))
+          )
         }
         return response
       })

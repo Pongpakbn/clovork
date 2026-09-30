@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
+import { useReducedMotion } from "framer-motion"
 import { isVideoUrl, isGifUrl, resolveMediaUrl } from "@/lib/media-url"
 
 export interface BackgroundOption {
@@ -102,11 +103,30 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   const loadedUrl = mediaUrl ?? null
   const [prevLoadedUrl, setPrevLoadedUrl] = useState<string | null>(null)
   const [prevUrl, setPrevUrl] = useState<string | null>(null)
+  // Crossfade: CSS transitions don't run on mount, so a layer rendered
+  // directly at its target opacity pops in. Mount at 0 instead, then bump to
+  // the target after a double requestAnimationFrame (one frame past paint) —
+  // the old layer fades out while the new one fades in.
+  const [enteredUrl, setEnteredUrl] = useState<string | null>(null)
+  const reduceMotion = useReducedMotion() ?? false
 
   if (loadedUrl !== prevLoadedUrl) {
     setPrevUrl(prevLoadedUrl)
     setPrevLoadedUrl(loadedUrl)
+    setEnteredUrl(null)
   }
+
+  useEffect(() => {
+    if (!loadedUrl || enteredUrl === loadedUrl) return
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setEnteredUrl(loadedUrl))
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+    }
+  }, [loadedUrl, enteredUrl])
 
   if (isNone || !mediaUrl) return null
 
@@ -117,7 +137,7 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
       return (
         <video
           key={url}
-          autoPlay
+          autoPlay={!reduceMotion}
           muted
           loop
           playsInline
@@ -158,7 +178,7 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   return (
     <div className={`absolute inset-0 ${className ?? ""}`}>
       {prevUrl && prevUrl !== loadedUrl && renderLayer(prevUrl, 0)}
-      {loadedUrl && renderLayer(loadedUrl, targetOpacity)}
+      {loadedUrl && renderLayer(loadedUrl, enteredUrl === loadedUrl ? targetOpacity : 0)}
       <div className="absolute inset-0 bg-black/30" />
     </div>
   )

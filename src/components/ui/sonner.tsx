@@ -9,7 +9,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme="system"
       className="toaster group"
-      position="bottom-right"
+      // top-right: bottom-right sits on top of the fixed ControlDock, hiding
+      // the fullscreen/install buttons exactly when a toast appears
+      position="top-right"
       toastOptions={{
         classNames: {
           toast:

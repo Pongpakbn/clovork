@@ -1,0 +1,144 @@
+import { describe, it, expect } from "vitest"
+import {
+  nextQueueUrl,
+  parseYouTubeUrl,
+  youTubeRadioListId,
+  youTubeRefKey,
+  youTubeThumbnailUrl,
+} from "@/lib/youtube"
+
+describe("parseYouTubeUrl", () => {
+  it("parses standard watch links", () => {
+    expect(parseYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+    expect(parseYouTubeUrl("https://youtube.com/watch?v=dQw4w9WgXcQ&t=90s")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+    expect(parseYouTubeUrl("https://m.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+    expect(parseYouTubeUrl("https://music.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+  })
+
+  it("parses youtu.be short links", () => {
+    expect(parseYouTubeUrl("https://youtu.be/dQw4w9WgXcQ")).toEqual({ videoId: "dQw4w9WgXcQ" })
+    expect(parseYouTubeUrl("https://youtu.be/dQw4w9WgXcQ?t=30")).toEqual({ videoId: "dQw4w9WgXcQ" })
+  })
+
+  it("parses shorts, live and embed paths", () => {
+    expect(parseYouTubeUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+    expect(parseYouTubeUrl("https://www.youtube.com/live/dQw4w9WgXcQ")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+    expect(parseYouTubeUrl("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+  })
+
+  it("parses playlist links and strips auto-generated mixes", () => {
+    expect(parseYouTubeUrl("https://www.youtube.com/playlist?list=PL1234567890abcdef")).toEqual({
+      playlistId: "PL1234567890abcdef",
+    })
+    // Radio/mix lists can't be embedded by the IFrame player
+    expect(parseYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+    })
+  })
+
+  it("rejects non-https and non-YouTube URLs", () => {
+    expect(parseYouTubeUrl("http://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBeNull()
+    expect(parseYouTubeUrl("https://evil.com/watch?v=dQw4w9WgXcQ")).toBeNull()
+    expect(parseYouTubeUrl("https://youtube.evil.com/watch?v=dQw4w9WgXcQ")).toBeNull()
+    expect(parseYouTubeUrl("javascript:alert(1)")).toBeNull()
+  })
+
+  it("rejects garbage, empty input, and YouTube pages without a video", () => {
+    expect(parseYouTubeUrl("")).toBeNull()
+    expect(parseYouTubeUrl("   ")).toBeNull()
+    expect(parseYouTubeUrl("not a url")).toBeNull()
+    expect(parseYouTubeUrl("https://www.youtube.com/")).toBeNull()
+    // A v= param that isn't a real video ID shape
+    expect(parseYouTubeUrl("https://www.youtube.com/watch?v=short")).toBeNull()
+  })
+})
+
+describe("youTubeThumbnailUrl", () => {
+  it("builds the mqdefault cover url for a video id", () => {
+    expect(youTubeThumbnailUrl("dQw4w9WgXcQ")).toBe("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg")
+  })
+})
+
+describe("youTubeRefKey", () => {
+  it("prefixes video ids with v: and playlists with p:", () => {
+    expect(youTubeRefKey("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("v:dQw4w9WgXcQ")
+    expect(youTubeRefKey("https://youtu.be/dQw4w9WgXcQ")).toBe("v:dQw4w9WgXcQ")
+    expect(youTubeRefKey("https://www.youtube.com/playlist?list=PL1234567890abcdef")).toBe(
+      "p:PL1234567890abcdef",
+    )
+    // A watch link carrying a playlist resolves to the playlist…
+    expect(youTubeRefKey("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890abcdef")).toBe(
+      "p:PL1234567890abcdef",
+    )
+    // …while a rejected mix list resolves to its video
+    expect(youTubeRefKey("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ")).toBe(
+      "v:dQw4w9WgXcQ",
+    )
+  })
+
+  it("returns null for non-YouTube input", () => {
+    expect(youTubeRefKey("https://evil.com/watch?v=dQw4w9WgXcQ")).toBeNull()
+    expect(youTubeRefKey("")).toBeNull()
+  })
+})
+
+describe("youTubeRadioListId", () => {
+  it("builds the RD mix list id for a seed video", () => {
+    expect(youTubeRadioListId("dQw4w9WgXcQ")).toBe("RDdQw4w9WgXcQ")
+  })
+})
+
+describe("nextQueueUrl", () => {
+  // Fixture ids must be 11 chars — parseYouTubeUrl rejects shorter ones
+  const main = "https://www.youtube.com/watch?v=MAINVIDEO01"
+  const q1 = "https://youtu.be/QUEUEVIDEO1"
+  const q2 = "https://www.youtube.com/watch?v=QUEUEVIDEO2"
+
+  it("returns null for a lone main link already playing", () => {
+    expect(nextQueueUrl(main, [], "v:MAINVIDEO01")).toBeNull()
+  })
+
+  it("returns the main link when the current key is unknown", () => {
+    expect(nextQueueUrl(main, [], "v:SOMETHINGELSE")).toBe(main)
+    expect(nextQueueUrl(main, [], null)).toBe(main)
+  })
+
+  it("returns null when there is nothing playable at all", () => {
+    expect(nextQueueUrl(null, [], null)).toBeNull()
+    expect(nextQueueUrl("https://evil.com/watch?v=x", ["also bad"], null)).toBeNull()
+  })
+
+  it("walks the queue in order from the main link", () => {
+    expect(nextQueueUrl(main, [q1, q2], "v:MAINVIDEO01")).toBe(q1)
+    expect(nextQueueUrl(main, [q1, q2], "v:QUEUEVIDEO1")).toBe(q2)
+  })
+
+  it("wraps from the last queue entry back to the main link", () => {
+    expect(nextQueueUrl(main, [q1, q2], "v:QUEUEVIDEO2")).toBe(main)
+  })
+
+  it("filters invalid queue entries", () => {
+    expect(nextQueueUrl(main, ["https://evil.com/x", q1], "v:MAINVIDEO01")).toBe(q1)
+  })
+
+  it("treats the same video under different URL spellings as one entry", () => {
+    const dupe = "https://youtu.be/MAINVIDEO01"
+    expect(nextQueueUrl(main, [dupe], "v:MAINVIDEO01")).toBeNull()
+    expect(nextQueueUrl(main, [dupe, q1], "v:MAINVIDEO01")).toBe(q1)
+    expect(nextQueueUrl(main, [q1, dupe], "v:QUEUEVIDEO1")).toBe(main)
+  })
+})

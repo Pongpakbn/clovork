@@ -8,6 +8,7 @@ import { TimerProgress } from "./timer-progress"
 import { AnimatedBackground } from "./animated-background"
 import { Button } from "@/components/ui/button"
 import { X, Volume2, VolumeX } from "lucide-react"
+import { useModalA11y } from "@/hooks/use-modal-a11y"
 
 interface FocusModeProps {
   open: boolean
@@ -67,6 +68,10 @@ export function FocusMode({
     if (open) setMessage(pickMessage())
   }
 
+  // Focus trap + initial focus + restore-on-close — aria-modal="true" below
+  // asserts modality that must actually hold for assistive tech.
+  const dialogRef = useModalA11y(open)
+
   useEffect(() => {
     if (!open) return
     const handleKey = (e: KeyboardEvent) => {
@@ -80,10 +85,12 @@ export function FocusMode({
 
   return createPortal(
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Focus mode"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/90 backdrop-blur-3xl"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/90 backdrop-blur-3xl outline-none"
     >
       <div className="absolute inset-0 opacity-40">
         <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
@@ -106,7 +113,7 @@ export function FocusMode({
         isRunning={isRunning}
       />
 
-      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} mascot={mascot} customMascotUrl={customMascotUrl} />
+      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} mascot={mascot} customMascotUrl={customMascotUrl} />
 
       <p className="text-xl font-medium text-muted-foreground">
         {message}

@@ -51,10 +51,13 @@ describe("isUnsupportedShareUrl", () => {
 })
 
 describe("isValidHttpUrl", () => {
-  it("accepts absolute http(s) URLs", () => {
+  it("accepts absolute https URLs", () => {
     expect(isValidHttpUrl("https://example.com/cat.gif")).toBe(true)
-    expect(isValidHttpUrl("http://example.com/video.mp4")).toBe(true)
     expect(isValidHttpUrl("https://media.giphy.com/media/x/giphy.gif")).toBe(true)
+  })
+
+  it("rejects plain http — the UI copy promises https:// and http media is mixed content", () => {
+    expect(isValidHttpUrl("http://example.com/video.mp4")).toBe(false)
   })
 
   it("rejects non-URL text and empty input", () => {

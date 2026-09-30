@@ -14,3 +14,29 @@ Object.defineProperty(globalThis, "localStorage", {
   },
   writable: true,
 })
+
+// jsdom lacks ResizeObserver — Radix primitives (Slider, used by the sound
+// mixer and the now-playing card) instantiate one on mount.
+if (typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+}
+
+// jsdom lacks matchMedia either — the now-playing card's viewport gate queries
+// it on mount. Default to matching (desktop) so existing tests see the card;
+// a narrow-viewport test overrides this with vi.stubGlobal or its own mock.
+if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes("max-width") ? false : true,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+}

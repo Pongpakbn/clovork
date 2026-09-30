@@ -41,6 +41,26 @@ export function loadCompletedSessions(): number {
   }
 }
 
+/**
+ * Live day-rollover for a tab left open across midnight. loadCompletedSessions
+ * only resets at load time, so without this the stale count would be stamped
+ * onto the new day's key on the next save — and getNextMode could award a long
+ * break off sessions that predate today. Cheap; call at every point that reads
+ * or writes the counter. Returns the count current for today.
+ */
+export function maybeRolloverCompletedSessions(count: number): number {
+  if (typeof window === "undefined") return count
+  try {
+    const today = localDay()
+    if (localStorage.getItem(KEYS.lastActiveDay) === today) return count
+    localStorage.setItem(KEYS.lastActiveDay, today)
+    localStorage.setItem(KEYS.completedSessions, "0")
+    return 0
+  } catch {
+    return count
+  }
+}
+
 export function saveCompletedSessions(count: number) {
   if (typeof window === "undefined") return
   try {
@@ -63,20 +83,27 @@ export function clearTimerState() {
   } catch {}
 }
 
+/** Validate a raw persisted-state string without touching storage. */
+export function parseTimerState(raw: string | null): PersistedTimerState | null {
+  if (!raw) return null
+  try {
+    const result = persistedTimerStateSchema.safeParse(JSON.parse(raw))
+    return result.success ? result.data : null
+  } catch {
+    return null
+  }
+}
+
 export function loadTimerState(): PersistedTimerState | null {
   if (typeof window === "undefined") return null
   try {
-    const raw = localStorage.getItem(KEYS.timerState)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    const result = persistedTimerStateSchema.safeParse(parsed)
-    if (!result.success) {
+    const state = parseTimerState(localStorage.getItem(KEYS.timerState))
+    if (!state) {
+      // Unparseable JSON is just as corrupt as a schema violation
       clearTimerState()
-      return null
     }
-    return result.data
+    return state
   } catch {
-    // Unparseable JSON is just as corrupt as a schema violation
     clearTimerState()
     return null
   }

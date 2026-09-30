@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from "@/lib/defaults"
 import { isUnsupportedShareUrl, isValidHttpUrl } from "@/lib/media-url"
 import { db, qk, useSettingsQuery, type Settings } from "@/lib/store"
 
-export type SoundKey = "rain" | "cafe" | "fire" | "lofi"
+export type SoundKey = "rain" | "cafe" | "fire" | "lofi" | "youtube"
 
 type Action =
   | { type: "SYNC"; payload: Settings }
@@ -67,18 +67,34 @@ export function useSettings() {
   }, [persist])
 
   const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  // Values waiting on a debounce timer — the local reducer already shows them,
+  // so they must reach storage even if the component unmounts mid-debounce.
+  const pendingWritesRef = useRef<Map<string, unknown>>(new Map())
 
   const debouncedUpdate = useCallback((key: string, value: unknown) => {
     if (debounceTimersRef.current[key]) clearTimeout(debounceTimersRef.current[key])
-    debounceTimersRef.current[key] = setTimeout(() => persist({ [key]: value } as Partial<Settings>), 500)
+    pendingWritesRef.current.set(key, value)
+    debounceTimersRef.current[key] = setTimeout(() => {
+      pendingWritesRef.current.delete(key)
+      persist({ [key]: value } as Partial<Settings>)
+    }, 500)
   }, [persist])
 
-  // Flush pending debounced writes' cleanup on unmount
+  // Flush pending debounced writes on unmount (persist is safe post-unmount:
+  // sync localStorage write + QueryClient that outlives the component)
   useEffect(() => () => {
     for (const t of Object.values(debounceTimersRef.current)) clearTimeout(t)
-  }, [])
+    if (pendingWritesRef.current.size > 0) {
+      const patch: Partial<Settings> = {}
+      for (const [k, v] of pendingWritesRef.current) {
+        ;(patch as Record<string, unknown>)[k] = v
+      }
+      persist(patch)
+    }
+  }, [persist])
 
   const durationDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingDurationPatchRef = useRef<Partial<Settings> | null>(null)
 
   /**
    * Apply duration-setting edits as one group: dispatch locally right away,
@@ -91,13 +107,19 @@ export function useSettings() {
       dispatch({ type: "SET", key: k as keyof Settings, value: v as Settings[keyof Settings] })
     }
     qc.setQueryData<Settings>(qk.settings, prev => (prev ? { ...prev, ...patch } : prev))
+    pendingDurationPatchRef.current = { ...(pendingDurationPatchRef.current ?? {}), ...patch }
     if (durationDebounceRef.current) clearTimeout(durationDebounceRef.current)
-    durationDebounceRef.current = setTimeout(() => persist(patch), 500)
+    durationDebounceRef.current = setTimeout(() => {
+      pendingDurationPatchRef.current = null
+      persist(patch)
+    }, 500)
   }, [persist, qc])
 
+  // Flush the pending duration group on unmount — same rationale as above
   useEffect(() => () => {
     if (durationDebounceRef.current) clearTimeout(durationDebounceRef.current)
-  }, [])
+    if (pendingDurationPatchRef.current) persist(pendingDurationPatchRef.current)
+  }, [persist])
 
   const uploadFile = useCallback(async (file: File) => {
     setIsUploading(true)
@@ -213,6 +235,8 @@ export function useSettings() {
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
     setMasterVolume: (v: number) => set("masterVolume", v),
     setAlarmVolume: (v: number) => set("alarmVolume", v),
+    setYouTubeUrl: (v: string) => set("youtubeUrl", v),
+    setYouTubeQueue: (v: string[]) => set("youtubeQueue", v),
   }), [set])
 
   const toggleSound = useCallback((key: SoundKey) => {

@@ -76,12 +76,16 @@ export function BreathingExercise({
     // Guard: clear any leftover interval before starting a new one
     if (intervalRef.current) clearBreathing()
     const def = PHASES[phaseIndex]
-    let seconds = startSeconds ?? def.seconds
+    const secondsAtStart = startSeconds ?? def.seconds
+    // Anchor remaining time to the wall clock instead of accumulating -1 per
+    // tick — background-tab throttling would otherwise stretch phases and fire
+    // the closing gong late (same approach as use-timer.ts).
+    const phaseStart = Date.now() - (def.seconds - secondsAtStart) * 1000
     phaseRef.current = def.phase
     setPhase(def.phase)
-    secondsLeftRef.current = seconds
-    setSecondsLeft(seconds)
-    const initialProg = (def.seconds - seconds) / def.seconds
+    secondsLeftRef.current = secondsAtStart
+    setSecondsLeft(secondsAtStart)
+    const initialProg = (def.seconds - secondsAtStart) / def.seconds
     setScale(scaleForPhase(def.phase, initialProg))
 
     // Sound + haptic cue at each fresh phase start so the exercise guides
@@ -94,7 +98,7 @@ export function BreathingExercise({
 
     intervalRef.current = setInterval(() => {
       if (unmountedRef.current) { clearBreathing(); return }
-      seconds -= 1
+      const seconds = Math.max(0, secondsAtStart - Math.floor((Date.now() - phaseStart) / 1000))
       const prog = (def.seconds - seconds) / def.seconds
       setScale(scaleForPhase(def.phase, prog))
       secondsLeftRef.current = seconds

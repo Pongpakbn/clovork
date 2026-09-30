@@ -1,0 +1,121 @@
+// YouTube link → embeddable player reference for the custom YouTube sound.
+// Browser apps can only play YouTube content through YouTube's own IFrame
+// Player — this extracts the video/playlist IDs that player needs.
+
+export interface YouTubeRef {
+  videoId?: string
+  playlistId?: string
+}
+
+const YT_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtube-nocookie.com",
+  "www.youtube-nocookie.com",
+  "youtu.be",
+  "www.youtu.be",
+])
+
+// YouTube video IDs are exactly 11 chars of [A-Za-z0-9_-]
+const VIDEO_ID = /^[\w-]{11}$/
+
+/**
+ * Parse a pasted YouTube link into what the IFrame player can load, or null
+ * when it isn't a usable https YouTube URL. Accepts watch/shorts/live/embed
+ * paths, youtu.be short links, and playlist (list=) links. A watch URL that
+ * also carries list= resolves to the playlist (the start video is not
+ * preserved). Auto-generated mixes (RD…/UL… radio) are rejected — the IFrame
+ * player can't embed them.
+ */
+export function parseYouTubeUrl(raw: string): YouTubeRef | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  let url: URL
+  try {
+    url = new URL(trimmed)
+  } catch {
+    return null
+  }
+  if (url.protocol !== "https:" || !YT_HOSTS.has(url.hostname)) return null
+
+  let videoId: string | undefined
+  let playlistId: string | undefined
+
+  if (url.hostname === "youtu.be" || url.hostname === "www.youtu.be") {
+    videoId = url.pathname.split("/").filter(Boolean)[0]
+  } else if (url.pathname === "/watch") {
+    videoId = url.searchParams.get("v") ?? undefined
+  } else {
+    // /shorts/ID, /live/ID, /embed/ID
+    const parts = url.pathname.split("/").filter(Boolean)
+    if ((parts[0] === "shorts" || parts[0] === "live" || parts[0] === "embed") && parts[1]) {
+      videoId = parts[1]
+    }
+  }
+
+  const list = url.searchParams.get("list")
+  if (list && !/^(RD|UL|LL|WL)/.test(list)) playlistId = list
+
+  if (videoId && !VIDEO_ID.test(videoId)) videoId = undefined
+  if (!videoId && !playlistId) return null
+  return { videoId, playlistId }
+}
+
+// Cover thumbnail for the now-playing card. i.ytimg.com serves these without
+// auth for every video; mqdefault (320×180) suits a small card and is always
+// present (hqdefault can letterbox with black bars on 4:3 sources).
+export function youTubeThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`
+}
+
+/**
+ * Stable identity of a link's content — "v:ID" for a single video, "p:ID" for
+ * a playlist. Format must stay in sync with audio.ts's internal refKey (it
+ * compares these against what the player currently holds).
+ */
+export function youTubeRefKey(raw: string): string | null {
+  const ref = parseYouTubeUrl(raw)
+  if (!ref) return null
+  return ref.playlistId ? `p:${ref.playlistId}` : `v:${ref.videoId}`
+}
+
+/**
+ * List id of the auto-generated radio mix seeded from a video (what YouTube's
+ * own "autoplay" rides). Bypasses parseYouTubeUrl, which deliberately rejects
+ * RD links as user input.
+ */
+export function youTubeRadioListId(videoId: string): string {
+  return `RD${videoId}`
+}
+
+/**
+ * The next link in the playback universe [main link, ...queue] after the
+ * currently loaded one, cycling back to the start. Returns null when there is
+ * nothing else to go to — a lone main link already playing — so the caller
+ * can fall back to radio instead.
+ */
+export function nextQueueUrl(
+  mainUrl: string | null | undefined,
+  queue: readonly string[],
+  currentKey: string | null | undefined,
+): string | null {
+  // Dedupe by ref key, keeping the first spelling — the same video pasted as
+  // both /watch?v= and youtu.be/ must not replay back-to-back even if a
+  // hand-edited storage blob slipped both in (the queue UI rejects dupes).
+  const seen = new Set<string>()
+  const urls: string[] = []
+  for (const u of [mainUrl ?? "", ...queue]) {
+    if (parseYouTubeUrl(u) === null) continue
+    const k = youTubeRefKey(u)!
+    if (seen.has(k)) continue
+    seen.add(k)
+    urls.push(u)
+  }
+  if (urls.length === 0) return null
+  if (urls.length === 1) return youTubeRefKey(urls[0]) === currentKey ? null : urls[0]
+  const keys = urls.map(u => youTubeRefKey(u)!)
+  const i = currentKey ? keys.indexOf(currentKey) : -1
+  return urls[(i + 1) % urls.length]
+}

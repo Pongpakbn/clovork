@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Page content over the background */}
         <div className="relative z-10 min-h-screen overflow-y-auto">
-          <SectionErrorBoundary name="Timer">
+          <SectionErrorBoundary name="Timer" resetKeys={[settings]}>
             {children}
           </SectionErrorBoundary>
         </div>

@@ -60,11 +60,15 @@ export function isUnsupportedShareUrl(raw: string): boolean {
   }
 }
 
-/** True for absolute http(s) URLs — the minimum bar for a pasted media link. */
+/**
+ * True for absolute https URLs — the bar for a pasted media link. The UI copy
+ * promises "https://" and an http: source on an https page is mixed content,
+ * so plain http is rejected here.
+ */
 export function isValidHttpUrl(raw: string): boolean {
   try {
     const url = new URL(raw)
-    return url.protocol === "http:" || url.protocol === "https:"
+    return url.protocol === "https:"
   } catch {
     return false
   }

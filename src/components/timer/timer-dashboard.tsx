@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback, useEffect } from "react"
 import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
 import { ControlDock } from "@/components/timer/control-dock"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
+import { NowPlayingCard } from "@/components/timer/now-playing-card"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 import { useSessionState } from "@/hooks/use-session-state"
@@ -77,7 +78,20 @@ export function TimerDashboard() {
 
   useAmbientSounds(muted)
 
-  const notificationsBlocked = typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied" && !!settings?.notificationsEnabled
+  // Not a render-time read: Notification.permission is external mutable state,
+  // so reading it inline would never update. Refresh on window focus — the
+  // likely moment the user changed it via site settings.
+  const [notificationsBlocked, setNotificationsBlocked] = useState(false)
+  useEffect(() => {
+    const refresh = () => {
+      setNotificationsBlocked(
+        "Notification" in window && Notification.permission === "denied" && !!settings?.notificationsEnabled
+      )
+    }
+    refresh()
+    window.addEventListener("focus", refresh)
+    return () => window.removeEventListener("focus", refresh)
+  }, [settings?.notificationsEnabled])
 
   useIdleReminder(isRunning, settings?.notifyIdleReminder ?? undefined)
 
@@ -135,6 +149,9 @@ export function TimerDashboard() {
         notificationsBlocked={notificationsBlocked}
         onOpenFocusMode={() => setFocusMode(true)}
       />
+
+      {/* YouTube now-playing mini card — hides itself when the sound is off */}
+      <NowPlayingCard muted={muted} />
 
       <FocusMode
         open={focusMode}

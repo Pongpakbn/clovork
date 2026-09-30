@@ -26,6 +26,17 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   return target.getAttribute("role") === "button"
 }
 
+// Overlays and composite widgets own the keyboard while they're open: the
+// settings sheet is non-modal (modal={false}) so it stays interactive, and
+// Radix slider thumbs take focus during arrow-key adjustment — a global
+// single-letter shortcut firing "behind" them is never what the user meant.
+function isInOverlayTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return !!target.closest(
+    '[role="dialog"], [role="slider"], [data-radix-popper-content-wrapper]'
+  )
+}
+
 export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
   const handlersRef = useRef(handlers)
   useEffect(() => { handlersRef.current = handlers }, [handlers])
@@ -33,6 +44,7 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isEditableTarget(e.target)) return
+      if (isInOverlayTarget(e.target)) return
       // Never hijack browser/OS combos (Ctrl+R reload, Cmd+F find, Alt+…)
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const h = handlersRef.current

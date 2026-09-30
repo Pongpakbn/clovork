@@ -7,6 +7,7 @@ import {
   loadTimerState,
   saveTimerState,
   clearTimerState,
+  maybeRolloverCompletedSessions,
 } from "@/lib/timer-persistence"
 import type { PersistedTimerState } from "@/lib/timer-persistence"
 
@@ -170,5 +171,50 @@ describe("completed sessions persistence", () => {
     saveCompletedSessions(3)
     localStorage.setItem("clovork_completed_sessions", "abc")
     expect(loadCompletedSessions()).toBe(0)
+  })
+})
+
+describe("maybeRolloverCompletedSessions", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-09-07T12:00:00"))
+    localStorage.clear()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("keeps the count while the day stamp matches today", () => {
+    localStorage.setItem("clovork_last_active_day", "2026-09-07")
+    localStorage.setItem("clovork_completed_sessions", "5")
+    expect(maybeRolloverCompletedSessions(5)).toBe(5)
+    expect(localStorage.getItem("clovork_completed_sessions")).toBe("5")
+  })
+
+  it("resets to 0 and re-stamps the day after midnight passes", () => {
+    localStorage.setItem("clovork_last_active_day", "2026-09-06")
+    localStorage.setItem("clovork_completed_sessions", "5")
+    vi.setSystemTime(new Date("2026-09-07T00:00:30"))
+    expect(maybeRolloverCompletedSessions(5)).toBe(0)
+    expect(localStorage.getItem("clovork_completed_sessions")).toBe("0")
+    expect(localStorage.getItem("clovork_last_active_day")).toBe("2026-09-07")
+  })
+
+  it("treats a garbage day stamp as a new day", () => {
+    localStorage.setItem("clovork_last_active_day", "garbage")
+    localStorage.setItem("clovork_completed_sessions", "3")
+    expect(maybeRolloverCompletedSessions(3)).toBe(0)
+  })
+
+  it("returns the count untouched when storage throws", () => {
+    saveCompletedSessions(4) // stamp the day first so the compare path runs
+    const spy = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
+      throw new Error("storage blocked")
+    })
+    try {
+      expect(maybeRolloverCompletedSessions(4)).toBe(4)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

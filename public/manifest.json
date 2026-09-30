@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Clovork",
   "short_name": "Clovork",
   "description": "A calm, focused Pomodoro timer with ambient sounds, breathing exercises, and themes",
@@ -9,13 +10,19 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "/clovork.png",
-      "sizes": "512x512",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
       "src": "/clovork.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -28,7 +35,7 @@
       "short_name": "Timer",
       "description": "Open the Pomodoro timer",
       "url": "/timer",
-      "icons": [{ "src": "/clovork.png", "sizes": "512x512", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

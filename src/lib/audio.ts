@@ -3,13 +3,18 @@
 // Web Audio API ambient sound generators
 
 import { toast } from "sonner"
+import { parseYouTubeUrl, youTubeRadioListId, type YouTubeRef } from "@/lib/youtube"
 
-type SoundType = "rain" | "cafe" | "fire" | "lofi"
+type SoundType = "rain" | "cafe" | "fire" | "lofi" | "youtube"
 
 interface AudioNodes {
   ctx: AudioContext
   gain: GainNode
   nodes: AudioNode[]
+  /** True while a stopSound fade-out is pending; the entry stays registered so a quick re-toggle reuses it. */
+  stopping?: boolean
+  /** Pending teardown timer from stopSound; cancelled if the sound is re-enabled mid-fade. */
+  teardown?: ReturnType<typeof setTimeout>
 }
 
 const contexts: Partial<Record<SoundType, AudioNodes>> = {}
@@ -19,6 +24,460 @@ let lofiAudio: HTMLAudioElement | null = null
 // failures are surfaced (rate-limited) in playSound rather than swallowed.
 const LOFI_STREAM_URL = "https://live.lofiradio.ru/mp3_128"
 let lastLofiErrorAt = 0
+
+// ── YouTube sound (IFrame Player API) ──────────────────────────────────────
+// YouTube content can only be played through YouTube's own embedded player —
+// a hidden iframe driven over postMessage. Like the lofi stream it's a live
+// network source: offline it simply can't play.
+
+// The link lives in settings, but this module can't import the store
+// (store/types imports ALARM_SOUNDS from here — a circular import). The hook
+// layer mirrors the current link in instead.
+let youtubeUrl = ""
+export function setYouTubeUrl(url: string): void {
+  youtubeUrl = url
+}
+
+interface YTPlayer {
+  playVideo(): void
+  pauseVideo(): void
+  setVolume(volume: number): void // 0–100
+  loadVideoById(id: string): void
+  loadPlaylist(options: { list: string; listType: "playlist" }): void
+  // Now-playing card support
+  getPlayerState(): number // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+  getCurrentTime(): number // seconds
+  getDuration(): number // seconds
+  getVideoData(): { title: string; video_id: string }
+  nextVideo(): void
+  seekTo(seconds: number, allowSeekAhead: boolean): void
+}
+interface YTNamespace {
+  Player: new (
+    el: HTMLElement,
+    options: {
+      videoId?: string
+      host?: string
+      playerVars?: Record<string, string | number>
+      events?: {
+        onReady?: (e: { target: YTPlayer }) => void
+        onError?: (e: { data: number }) => void
+      }
+    },
+  ) => YTPlayer
+}
+declare global {
+  interface Window {
+    YT?: YTNamespace
+    onYouTubeIframeAPIReady?: () => void
+  }
+}
+
+let ytPlayer: YTPlayer | null = null
+// The embed iframe exists (and is navigating) before the API attaches to it —
+// tracked separately so repeated toggles never stack a second frame.
+let ytIframe: HTMLIFrameElement | null = null
+let ytPlayerReady = false
+// What the player currently holds ("v:ID" / "p:ID") — playSound reloads only
+// when the user actually changed the link.
+let ytLoadedRef: string | null = null
+// True while the sound is enabled but playback hasn't started yet (player
+// still loading); onReady starts (or suppresses) playback per this flag.
+let ytPlayWanted = false
+// Set when the user pauses from the now-playing card (outside the settings
+// flow) so an ambient-effect re-run on an unrelated setting change doesn't
+// resurrect playback behind their back.
+let ytUserPaused = false
+// Content chosen outside the settings flow — a queue entry played from the
+// now-playing card. While set, the ambient effect's playSound() calls must
+// not yank the player back to the saved link (a volume drag would otherwise
+// restart the saved track mid-queue). Cleared when the sound is stopped.
+let ytOverrideUrl: string | null = null
+// True once the player was pointed at an auto-generated radio mix (RD…) —
+// nextVideo() then walks the mix, and the card shows playlist controls.
+let ytRadioActive = false
+let ytWantedVolume = 0
+let ytApiPromise: Promise<YTNamespace> | null = null
+let lastYtErrorAt = 0
+
+function ytErrorToast(title: string, description: string): void {
+  const now = Date.now()
+  if (now - lastYtErrorAt <= 30_000) return
+  lastYtErrorAt = now
+  toast.error(title, { description })
+}
+
+// Loads the IFrame API script once. A failed/timeout load resets the cached
+// promise so the next toggle can retry.
+function loadYouTubeApi(): Promise<YTNamespace> {
+  if (typeof window === "undefined") return Promise.reject(new Error("no window"))
+  if (window.YT?.Player) return Promise.resolve(window.YT)
+  if (ytApiPromise) return ytApiPromise
+
+  ytApiPromise = new Promise<YTNamespace>((resolve, reject) => {
+    const fail = (reason: string) => {
+      ytApiPromise = null
+      reject(new Error(reason))
+    }
+    const timeout = setTimeout(() => fail("YouTube API timed out"), 15_000)
+    const prev = window.onYouTubeIframeAPIReady
+    window.onYouTubeIframeAPIReady = () => {
+      prev?.()
+      clearTimeout(timeout)
+      if (window.YT?.Player) resolve(window.YT)
+      else fail("YouTube API failed to initialise")
+    }
+    const script = document.createElement("script")
+    script.src = "https://www.youtube.com/iframe_api"
+    script.async = true
+    script.onerror = () => {
+      clearTimeout(timeout)
+      fail("YouTube API failed to load")
+    }
+    document.head.appendChild(script)
+  })
+  return ytApiPromise
+}
+
+// The embed URL the hidden iframe navigates to. autoplay=1 rides the frame's
+// initial navigation — which carries the toggle-click's user activation into
+// the cross-origin frame; a playVideo() call alone often doesn't. onReady
+// still reconciles volume and the wanted play state once the API is attached.
+function buildEmbedSrc(ref: YouTubeRef): string {
+  const params = new URLSearchParams({
+    autoplay: "1",
+    enablejsapi: "1",
+    // Where the embed posts its events back to; the widget script also
+    // requires it before it will talk to the frame.
+    origin: window.location.origin,
+    playsinline: "1",
+    rel: "0",
+  })
+  if (ref.playlistId) {
+    return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(ref.playlistId)}&${params}`
+  }
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ref.videoId ?? "")}?${params}`
+}
+
+// Builds the embed iframe and attaches the IFrame API to it — but only once
+// the embed document has actually loaded. The widget script starts posting
+// into the frame the moment it attaches; attaching while the frame is still
+// about:blank (page origin) is what produces the "target origin does not
+// match" postMessage console errors from www-widgetapi.js.
+function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
+  if (ytIframe) return
+
+  const iframe = document.createElement("iframe")
+  iframe.src = buildEmbedSrc(ref)
+  iframe.allow = "autoplay" // let the toggle-click's activation reach the embed
+  iframe.setAttribute("aria-hidden", "true")
+  iframe.tabIndex = -1
+  // Fixed + 1px + near-zero opacity keeps it out of the layout while staying
+  // in the document (fully hidden iframes can be deprioritised by browsers).
+  iframe.style.cssText =
+    "position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.01;pointer-events:none;border:0;"
+  ytIframe = iframe
+  ytLoadedRef = refKey(ref) // the src already holds this ref
+
+  const notLoadedYet = setTimeout(() => {
+    if (!ytPlayerReady && ytPlayWanted) {
+      ytErrorToast("YouTube unavailable", "The player couldn't load — check your connection and try again.")
+    }
+  }, 15_000)
+
+  const onLoad = () => {
+    // Firefox fires a first `load` for the frame's initial about:blank
+    // document — the embed is only really in once the document is
+    // cross-origin (reading .document on it throws).
+    try {
+      if (iframe.contentWindow?.document) return
+    } catch {
+      /* cross-origin → the embed document is loaded */
+    }
+    iframe.removeEventListener("load", onLoad)
+    clearTimeout(notLoadedYet)
+    if (ytPlayer) return
+
+    ytPlayer = new api.Player(iframe, {
+      events: {
+        onReady: ({ target }) => {
+          ytPlayerReady = true
+          target.setVolume(ytWantedVolume)
+          if (!ytPlayWanted) {
+            target.pauseVideo()
+            return
+          }
+          // Reconcile with what should be playing NOW — the saved link may
+          // have changed (or the card navigated to a queue entry) while the
+          // player was still loading.
+          const current = parseYouTubeUrl(ytOverrideUrl ?? youtubeUrl)
+          if (current && refKey(current) !== ytLoadedRef) loadYtRef(target, current)
+          // Ended (0) needs an explicit user action to restart — an automatic
+          // playVideo() here would rewind a finished track from 0:00.
+          else if (!ytUserPaused && ytState() !== 0) target.playVideo()
+        },
+        onError: ({ data }) => {
+          const messages: Record<number, string> = {
+            2: "The link doesn't look like a valid video.",
+            5: "The player couldn't play this content.",
+            100: "The video was removed or is private.",
+            101: "The owner disabled embedding for this video.",
+            150: "The owner disabled embedding for this video.",
+          }
+          ytErrorToast("YouTube sound unavailable", messages[data] ?? "This link can't be played.")
+          // Dead card-chosen content (queue entry, radio mix) must not keep
+          // ownership of the player — the flags would block the saved link
+          // from ever being restored. Forgetting the loaded ref forces the
+          // restore to actually reload. Settings-driven errors have no flags
+          // set, so this can't loop: the restore's own error sees flags
+          // already false and stops there.
+          if (ytOverrideUrl || ytRadioActive) {
+            ytOverrideUrl = null
+            ytRadioActive = false
+            ytLoadedRef = null
+            playYouTube(ytWantedVolume / 100)
+          }
+        },
+      },
+    })
+  }
+  iframe.addEventListener("load", onLoad)
+  document.body.appendChild(iframe)
+}
+
+function refKey(ref: YouTubeRef): string {
+  return ref.playlistId ? `p:${ref.playlistId}` : `v:${ref.videoId}`
+}
+
+// Safe player-state read — the postMessage proxy throws while the frame is
+// mid-reload; callers treat that as "not ended" and let playback proceed.
+function ytState(): number {
+  try {
+    return ytPlayer?.getPlayerState() ?? -1
+  } catch {
+    return -1
+  }
+}
+
+function loadYtRef(player: YTPlayer, ref: YouTubeRef): void {
+  // loadVideoById/loadPlaylist both start playback — no separate play needed
+  if (ref.playlistId) {
+    ytLoadedRef = `p:${ref.playlistId}`
+    player.loadPlaylist({ list: ref.playlistId, listType: "playlist" })
+  } else if (ref.videoId) {
+    ytLoadedRef = `v:${ref.videoId}`
+    player.loadVideoById(ref.videoId)
+  }
+}
+
+function playYouTube(volume: number): void {
+  const ref = parseYouTubeUrl(youtubeUrl)
+  if (!ref) {
+    ytErrorToast("No YouTube link set", "Paste a YouTube link in the sound mixer, then toggle it again.")
+    return
+  }
+  ytWantedVolume = Math.round(volume * 100)
+  ytPlayWanted = true
+  // A save while card-paused auto-plays the new link — the pause belonged to
+  // the old track. Only on a genuine settings-driven switch, though: while
+  // the card navigates a queue or a radio mix, the loaded ref is
+  // deliberately not the saved link, and clearing the flag on that mismatch
+  // would resurrect playback on unrelated setting changes (the exact bug
+  // ytUserPaused exists for).
+  const refChanged = refKey(ref) !== ytLoadedRef
+  const settingsOwnsPlayer = !ytOverrideUrl && !ytRadioActive
+  if (refChanged && settingsOwnsPlayer) ytUserPaused = false
+
+  if (ytPlayer && ytPlayerReady) {
+    ytPlayer.setVolume(ytWantedVolume)
+    if (refChanged && settingsOwnsPlayer) {
+      loadYtRef(ytPlayer, ref)
+    } else if (!ytUserPaused && ytState() !== 0) {
+      // Same content: a card-paused player stays paused, and a naturally
+      // ENDED track stays ended — unrelated setting changes (e.g. a volume
+      // drag) must never rewind a finished track to 0:00. Playback resumes
+      // via the card's play button or a sound re-toggle (stopSound clears
+      // the flags).
+      ytPlayer.playVideo()
+    }
+    return
+  }
+
+  // Not ready yet: build the frame for what should actually play (the
+  // card's queue entry, if it navigated while we were loading) — onReady
+  // applies volume and the wanted play state, and reconciles the ref if the
+  // wanted content changed in the meantime.
+  const bootstrapRef = (ytOverrideUrl ? parseYouTubeUrl(ytOverrideUrl) : null) ?? ref
+  loadYouTubeApi()
+    .then((api) => {
+      ensureYtPlayer(api, bootstrapRef)
+    })
+    .catch((e) => {
+      console.warn("[audio] YouTube player unavailable:", e)
+      ytErrorToast("YouTube unavailable", "The player couldn't load — check your connection and try again.")
+    })
+}
+
+// ── Now-playing card support ────────────────────────────────────────────────
+// Plain getters/controls for the mini player card. audio.ts stays React- and
+// store-free (circular import — see the note at the top), so the card pulls
+// state on a short interval instead of subscribing.
+
+export interface YouTubePlayerInfo {
+  playing: boolean // playing or buffering
+  currentTime: number // seconds
+  duration: number // seconds; 0 until the player reports it (live streams: always 0)
+  title: string // empty when nothing is loaded (e.g. right after an embed error)
+  videoId: string | null // the ACTUAL current track (advances on playlists)
+  isPlaylist: boolean // the player holds a playlist or radio mix — "next" walks it
+  loadedRefKey: string | null // what the player holds ("v:ID"/"p:ID") — the queue position
+}
+
+export function getYouTubePlayerInfo(): YouTubePlayerInfo | null {
+  if (!ytPlayer || !ytPlayerReady) return null
+  try {
+    const state = ytPlayer.getPlayerState()
+    let title = ""
+    let videoId: string | null = null
+    try {
+      const data = ytPlayer.getVideoData()
+      title = data.title
+      videoId = data.video_id || null
+    } catch {
+      /* between tracks / nothing loaded yet */
+    }
+    return {
+      playing: state === 1 || state === 3,
+      currentTime: ytPlayer.getCurrentTime() || 0,
+      duration: ytPlayer.getDuration() || 0,
+      title,
+      videoId,
+      isPlaylist: ytRadioActive || !!parseYouTubeUrl(ytOverrideUrl ?? youtubeUrl)?.playlistId,
+      loadedRefKey: ytLoadedRef,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function toggleYouTubePlayback(): void {
+  if (!ytPlayer || !ytPlayerReady) return
+  let state = -1
+  try {
+    state = ytPlayer.getPlayerState()
+  } catch {
+    return
+  }
+  if (state === 1 || state === 3) {
+    ytPlayWanted = false
+    ytUserPaused = true
+    ytPlayer.pauseVideo()
+  } else {
+    ytPlayWanted = true
+    ytUserPaused = false
+    // Ended (0): playVideo alone can stall — restart the track explicitly
+    if (state === 0) ytPlayer.seekTo(0, true)
+    ytPlayer.playVideo()
+  }
+}
+
+export function seekYouTubeTo(seconds: number): void {
+  if (!ytPlayer || !ytPlayerReady) return
+  ytPlayer.seekTo(seconds, true)
+}
+
+// Advances whatever playlist the player currently holds (a saved playlist or
+// a radio mix). A lone single video has nothing to advance to — the card
+// only calls this when info.isPlaylist, and falls back to queue/radio
+// navigation otherwise.
+export function nextYouTubeTrack(): boolean {
+  if (!ytPlayer || !ytPlayerReady) return false
+  ytPlayer.nextVideo()
+  return true
+}
+
+/**
+ * Play a specific link through the existing player — how the card advances
+ * its queue and how a fresh save swaps tracks. Marks the content as chosen
+ * outside the settings flow so ambient-effect re-runs (a volume drag, a rain
+ * toggle) don't yank playback back to the saved link mid-track. Returns
+ * false only for a non-YouTube URL; a still-loading player bootstraps for it
+ * and starts once ready.
+ */
+export function playYouTubeUrl(url: string): boolean {
+  const ref = parseYouTubeUrl(url)
+  if (!ref) return false
+  ytOverrideUrl = url
+  ytRadioActive = false
+  ytPlayWanted = true
+  ytUserPaused = false
+  if (ytPlayer && ytPlayerReady) {
+    ytPlayer.setVolume(ytWantedVolume)
+    if (refKey(ref) !== ytLoadedRef) loadYtRef(ytPlayer, ref)
+    // Same track but ended: playVideo alone can stall — restart explicitly
+    else if (ytState() === 0) ytPlayer.seekTo(0, true)
+    else ytPlayer.playVideo()
+    return true
+  }
+  loadYouTubeApi()
+    .then((api) => ensureYtPlayer(api, ref))
+    .catch((e) => {
+      console.warn("[audio] YouTube player unavailable:", e)
+      ytErrorToast("YouTube unavailable", "The player couldn't load — check your connection and try again.")
+    })
+  return true
+}
+
+/**
+ * Start the auto-generated radio mix seeded from the currently loaded video
+ * (what YouTube's own autoplay rides). The player loads it as a playlist, so
+ * nextVideo() then walks the mix. Returns false when there is no ready
+ * player or nothing loaded to seed from.
+ */
+export function startYouTubeRadio(): boolean {
+  if (!ytPlayer || !ytPlayerReady) return false
+  let videoId: string | null = null
+  try {
+    videoId = ytPlayer.getVideoData()?.video_id || null
+  } catch {
+    return false
+  }
+  if (!videoId) return false
+  try {
+    // Like loadVideoById, loadPlaylist starts playback on its own
+    ytPlayer.loadPlaylist({ list: youTubeRadioListId(videoId), listType: "playlist" })
+  } catch {
+    return false
+  }
+  ytRadioActive = true
+  ytOverrideUrl = null
+  ytPlayWanted = true
+  ytUserPaused = false
+  // The mix seeds from this video — record it so a settings-driven switch
+  // doesn't see a ref mismatch and reload the saved link mid-mix.
+  ytLoadedRef = `v:${videoId}`
+  return true
+}
+
+// Browsers cap concurrent AudioContexts and can refuse creation entirely
+// (permissions, resource limits) — surface it rate-limited instead of letting
+// the throw escape into the caller's render tree.
+let lastCtxErrorAt = 0
+function createAudioContext(): AudioContext | null {
+  try {
+    return new AudioContext()
+  } catch (e) {
+    const now = Date.now()
+    if (now - lastCtxErrorAt > 30_000) {
+      lastCtxErrorAt = now
+      toast.error("Audio unavailable", {
+        description: "The browser couldn't create an audio context — check site permissions or reload the page.",
+      })
+    }
+    console.warn("[audio] AudioContext creation failed:", e)
+    return null
+  }
+}
 
 // The autoplay policy can leave an AudioContext suspended until a user
 // gesture happens; retrying the resume on every playSound call lets a later
@@ -343,6 +802,12 @@ function startFire(ctx: AudioContext, gain: GainNode): AudioNode[] {
 }
 
 export function playSound(type: SoundType, volume: number): void {
+  // YouTube plays through its own hidden iframe player
+  if (type === "youtube") {
+    playYouTube(volume)
+    return
+  }
+
   // Lofi uses HTML5 Audio stream instead of Web Audio API
   if (type === "lofi") {
     if (lofiAudio) {
@@ -368,13 +833,27 @@ export function playSound(type: SoundType, volume: number): void {
     return
   }
 
-  if (contexts[type]) {
+  const existing = contexts[type]
+  if (existing) {
+    // A context ramping out from a recent stopSound is still alive — cancel
+    // its teardown and fade it back in instead of stacking a second
+    // AudioContext + noise graph on top of it.
+    if (existing.teardown) {
+      clearTimeout(existing.teardown)
+      existing.teardown = undefined
+    }
+    existing.stopping = false
+    // Cancel the pending fade-to-0 from the timeline — its linearRamp(0)
+    // event would otherwise still fire after the fade-back-in ramp below.
+    existing.gain.gain.cancelScheduledValues(0)
+    existing.gain.gain.setValueAtTime(existing.gain.gain.value, existing.ctx.currentTime)
     setVolume(type, volume)
-    resumeContext(contexts[type]!.ctx)
+    resumeContext(existing.ctx)
     return
   }
 
-  const ctx = new AudioContext()
+  const ctx = createAudioContext()
+  if (!ctx) return
   resumeContext(ctx)
   const gain = ctx.createGain()
   gain.gain.value = volume
@@ -389,31 +868,63 @@ export function playSound(type: SoundType, volume: number): void {
 }
 
 export function stopSound(type: SoundType): void {
+  if (type === "youtube") {
+    ytPlayWanted = false
+    // A sound re-toggle is an explicit "play again" — clear any card pause
+    // and forget queue/radio navigation, so the next enable starts from the
+    // saved link again.
+    ytUserPaused = false
+    ytOverrideUrl = null
+    ytRadioActive = false
+    // Pause but keep the player — recreating the iframe takes seconds, so a
+    // re-toggle should resume instantly. A not-yet-ready player needs nothing:
+    // onReady checks ytPlayWanted before starting.
+    // A track that had already ENDED keeps its loaded ref forgotten, though —
+    // otherwise the next enable takes the "same content" path and the
+    // ended-guard skips playVideo, leaving the re-toggle silent.
+    const ended = ytState() === 0
+    if (ended) ytLoadedRef = null
+    if (ytPlayer && ytPlayerReady) ytPlayer.pauseVideo()
+    return
+  }
+
   if (type === "lofi") {
     if (!lofiAudio) return
     lofiAudio.pause()
-    lofiAudio.src = ""
+    // Assigning src = "" resolves against the document base and can make
+    // browsers fetch the page itself as media — remove the attribute instead.
+    lofiAudio.removeAttribute("src")
+    lofiAudio.load()
     lofiAudio = null
     return
   }
 
   const c = contexts[type]
-  if (!c) return
+  if (!c || c.stopping) return
   // Anchor the ramp at the current value first — without a preceding
   // setValueAtTime the ramp start point is the last *scheduled* event, which
   // is undefined here and behaves inconsistently across browsers.
   c.gain.gain.setValueAtTime(c.gain.gain.value, c.ctx.currentTime)
   c.gain.gain.linearRampToValueAtTime(0, c.ctx.currentTime + 0.5)
-  setTimeout(() => {
+  c.stopping = true
+  // Keep the entry registered during the 500ms fade: deleting it immediately
+  // let a quick off→on toggle create a second overlapping AudioContext.
+  c.teardown = setTimeout(() => {
     c.nodes.forEach(n => {
       try { (n as AudioBufferSourceNode | OscillatorNode).stop?.() } catch {}
     })
-    c.ctx.close()
+    c.ctx.close().catch(() => {})
+    delete contexts[type]
   }, 600)
-  delete contexts[type]
 }
 
 export function setVolume(type: SoundType, volume: number): void {
+  if (type === "youtube") {
+    // A player still loading gets the value in playYouTube/onReady instead
+    if (ytPlayer && ytPlayerReady) ytPlayer.setVolume(Math.round(volume * 100))
+    return
+  }
+
   if (type === "lofi") {
     if (lofiAudio) lofiAudio.volume = volume
     return
@@ -421,11 +932,13 @@ export function setVolume(type: SoundType, volume: number): void {
 
   const c = contexts[type]
   if (!c) return
+  // Anchor at the current value first — same scheduled-event caveat as stopSound
+  c.gain.gain.setValueAtTime(c.gain.gain.value, c.ctx.currentTime)
   c.gain.gain.linearRampToValueAtTime(volume, c.ctx.currentTime + 0.1)
 }
 
 export function stopAll(): void {
-  ;(["rain", "cafe", "fire", "lofi"] as SoundType[]).forEach(stopSound)
+  ;(["rain", "cafe", "fire", "lofi", "youtube"] as SoundType[]).forEach(stopSound)
 }
 
 // ── Alarm / Completion sounds ──────────────────────────────────────────────
@@ -442,15 +955,26 @@ export const ALARM_SOUNDS: { id: AlarmType; name: string; description: string }[
 
 let alarmCtx: AudioContext | null = null
 
-function getAlarmContext(): AudioContext {
+function getAlarmContext(): AudioContext | null {
   if (!alarmCtx || alarmCtx.state === "closed") {
-    alarmCtx = new AudioContext()
+    alarmCtx = createAudioContext()
   }
   return alarmCtx
 }
 
+/**
+ * Disconnect a sound's master gain once its longest oscillator ends. A
+ * destination-connected GainNode is held by the audio graph and would
+ * otherwise leak one per alarm/breath-cue invocation. Safe to attach to every
+ * oscillator of a sound — disconnect is idempotent.
+ */
+function releaseOnEnded(masterGain: GainNode, osc: OscillatorNode): void {
+  osc.onended = () => masterGain.disconnect()
+}
+
 export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Promise<void> {
   const ctx = getAlarmContext()
+  if (!ctx) return
   if (ctx.state === "suspended") await ctx.resume()
 
   const masterGain = ctx.createGain()
@@ -471,6 +995,7 @@ export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Pr
         gain.gain.linearRampToValueAtTime(0.4, t + 0.02)
         gain.gain.exponentialRampToValueAtTime(0.001, t + 1.5)
         osc.start(t); osc.stop(t + 1.5)
+        releaseOnEnded(masterGain, osc)
       }
       break
     }
@@ -486,6 +1011,7 @@ export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Pr
       gain.gain.exponentialRampToValueAtTime(0.001, t + 2)
       osc.start(t); osc.stop(t + 2)
       osc2.start(t); osc2.stop(t + 2)
+      releaseOnEnded(masterGain, osc2)
       break
     }
     case "ding": {
@@ -498,6 +1024,7 @@ export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Pr
       gain.gain.linearRampToValueAtTime(0.5, t + 0.01)
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8)
       osc.start(t); osc.stop(t + 0.8)
+      releaseOnEnded(masterGain, osc)
       break
     }
     case "gong": {
@@ -511,6 +1038,7 @@ export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Pr
         gain.gain.setValueAtTime(0.3, t)
         gain.gain.exponentialRampToValueAtTime(0.001, t + 3)
         osc.start(t); osc.stop(t + 3)
+        releaseOnEnded(masterGain, osc)
       }
       break
     }
@@ -524,6 +1052,7 @@ export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Pr
       gain.gain.linearRampToValueAtTime(0.4, t + 0.1)
       gain.gain.exponentialRampToValueAtTime(0.001, t + 1.2)
       osc.start(t); osc.stop(t + 1.2)
+      releaseOnEnded(masterGain, osc)
       break
     }
   }
@@ -537,6 +1066,7 @@ export async function playAlarm(type: AlarmType = "chime", masterVolume = 1): Pr
 export async function playBreathCue(phase: "inhale" | "hold" | "exhale" | "idle"): Promise<void> {
   if (phase === "idle") return
   const ctx = getAlarmContext()
+  if (!ctx) return
   if (ctx.state === "suspended") await ctx.resume()
 
   const masterGain = ctx.createGain()
@@ -555,4 +1085,5 @@ export async function playBreathCue(phase: "inhale" | "hold" | "exhale" | "idle"
   gain.gain.linearRampToValueAtTime(0.5, t + 0.03)
   gain.gain.exponentialRampToValueAtTime(0.001, t + dur)
   osc.start(t); osc.stop(t + dur)
+  releaseOnEnded(masterGain, osc)
 }
