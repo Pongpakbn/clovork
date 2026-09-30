@@ -538,7 +538,7 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
                       as="ul"
                       values={s.youtubeQueue ?? []}
                       onReorder={q => s.setYouTubeQueue(q)}
-                      className="max-h-48 space-y-0.5 overflow-y-auto"
+                      className="max-h-48 space-y-0.5 overflow-y-auto scrollbar-hide"
                       aria-label="YouTube queue"
                     >
                       {(s.youtubeQueue ?? []).map(u => (
