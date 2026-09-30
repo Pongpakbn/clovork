@@ -21,6 +21,7 @@ describe("TIMER_THEMES", () => {
       expect(theme).toHaveProperty("digitColor")
       expect(theme).toHaveProperty("divider")
       expect(theme).toHaveProperty("shadow")
+      expect(theme).toHaveProperty("progress")
       expect(theme).toHaveProperty("name")
       expect(theme).toHaveProperty("emoji")
     }
@@ -30,6 +31,15 @@ describe("TIMER_THEMES", () => {
     expect(TIMER_THEMES.default.digitBg).toBe("#101010")
     expect(TIMER_THEMES.default.digitColor).toBe("#b7b7b7")
     expect(TIMER_THEMES.default.divider).toBe("#101010")
+  })
+
+  it("each theme has a non-default progress accent", () => {
+    for (const [, theme] of Object.entries(TIMER_THEMES)) {
+      expect(theme.progress).toBeTruthy()
+    }
+    // Default follows the app accent; the rest carry their own hue.
+    expect(TIMER_THEMES.default.progress).toBe("var(--primary)")
+    expect(TIMER_THEMES.sakura.progress).not.toBe(TIMER_THEMES.forest.progress)
   })
 })
 

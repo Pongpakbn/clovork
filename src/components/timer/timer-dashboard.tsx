@@ -21,6 +21,7 @@ import { useTabTitle } from "@/hooks/use-tab-title"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
 import { useFullscreen } from "@/hooks/use-fullscreen"
 import { useIdleReminder } from "@/hooks/use-idle-reminder"
+import type { TimerThemeType } from "@/lib/themes"
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
 const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
@@ -33,6 +34,7 @@ export function TimerDashboard() {
   const { isInstallable, promptInstall } = useInstallPrompt()
 
   const { data: settings } = useSettingsQuery()
+  const timerTheme = (settings?.timerTheme as TimerThemeType | undefined) ?? "default"
 
   const {
     timeRemaining, mode, setMode,
@@ -122,10 +124,10 @@ export function TimerDashboard() {
                 mode={mode}
                 isRunning={isRunning}
                 showLabel={true}
-                timerTheme={settings?.timerTheme as import("@/lib/themes").TimerThemeType ?? "default"}
+                timerTheme={timerTheme}
               />
             )}
-            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} mascot={settings?.mascot ?? undefined} customMascotUrl={settings?.customMascotUrl ?? undefined} />
+            <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} isRunning={isRunning} mascot={settings?.mascot ?? undefined} customMascotUrl={settings?.customMascotUrl ?? undefined} timerTheme={timerTheme} />
           </div>
 
           <div className="flex flex-col items-center gap-10">
@@ -164,6 +166,7 @@ export function TimerDashboard() {
         customBackgroundUrl={settings?.customBackgroundUrl}
         mascot={settings?.mascot ?? undefined}
         customMascotUrl={settings?.customMascotUrl ?? undefined}
+        timerTheme={timerTheme}
         onStart={handleStart}
         onPause={pause}
         onReset={reset}

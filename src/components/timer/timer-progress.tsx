@@ -3,27 +3,24 @@
 import Image from "next/image"
 import { cn } from "@/lib/utils"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
+import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
 
 interface TimerProgressProps {
   timeRemaining: number
   totalTime: number
-  mode: "work" | "short_break" | "long_break"
   isRunning?: boolean
   mascot?: string
   customMascotUrl?: string
+  timerTheme?: TimerThemeType
 }
 
-export function TimerProgress({ timeRemaining, totalTime, mode, isRunning, mascot, customMascotUrl }: TimerProgressProps) {
+export function TimerProgress({ timeRemaining, totalTime, isRunning, mascot, customMascotUrl, timerTheme = "default" }: TimerProgressProps) {
   const progress = totalTime > 0 ? ((totalTime - timeRemaining) / totalTime) * 100 : 0
   const mascotSrc = mascot === "custom" && customMascotUrl
     ? customMascotUrl
     : MASCOT_OPTIONS.find(m => m.id === mascot)?.src ?? "/img/mario-yoshi.gif"
 
-  const colorClass =
-    mode === "work" ? "bg-primary" :
-    mode === "short_break" ? "bg-emerald-500" :
-    "bg-blue-500"
-
+  const theme = getTimerTheme(timerTheme)
   const isNearEnd = progress > 80
   const showMascot = isRunning && progress > 0 && mascotSrc
 
@@ -50,10 +47,12 @@ export function TimerProgress({ timeRemaining, totalTime, mode, isRunning, masco
         <div
           className={cn(
             "h-full rounded-full transition-all duration-300 ease-linear",
-            colorClass,
             isNearEnd && "animate-pulse"
           )}
-          style={{ width: `${Math.min(progress, 100)}%` }}
+          style={{
+            width: `${Math.min(progress, 100)}%`,
+            backgroundColor: theme.progress,
+          }}
         />
       </div>
     </div>

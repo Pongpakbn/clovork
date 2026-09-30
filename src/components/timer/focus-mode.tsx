@@ -9,6 +9,7 @@ import { AnimatedBackground } from "./animated-background"
 import { Button } from "@/components/ui/button"
 import { X, Volume2, VolumeX } from "lucide-react"
 import { useModalA11y } from "@/hooks/use-modal-a11y"
+import type { TimerThemeType } from "@/lib/themes"
 
 interface FocusModeProps {
   open: boolean
@@ -21,6 +22,7 @@ interface FocusModeProps {
   customBackgroundUrl?: string | null
   mascot?: string
   customMascotUrl?: string
+  timerTheme?: TimerThemeType
   onStart: () => void
   onPause: () => void
   onReset: () => void
@@ -52,6 +54,7 @@ export function FocusMode({
   customBackgroundUrl,
   mascot,
   customMascotUrl,
+  timerTheme = "default",
   onStart,
   onPause,
   onReset,
@@ -111,9 +114,10 @@ export function FocusMode({
         timeRemaining={timeRemaining}
         mode={mode}
         isRunning={isRunning}
+        timerTheme={timerTheme}
       />
 
-      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} mode={mode} isRunning={isRunning} mascot={mascot} customMascotUrl={customMascotUrl} />
+      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} isRunning={isRunning} mascot={mascot} customMascotUrl={customMascotUrl} timerTheme={timerTheme} />
 
       <p className="text-xl font-medium text-muted-foreground">
         {message}

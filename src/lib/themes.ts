@@ -4,6 +4,9 @@ export interface ThemeColors {
   digitColor: string
   divider: string
   shadow: string
+  // Accent for the progress bar — richer than digitColor so it stays
+  // readable as a thin fill on both light and dark muted tracks.
+  progress: string
 }
 
 export type TimerThemeType = "default" | "midnight" | "sakura" | "forest" | "ocean" | "sunset" | "seasonal"
@@ -17,6 +20,9 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     digitColor: "#b7b7b7",
     divider: "#101010",
     shadow: "rgba(0,0,0,0.3)",
+    // Follows the app's own accent, so the default theme's bar looks
+    // unchanged from when it was hard-coded to bg-primary.
+    progress: "var(--primary)",
   },
   midnight: {
     name: "Midnight",
@@ -26,6 +32,7 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     digitColor: "#7c8dbf",
     divider: "#0f1530",
     shadow: "rgba(60,80,160,0.25)",
+    progress: "#6b84d1",
   },
   sakura: {
     name: "Sakura",
@@ -35,6 +42,7 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     digitColor: "#d4909e",
     divider: "#2a1520",
     shadow: "rgba(200,120,150,0.2)",
+    progress: "#e28aa0",
   },
   forest: {
     name: "Forest",
@@ -44,6 +52,7 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     digitColor: "#7cbf8a",
     divider: "#0f2a15",
     shadow: "rgba(60,160,80,0.2)",
+    progress: "#57b06b",
   },
   ocean: {
     name: "Ocean",
@@ -53,6 +62,7 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     digitColor: "#7cb8bf",
     divider: "#0f2030",
     shadow: "rgba(60,160,200,0.2)",
+    progress: "#4fb3c4",
   },
   sunset: {
     name: "Sunset",
@@ -62,6 +72,7 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     digitColor: "#bfa07c",
     divider: "#2a180f",
     shadow: "rgba(200,140,60,0.2)",
+    progress: "#e09a5f",
   },
   seasonal: {
     name: "Seasonal",
@@ -71,6 +82,7 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     digitColor: "#bfaa7c",
     divider: "#2a2010",
     shadow: "rgba(180,160,60,0.2)",
+    progress: "#d4a842",
   },
 }
 
@@ -82,5 +94,6 @@ export function getTimerTheme(type: TimerThemeType): ThemeColors {
     digitColor: theme.digitColor,
     divider: theme.divider,
     shadow: theme.shadow,
+    progress: theme.progress,
   }
 }
