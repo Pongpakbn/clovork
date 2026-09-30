@@ -10,6 +10,7 @@ vi.mock("@/lib/audio", async importOriginal => {
   return {
     ...actual,
     getYouTubePlayerInfo: vi.fn(() => null),
+    youTubeLoadedRefKey: vi.fn(() => null),
     toggleYouTubePlayback: vi.fn(),
     seekYouTubeTo: vi.fn(),
     nextYouTubeTrack: vi.fn(() => false),
@@ -18,14 +19,20 @@ vi.mock("@/lib/audio", async importOriginal => {
   }
 })
 
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
+}))
+
 import { NowPlayingCard } from "@/components/timer/now-playing-card"
 import { KEYS } from "@/lib/store/storage"
+import { toast } from "sonner"
 import {
   getYouTubePlayerInfo,
   playYouTubeUrl,
   startYouTubeRadio,
   toggleYouTubePlayback,
   nextYouTubeTrack,
+  youTubeLoadedRefKey,
 } from "@/lib/audio"
 
 const INFO = {
@@ -62,6 +69,8 @@ describe("NowPlayingCard", () => {
     )
     vi.mocked(getYouTubePlayerInfo).mockReset()
     vi.mocked(getYouTubePlayerInfo).mockReturnValue(null)
+    vi.mocked(youTubeLoadedRefKey).mockReset()
+    vi.mocked(youTubeLoadedRefKey).mockReturnValue(null)
     vi.mocked(toggleYouTubePlayback).mockClear()
     vi.mocked(nextYouTubeTrack).mockClear()
     vi.mocked(playYouTubeUrl).mockClear()
@@ -117,6 +126,25 @@ describe("NowPlayingCard", () => {
     renderCard()
     fireEvent.click(await screen.findByLabelText("Next track"))
     expect(playYouTubeUrl).toHaveBeenCalledWith(MAIN_URL)
+  })
+
+  it("next uses the live loaded key, not the stale polled snapshot", async () => {
+    // Two presses within one 500ms poll: the snapshot still reports the main
+    // video while the player has actually loaded Q1 — the second press must
+    // advance to Q2, not replay Q1.
+    localStorage.setItem(
+      KEYS.settings,
+      JSON.stringify({
+        youtubeEnabled: true,
+        youtubeUrl: MAIN_URL,
+        youtubeQueue: [Q1_URL, Q2_URL],
+      }),
+    )
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO) // stale snapshot
+    vi.mocked(youTubeLoadedRefKey).mockReturnValue("v:QUEUEVIDEO1") // live truth
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Next track"))
+    expect(playYouTubeUrl).toHaveBeenCalledWith(Q2_URL)
   })
 
   it("next with an empty queue starts the radio mix", async () => {
@@ -184,5 +212,98 @@ describe("NowPlayingCard", () => {
     await waitFor(() => {
       expect(screen.queryByText("Loading…")).toBeNull()
     })
+  })
+})
+
+describe("NowPlayingCard queue panel", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem(
+      KEYS.settings,
+      JSON.stringify({
+        youtubeEnabled: true,
+        youtubeUrl: MAIN_URL,
+        youtubeQueue: [Q1_URL],
+      }),
+    )
+    vi.mocked(getYouTubePlayerInfo).mockReset()
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
+    vi.mocked(youTubeLoadedRefKey).mockReset()
+    vi.mocked(youTubeLoadedRefKey).mockReturnValue(null)
+    vi.mocked(playYouTubeUrl).mockClear()
+    vi.mocked(toast.success as ReturnType<typeof vi.fn>).mockClear()
+    vi.mocked(toast.error as ReturnType<typeof vi.fn>).mockClear()
+    // oEmbed metadata for queue rows
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ title: "Queue Video", thumbnail_url: "https://i.ytimg.com/vi/x/mqdefault.jpg" }),
+        }),
+      ),
+    )
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  async function openPanel() {
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Show queue"))
+    return screen.findByLabelText("Queue link")
+  }
+
+  it("the chevron expands the panel and rows show the oEmbed title", async () => {
+    await openPanel()
+    expect(await screen.findByText("Queue Video")).toBeDefined()
+    expect(screen.getByLabelText("Hide queue")).toBeDefined()
+  })
+
+  it("submitting a link adds it to the stored queue", async () => {
+    const input = await openPanel()
+    fireEvent.change(input!, { target: { value: Q2_URL } })
+    fireEvent.submit(input!.closest("form")!)
+    expect(JSON.parse(localStorage.getItem(KEYS.settings)!).youtubeQueue).toEqual([Q1_URL, Q2_URL])
+    expect(toast.success).toHaveBeenCalledWith("Added to queue")
+  })
+
+  it("rejects a duplicate of the main link and of a queued entry", async () => {
+    const input = await openPanel()
+    // Same video as the main link, different spelling
+    fireEvent.change(input!, { target: { value: "https://youtu.be/dQw4w9WgXcQ" } })
+    fireEvent.submit(input!.closest("form")!)
+    expect(toast.error).toHaveBeenCalledWith("That's already the main link")
+    // Exact duplicate of a queued entry
+    fireEvent.change(input!, { target: { value: Q1_URL } })
+    fireEvent.submit(input!.closest("form")!)
+    expect(toast.error).toHaveBeenCalledWith("That link is already in the queue")
+    expect(JSON.parse(localStorage.getItem(KEYS.settings)!).youtubeQueue).toEqual([Q1_URL])
+  })
+
+  it("a row's remove button drops it from the queue", async () => {
+    await openPanel()
+    fireEvent.click(await screen.findByLabelText(/^Remove /))
+    expect(JSON.parse(localStorage.getItem(KEYS.settings)!).youtubeQueue).toEqual([])
+  })
+
+  it("clicking a row plays that link", async () => {
+    await openPanel()
+    fireEvent.click(await screen.findByTitle("Queue Video"))
+    expect(playYouTubeUrl).toHaveBeenCalledWith(Q1_URL)
+  })
+
+  it("each queue row gets a drag-to-reorder handle", async () => {
+    localStorage.setItem(
+      KEYS.settings,
+      JSON.stringify({
+        youtubeEnabled: true,
+        youtubeUrl: MAIN_URL,
+        youtubeQueue: [Q1_URL, Q2_URL],
+      }),
+    )
+    await openPanel()
+    expect(screen.getAllByLabelText(/^Reorder /)).toHaveLength(2)
   })
 })

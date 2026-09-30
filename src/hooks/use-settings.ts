@@ -237,7 +237,13 @@ export function useSettings() {
     setAlarmVolume: (v: number) => set("alarmVolume", v),
     setYouTubeUrl: (v: string) => set("youtubeUrl", v),
     setYouTubeQueue: (v: string[]) => set("youtubeQueue", v),
-  }), [set])
+    // One drag = one save; both halves go out as a single patch.
+    setNowPlayingPos: (x: number, y: number) => {
+      dispatch({ type: "SET", key: "nowPlayingX", value: x })
+      dispatch({ type: "SET", key: "nowPlayingY", value: y })
+      persist({ nowPlayingX: x, nowPlayingY: y })
+    },
+  }), [set, persist])
 
   const toggleSound = useCallback((key: SoundKey) => {
     const ek = `${key}Enabled` as keyof Settings

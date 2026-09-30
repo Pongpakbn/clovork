@@ -29,7 +29,6 @@ import { toast } from "sonner"
 // Fixture ids must be 11 chars — parseYouTubeUrl rejects shorter ones
 const MAIN_URL = "https://www.youtube.com/watch?v=MAINVIDEO01"
 const Q1_URL = "https://youtu.be/QUEUEVIDEO1"
-const Q2_URL = "https://www.youtube.com/watch?v=QUEUEVIDEO2"
 
 function storedSettings() {
   return JSON.parse(localStorage.getItem(KEYS.settings) ?? "{}")
@@ -43,7 +42,7 @@ function renderMixer(muted = false) {
   return render(<SoundMixer muted={muted} />, { wrapper: Wrapper })
 }
 
-describe("SoundMixer YouTube link + queue", () => {
+describe("SoundMixer YouTube link", () => {
   beforeEach(() => {
     localStorage.clear()
     localStorage.setItem(
@@ -82,69 +81,5 @@ describe("SoundMixer YouTube link + queue", () => {
     expect(storedSettings().youtubeUrl).toBe(MAIN_URL)
     expect(playYouTubeUrl).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalled()
-  })
-
-  it("Enter in the queue field adds the link to the queue", async () => {
-    renderMixer()
-    await screen.findByDisplayValue(MAIN_URL)
-    const input = screen.getByLabelText("Queue link") as HTMLInputElement
-    fireEvent.change(input, { target: { value: Q1_URL } })
-    fireEvent.submit(input.closest("form")!)
-    expect(storedSettings().youtubeQueue).toEqual([Q1_URL])
-    expect((screen.getByLabelText("Queue link") as HTMLInputElement).value).toBe("")
-  })
-
-  it("queue rejects duplicates of the main link and of queued entries", async () => {
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL],
-      }),
-    )
-    renderMixer()
-    const input = (await screen.findByLabelText("Queue link")) as HTMLInputElement
-    await screen.findByTitle(Q1_URL)
-    // Same video as the main link, different spelling
-    fireEvent.change(input, { target: { value: "https://youtu.be/MAINVIDEO01" } })
-    fireEvent.submit(input.closest("form")!)
-    expect(storedSettings().youtubeQueue).toEqual([Q1_URL])
-    expect(toast.error).toHaveBeenCalledWith("That's already the main link")
-    // Exact duplicate of a queued entry
-    fireEvent.change(input, { target: { value: Q1_URL } })
-    fireEvent.submit(input.closest("form")!)
-    expect(storedSettings().youtubeQueue).toEqual([Q1_URL])
-    expect(toast.error).toHaveBeenCalledWith("That link is already in the queue")
-  })
-
-  it("queue rejects links that aren't YouTube", async () => {
-    renderMixer()
-    await screen.findByDisplayValue(MAIN_URL)
-    const input = screen.getByLabelText("Queue link") as HTMLInputElement
-    fireEvent.change(input, { target: { value: "https://example.com/video" } })
-    fireEvent.submit(input.closest("form")!)
-    expect(storedSettings().youtubeQueue).toBeUndefined()
-    expect(toast.error).toHaveBeenCalled()
-  })
-
-  it("move down and remove adjust the queue order", async () => {
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL, Q2_URL],
-      }),
-    )
-    renderMixer()
-    // The rows render only once settings sync from storage
-    await screen.findByTitle(Q1_URL)
-    // Move the first row (Q1) below Q2
-    fireEvent.click(screen.getAllByLabelText("Move down")[0])
-    expect(storedSettings().youtubeQueue).toEqual([Q2_URL, Q1_URL])
-    // Removing the first row (now Q2) leaves Q1
-    fireEvent.click(screen.getAllByLabelText("Remove")[0])
-    expect(storedSettings().youtubeQueue).toEqual([Q1_URL])
   })
 })

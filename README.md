@@ -5,7 +5,7 @@ A focused Pomodoro timer with ambient sounds, themes, and a distraction-free foc
 ## Features
 
 - **Pomodoro Timer** - Work/short break/long break cycles with customizable durations, countdown display, multiple visual themes (Midnight, Sakura, Forest, Ocean, Sunset, Seasonal)
-- **Ambient Sounds** - Built-in rain, cafe, fire, and lofi soundscapes using Web Audio API, plus any YouTube link as a custom sound (played through YouTube's official embed player) with a desktop now-playing card (cover thumbnail, seekable progress bar, play/pause). The next-track button walks a saved playlist or radio mix inside YouTube's ordering, and for a single video it cycles a self-managed queue (built in the sound mixer) before falling back to YouTube's radio
+- **Ambient Sounds** - Built-in rain, cafe, fire, and lofi soundscapes using Web Audio API, plus any YouTube link as a custom sound (played through YouTube's official embed player) with a desktop now-playing card (draggable anywhere, cover thumbnail, seekable progress bar, play/pause, and a collapsible queue panel: paste links, drag to reorder, see thumbnails and titles, play or remove entries). The next-track button — and a track finishing naturally — walks a saved playlist or radio mix inside YouTube's ordering, and for a single video it cycles the queue before falling back to YouTube's radio
 - **Focus Mode** - Distraction-free fullscreen overlay
 - **Breathing Exercise** - Guided breathing before sessions
 - **Dark/Light/System Theme** - Full theme support with auto-switching
@@ -45,6 +45,7 @@ src/
 ├── app/                    # Next.js App Router pages
 │   ├── (app)/timer/       # Timer page (the app's single route)
 │   ├── api/health/        # Health check endpoint
+│   ├── api/yt-meta/       # YouTube oEmbed proxy (titles/thumbnails for the queue)
 │   ├── error.tsx          # Route-level error boundary
 │   ├── global-error.tsx   # Root layout error boundary
 │   └── not-found.tsx      # 404 page

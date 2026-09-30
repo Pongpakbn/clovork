@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { AnimatePresence, motion } from "framer-motion"
-import { Music, Pause, Play, SkipForward } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { AnimatePresence, motion, Reorder, useDragControls, useMotionValue } from "framer-motion"
+import { ChevronDown, GripVertical, Music, Pause, Play, Plus, SkipForward, X } from "lucide-react"
 import Image from "next/image"
+import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
 import {
   getYouTubePlayerInfo,
@@ -12,14 +13,128 @@ import {
   seekYouTubeTo,
   startYouTubeRadio,
   toggleYouTubePlayback,
+  youTubeLoadedRefKey,
   type YouTubePlayerInfo,
 } from "@/lib/audio"
-import { nextQueueUrl, parseYouTubeUrl, youTubeThumbnailUrl } from "@/lib/youtube"
+import { nextQueueUrl, parseYouTubeUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
 import { splitClock } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
+
+// Compact row label for a queued link — strip the scheme so "youtu.be/…"
+// fits the narrow card column (same treatment the mixer used).
+const shortUrl = (u: string) => {
+  const bare = u.replace(/^https?:\/\/(www\.)?/i, "")
+  return bare.length > 42 ? `${bare.slice(0, 41)}…` : bare
+}
+
+// ── Queue panel metadata ────────────────────────────────────────────────────
+// Titles for queued links come from YouTube's public oEmbed endpoint (no
+// key, called once per link and cached for the session). A failed fetch —
+// offline, dead video, blocked — caches null and the row falls back to the
+// short URL over a placeholder icon.
+interface YtMeta {
+  title: string
+  thumb?: string
+}
+
+const metaCache = new Map<string, Promise<YtMeta | null>>()
+function fetchQueueMeta(url: string): Promise<YtMeta | null> {
+  const hit = metaCache.get(url)
+  if (hit) return hit
+  // youtube.com's oEmbed sends no CORS headers, so this goes through our
+  // own /api/yt-meta proxy — a direct call here would always fail.
+  const p = fetch(`/api/yt-meta?url=${encodeURIComponent(url)}`)
+    .then(r => (r.ok ? r.json() : null))
+    .then((d): YtMeta | null =>
+      d && typeof d.title === "string"
+        ? { title: d.title, thumb: typeof d.thumbnail_url === "string" ? d.thumbnail_url : undefined }
+        : null,
+    )
+    .catch(() => null)
+  metaCache.set(url, p)
+  return p
+}
+
+function useQueueMeta(url: string): YtMeta | null {
+  const [meta, setMeta] = useState<YtMeta | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetchQueueMeta(url).then(m => {
+      if (alive) setMeta(m)
+    })
+    return () => {
+      alive = false
+    }
+  }, [url])
+  return meta
+}
+
+// One row of the expanded queue: cover thumbnail (direct from i.ytimg.com
+// for videos, oEmbed's for playlists), oEmbed title or short-URL fallback,
+// click to play, X to remove, grip to drag-reorder (handle-only — the row
+// body must stay a click target). The currently loaded entry is highlighted.
+function QueueRow({ url, active, onPlay, onRemove }: {
+  url: string
+  active: boolean
+  onPlay: () => void
+  onRemove: () => void
+}) {
+  const meta = useQueueMeta(url)
+  const [imgFailed, setImgFailed] = useState(false)
+  const rowControls = useDragControls()
+  const videoId = parseYouTubeUrl(url)?.videoId
+  const src = videoId ? youTubeThumbnailUrl(videoId) : meta?.thumb ?? null
+  const label = meta?.title ?? shortUrl(url)
+  return (
+    <Reorder.Item
+      value={url}
+      dragListener={false}
+      dragControls={rowControls}
+      className="flex items-center gap-0.5"
+    >
+      <button
+        type="button"
+        onPointerDown={e => rowControls.start(e)}
+        aria-label={`Reorder ${label}`}
+        title="Drag to reorder"
+        className="shrink-0 cursor-grab touch-none select-none text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing"
+      >
+        <GripVertical className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={onPlay}
+        title={label}
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-foreground/5 ${active ? "bg-foreground/10" : ""}`}
+      >
+        <span className="relative h-8 w-14 shrink-0 overflow-hidden rounded bg-muted/50">
+          {src && !imgFailed ? (
+            <Image
+              src={src}
+              alt=""
+              fill
+              sizes="56px"
+              className="object-cover"
+              draggable={false}
+              onError={() => setImgFailed(true)}
+            />
+          ) : (
+            <Music className="absolute inset-0 m-auto h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          )}
+        </span>
+        <span className={`min-w-0 flex-1 truncate text-[11px] ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+          {label}
+        </span>
+      </button>
+      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onRemove} aria-label={`Remove ${label}`}>
+        <X className="h-3.5 w-3.5" />
+      </Button>
+    </Reorder.Item>
+  )
+}
 
 // Viewport gate for a desktop-only card — matches the lg breakpoint so JS
 // stops polling (and the card unmounts) on the device classes where the CSS
@@ -40,11 +155,15 @@ function useMinWidth(px: number): boolean {
  * Mini "now playing" card for the YouTube sound — the desktop twin of the
  * BreakSuggestions corner slot (fixed top-8 left-8 z-30). Shows the cover
  * thumbnail, track title, a seekable progress bar and play/pause + next.
+ * The header is a drag surface: the card can be parked anywhere on screen
+ * (offsets persist in settings; double-click the header to reset).
  *
  * "Next" walks whatever the player holds: a saved playlist or a radio mix
  * (audio.ts loads RD mixes) advances inside YouTube's ordering; a single
  * video moves through the user's queue (settings.youtubeQueue) cyclically
- * and, with no queue, hands off to the radio mix.
+ * and, with no queue, hands off to the radio mix. A track that plays to its
+ * end auto-advances the same way (audio.ts handles ENDED directly, so it
+ * works with the card hidden).
  *
  * audio.ts deliberately stays React/store-free (circular import), so the
  * card polls its plain snapshot getter on a short interval instead of
@@ -65,6 +184,9 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
   // player actually landed there — clearing immediately would flash the thumb
   // back to the pre-seek position for up to one poll interval.
   const [seekHold, setSeekHold] = useState<number | null>(null)
+  // The queue panel behind the header chevron, and its link input.
+  const [queueOpen, setQueueOpen] = useState(false)
+  const [queueInput, setQueueInput] = useState("")
 
   // Mirror state for the interval closure + release tracking (refs read in
   // the poll; states drive the render). Active pointers are tracked by id —
@@ -144,14 +266,91 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
   const duration = info?.duration ?? 0
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
 
+  // ── Drag-to-move ────────────────────────────────────────────────────────
+  // The card drifts from its fixed top-left home by x/y offsets, persisted
+  // in settings so the spot survives reloads. Only the header starts a drag
+  // (dragListener={false}) — the seek bar and buttons beneath must keep
+  // working as controls, not become drag surfaces.
+  const x = useMotionValue(0)
+  const y = useMotionValue(0)
+  const dragControls = useDragControls()
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const draggingRef = useRef(false)
+
+  // Nudge the card back inside the viewport (4px margin) after a drag or a
+  // window resize — offsets are trusted only at apply time.
+  const commitPos = useCallback(() => {
+    const el = cardRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    let dx = 0
+    let dy = 0
+    if (r.left < 4) dx = 4 - r.left
+    else if (r.right > window.innerWidth - 4) dx = window.innerWidth - 4 - r.right
+    if (r.top < 4) dy = 4 - r.top
+    else if (r.bottom > window.innerHeight - 4) dy = window.innerHeight - 4 - r.bottom
+    if (dx) x.set(x.get() + dx)
+    if (dy) y.set(y.get() + dy)
+  }, [x, y])
+
+  // Saved offsets apply on every settings change unless a drag is live; a
+  // restore re-clamps in case the window shrank since the position was
+  // saved (the 0,0 home never needs it at the card's desktop-only widths).
+  useEffect(() => {
+    if (draggingRef.current) return
+    x.set(s.nowPlayingX ?? 0)
+    y.set(s.nowPlayingY ?? 0)
+    if ((s.nowPlayingX ?? 0) === 0 && (s.nowPlayingY ?? 0) === 0) return
+    const id = requestAnimationFrame(commitPos)
+    return () => cancelAnimationFrame(id)
+  }, [s.nowPlayingX, s.nowPlayingY, x, y, commitPos])
+
   const handleNext = () => {
     if (info?.isPlaylist) {
       nextYouTubeTrack()
       return
     }
-    const next = nextQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], info?.loadedRefKey ?? null)
+    // The live loaded key, not the polled snapshot — a snapshot up to one
+    // poll interval stale made two quick presses compute the same next
+    // entry twice (the track repeated instead of advancing).
+    const currentKey = youTubeLoadedRefKey() ?? info?.loadedRefKey ?? null
+    const next = nextQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
     if (next) playYouTubeUrl(next)
     else startYouTubeRadio()
+  }
+
+  // Card-side queue entry. The main link lives in the mixer's YouTube field —
+  // the card only renders once one is set, so every link pasted here joins
+  // the queue. Same validation rules the queue always had: parseable, not a
+  // dupe of the main link or of another entry, 50 max.
+  const addToQueue = () => {
+    const trimmed = queueInput.trim()
+    if (!trimmed) {
+      toast.error("Please enter a YouTube link")
+      return
+    }
+    if (!parseYouTubeUrl(trimmed)) {
+      toast.error("That doesn't look like a YouTube link", {
+        description: "Paste a youtube.com/watch, youtu.be, or playlist link starting with https://",
+      })
+      return
+    }
+    const key = youTubeRefKey(trimmed)
+    if (key && key === youTubeRefKey(s.youtubeUrl ?? "")) {
+      toast.error("That's already the main link")
+      return
+    }
+    if (key && (s.youtubeQueue ?? []).some(u => youTubeRefKey(u) === key)) {
+      toast.error("That link is already in the queue")
+      return
+    }
+    if ((s.youtubeQueue ?? []).length >= 50) {
+      toast.error("Queue is full", { description: "Remove a link before adding another (50 max)." })
+      return
+    }
+    s.setYouTubeQueue([...(s.youtubeQueue ?? []), trimmed])
+    setQueueInput("")
+    toast.success("Added to queue")
   }
 
   return (
@@ -159,14 +358,43 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
       {visible && (
         <motion.div
           key="now-playing"
-          initial={{ opacity: 0, y: 10, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, scale: 0.95 }}
+          ref={cardRef}
+          drag
+          dragListener={false}
+          dragControls={dragControls}
+          dragMomentum={false}
+          style={{ x, y }}
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.95 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
+          onDragStart={() => {
+            draggingRef.current = true
+          }}
+          onDragEnd={() => {
+            draggingRef.current = false
+            commitPos()
+            s.setNowPlayingPos(Math.round(x.get()), Math.round(y.get()))
+          }}
+          whileDrag={{ cursor: "grabbing" }}
           className="fixed top-8 left-8 z-30 w-64 rounded-2xl border border-border bg-background/70 backdrop-blur-2xl shadow-2xl overflow-hidden"
         >
-          <div className="flex items-center gap-2.5 p-3 pb-2">
-            <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted/50">
+          <div
+            onPointerDown={e => dragControls.start(e)}
+            onDoubleClick={() => {
+              x.set(0)
+              y.set(0)
+              s.setNowPlayingPos(0, 0)
+            }}
+            title="Drag to move · double-click to reset"
+            className="flex cursor-grab touch-none select-none items-center gap-2.5 p-3 pb-2 active:cursor-grabbing"
+          >
+            {/* pointer-events-none: the thumbnail is the header's biggest
+                grab target, but the <img> under it starts a NATIVE image drag
+                on press-and-move, which cancels the pointer stream and kills
+                the card drag (select-none doesn't prevent img dragging).
+                Pass-through keeps presses on the header drag surface. */}
+            <div className="pointer-events-none relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted/50">
               {videoId && !imgFailed ? (
                 <Image
                   src={youTubeThumbnailUrl(videoId)}
@@ -174,6 +402,7 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
                   fill
                   sizes="80px"
                   className="object-cover"
+                  draggable={false}
                   onError={() => setImgFailed(true)}
                 />
               ) : (
@@ -191,6 +420,21 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
                 {clock(position)} / {duration > 0 ? clock(duration) : "—"}
               </p>
             </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0"
+              aria-expanded={queueOpen}
+              aria-label={queueOpen ? "Hide queue" : "Show queue"}
+              onClick={() => setQueueOpen(o => !o)}
+              // The chevron lives on the drag surface but must behave as a
+              // plain button — no drag from its presses, no position reset
+              // from a double-click.
+              onPointerDown={e => e.stopPropagation()}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <ChevronDown className={`h-4 w-4 transition-transform ${queueOpen ? "rotate-180" : ""}`} />
+            </Button>
           </div>
 
           <div className="space-y-1.5 px-3 pb-3">
@@ -254,6 +498,68 @@ export function NowPlayingCard({ muted }: { muted: boolean }) {
               </Button>
             </div>
           </div>
+
+          <AnimatePresence initial={false}>
+            {queueOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.25, ease: "easeOut" }}
+                className="overflow-hidden border-t border-border/50"
+                // The card may sit near the screen's bottom edge — once the
+                // panel has expanded, nudge the whole card back in bounds.
+                onAnimationComplete={commitPos}
+              >
+                <div className="space-y-2 p-3 pt-2.5">
+                  <form
+                    className="flex gap-1.5"
+                    onSubmit={e => {
+                      e.preventDefault()
+                      addToQueue()
+                    }}
+                  >
+                    <input
+                      type="text"
+                      inputMode="url"
+                      value={queueInput}
+                      onChange={e => setQueueInput(e.target.value)}
+                      placeholder="Add a link to the queue…"
+                      aria-label="Queue link"
+                      className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-border/50 bg-transparent text-xs focus:outline-none focus:border-foreground/20"
+                    />
+                    <Button type="submit" size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label="Add to queue">
+                      <Plus className="h-3.5 w-3.5" />
+                    </Button>
+                  </form>
+                  {(s.youtubeQueue ?? []).length > 0 ? (
+                    <Reorder.Group
+                      axis="y"
+                      as="ul"
+                      values={s.youtubeQueue ?? []}
+                      onReorder={q => s.setYouTubeQueue(q)}
+                      className="max-h-48 space-y-0.5 overflow-y-auto"
+                      aria-label="YouTube queue"
+                    >
+                      {(s.youtubeQueue ?? []).map(u => (
+                        <QueueRow
+                          key={u}
+                          url={u}
+                          active={youTubeRefKey(u) === (youTubeLoadedRefKey() ?? info?.loadedRefKey)}
+                          onPlay={() => playYouTubeUrl(u)}
+                          onRemove={() => s.setYouTubeQueue((s.youtubeQueue ?? []).filter(q => q !== u))}
+                        />
+                      ))}
+                    </Reorder.Group>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Queue is empty — Next hands off to YouTube&apos;s radio mix.
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
       )}
     </AnimatePresence>

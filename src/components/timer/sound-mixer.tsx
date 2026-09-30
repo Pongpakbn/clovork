@@ -2,22 +2,14 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { ChevronDown, ChevronUp, Plus, X } from "lucide-react"
 import { useSettings, type SoundKey } from "@/hooks/use-settings"
 import { playSound, playYouTubeUrl, stopSound, setVolume as setWebVolume, setYouTubeUrl } from "@/lib/audio"
-import { parseYouTubeUrl, youTubeRefKey } from "@/lib/youtube"
+import { parseYouTubeUrl } from "@/lib/youtube"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 const SOUNDS: SoundKey[] = ["rain", "cafe", "fire", "lofi", "youtube"]
-
-// Compact row label for a queued link — strip the scheme so "youtu.be/…"
-// fits the narrow drawer column.
-const shortUrl = (u: string) => {
-  const bare = u.replace(/^https?:\/\/(www\.)?/i, "")
-  return bare.length > 42 ? `${bare.slice(0, 41)}…` : bare
-}
 
 const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
   rain:  { icon: "🌧️", label: "Rain" },
@@ -119,12 +111,7 @@ export function SoundMixer({ muted }: SoundMixerProps) {
             step={5}
             disabled={muted}
           />
-          {key === "youtube" && (
-            <>
-              <YouTubeUrlInput muted={muted} />
-              <YouTubeQueue />
-            </>
-          )}
+          {key === "youtube" && <YouTubeUrlInput muted={muted} />}
         </div>
       ))}
     </div>
@@ -193,103 +180,3 @@ function YouTubeUrlInput({ muted }: { muted: boolean }) {
   )
 }
 
-// The playback queue the now-playing card's Next button cycles through when
-// the main link is a single video (a saved playlist advances inside YouTube's
-// own ordering instead). Entries are validated and deduped against the main
-// link and each other by ref key, so the same video can't appear twice under
-// two URL spellings.
-function YouTubeQueue() {
-  const s = useSettings()
-  const [value, setValue] = useState("")
-  const queue = s.youtubeQueue ?? []
-
-  const add = () => {
-    const trimmed = value.trim()
-    if (!trimmed) {
-      toast.error("Please enter a YouTube link")
-      return
-    }
-    if (!parseYouTubeUrl(trimmed)) {
-      toast.error("That doesn't look like a YouTube link", {
-        description: "Paste a youtube.com/watch, youtu.be, or playlist link starting with https://",
-      })
-      return
-    }
-    const key = youTubeRefKey(trimmed)
-    if (key && key === youTubeRefKey(s.youtubeUrl ?? "")) {
-      toast.error("That's already the main link")
-      return
-    }
-    if (key && queue.some(u => youTubeRefKey(u) === key)) {
-      toast.error("That link is already in the queue")
-      return
-    }
-    if (queue.length >= 50) {
-      toast.error("Queue is full", { description: "Remove a link before adding another (50 max)." })
-      return
-    }
-    s.setYouTubeQueue([...queue, trimmed])
-    setValue("")
-    toast.success("Added to queue")
-  }
-
-  const move = (i: number, dir: -1 | 1) => {
-    const j = i + dir
-    if (j < 0 || j >= queue.length) return
-    const next = [...queue]
-    ;[next[i], next[j]] = [next[j], next[i]]
-    s.setYouTubeQueue(next)
-  }
-
-  const remove = (i: number) => {
-    s.setYouTubeQueue(queue.filter((_, k) => k !== i))
-  }
-
-  return (
-    <div className="space-y-1.5 pl-7">
-      <p className="text-[11px] text-muted-foreground">
-        Queue — the card&apos;s Next button cycles through these.
-      </p>
-      <form
-        className="flex gap-2"
-        onSubmit={e => {
-          e.preventDefault()
-          add()
-        }}
-      >
-        <input
-          type="text"
-          inputMode="url"
-          value={value}
-          onChange={e => setValue(e.target.value)}
-          placeholder="Add a link to the queue…"
-          aria-label="Queue link"
-          className="flex-1 px-3 py-1.5 rounded-lg border border-border/50 bg-transparent text-xs focus:outline-none focus:border-foreground/20"
-        />
-        <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" aria-label="Add to queue">
-          <Plus className="h-4 w-4" />
-        </Button>
-      </form>
-      {queue.length > 0 && (
-        <ul className="space-y-1" aria-label="YouTube queue">
-          {queue.map((u, i) => (
-            <li key={`${i}-${u}`} className="flex items-center gap-0.5">
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={u}>
-                {shortUrl(u)}
-              </span>
-              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">
-                <ChevronUp className="h-3.5 w-3.5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={i === queue.length - 1} onClick={() => move(i, 1)} aria-label="Move down">
-                <ChevronDown className="h-3.5 w-3.5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => remove(i)} aria-label="Remove">
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}

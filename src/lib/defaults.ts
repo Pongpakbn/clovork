@@ -17,6 +17,9 @@ export const DEFAULT_SETTINGS = {
   youtubeVolume: 50,
   youtubeUrl: "",
   youtubeQueue: [] as string[],
+  // Now-playing card drag offsets from its fixed home (top-left, px).
+  nowPlayingX: 0,
+  nowPlayingY: 0,
   rainEnabled: false,
   rainVolume: 50,
   cafeEnabled: false,

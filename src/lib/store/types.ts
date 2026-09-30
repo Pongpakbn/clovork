@@ -29,6 +29,11 @@ export const settingsSchema = z.object({
   // each entry is validated where it's used (parseYouTubeUrl), and the cap
   // keeps a corrupt storage blob from bloating the settings.
   youtubeQueue: z.array(z.string()).max(50).catch([]),
+  // Now-playing card drag offsets from its fixed home (top-left, px) —
+  // clamped back into the viewport wherever they're applied, so the catch
+  // only has to keep the type sane.
+  nowPlayingX: z.number().catch(0),
+  nowPlayingY: z.number().catch(0),
   rainEnabled: z.boolean().catch(DEFAULT_SETTINGS.rainEnabled),
   rainVolume: volume(DEFAULT_SETTINGS.rainVolume),
   cafeEnabled: z.boolean().catch(DEFAULT_SETTINGS.cafeEnabled),

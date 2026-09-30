@@ -3,7 +3,7 @@
 // Web Audio API ambient sound generators
 
 import { toast } from "sonner"
-import { parseYouTubeUrl, youTubeRadioListId, type YouTubeRef } from "@/lib/youtube"
+import { nextQueueUrl, parseYouTubeUrl, youTubeRadioListId, youTubeRefKey, type YouTubeRef } from "@/lib/youtube"
 
 type SoundType = "rain" | "cafe" | "fire" | "lofi" | "youtube"
 
@@ -20,10 +20,34 @@ interface AudioNodes {
 const contexts: Partial<Record<SoundType, AudioNodes>> = {}
 let lofiAudio: HTMLAudioElement | null = null
 
-// Live lofi stream. Cross-origin and inherently offline-unavailable —
-// failures are surfaced (rate-limited) in playSound rather than swallowed.
-const LOFI_STREAM_URL = "https://live.lofiradio.ru/mp3_128"
+// Live chill stream behind the Lofi tile. Cross-origin and inherently
+// offline-unavailable — failures are surfaced (rate-limited) in playSound
+// rather than swallowed. Was live.lofiradio.ru/mp3_128 until that host's TLS
+// certificate lapsed unrenewed (2026-09-30). The first replacement, SomaFM's
+// Groove Salad, looked fine to curl but 403s real browser requests (hotlink
+// protection on Origin/Referer) — so probe replacements from a page context,
+// not curl. Radio Paradise's Mellow mix (eclectic chill, AAC) verified
+// playing from the app page.
+const LOFI_STREAM_URL = "https://stream.radioparadise.com/mellow-128"
 let lastLofiErrorAt = 0
+
+// Reports a failed stream (at most once every 30s) and drops the element so
+// the next toggle retries. Shared by the initial play() rejection and the
+// element's error event — a stream that dies mid-playback only fires the
+// latter, which previously went silent until the next toggle.
+function failLofi(el: HTMLAudioElement): void {
+  // stopSound's teardown (removeAttribute + load()) also fires error for the
+  // now-sourceless element — only the active one may report.
+  if (lofiAudio !== el) return
+  lofiAudio = null
+  const now = Date.now()
+  if (now - lastLofiErrorAt > 30_000) {
+    lastLofiErrorAt = now
+    toast.error("Lofi stream unavailable", {
+      description: "The live stream couldn't be reached — check your connection and toggle it again to retry.",
+    })
+  }
+}
 
 // ── YouTube sound (IFrame Player API) ──────────────────────────────────────
 // YouTube content can only be played through YouTube's own embedded player —
@@ -36,6 +60,14 @@ let lastLofiErrorAt = 0
 let youtubeUrl = ""
 export function setYouTubeUrl(url: string): void {
   youtubeUrl = url
+}
+
+// The queue lives in settings too — mirrored in beside the link (same
+// circular-import story) so track-end can walk it the way the card's Next
+// button does.
+let youtubeQueue: readonly string[] = []
+export function setYouTubeQueue(queue: readonly string[]): void {
+  youtubeQueue = queue
 }
 
 interface YTPlayer {
@@ -61,6 +93,7 @@ interface YTNamespace {
       playerVars?: Record<string, string | number>
       events?: {
         onReady?: (e: { target: YTPlayer }) => void
+        onStateChange?: (e: { data: number; target: YTPlayer }) => void
         onError?: (e: { data: number }) => void
       }
     },
@@ -96,6 +129,13 @@ let ytOverrideUrl: string | null = null
 // True once the player was pointed at an auto-generated radio mix (RD…) —
 // nextVideo() then walks the mix, and the card shows playlist controls.
 let ytRadioActive = false
+// First key that errored during the current skip-forward lap (see onError) —
+// cleared when a track actually starts playing.
+let ytErrorSkipOrigin: string | null = null
+// When a radio mix last failed to load. The auto-advance's radio fallback
+// goes quiet for a while after a failure instead of loop-restarting the
+// saved track (end → radio fails → restore → track ends → radio fails → …).
+let ytRadioFailAt = 0
 let ytWantedVolume = 0
 let ytApiPromise: Promise<YTNamespace> | null = null
 let lastYtErrorAt = 0
@@ -159,6 +199,46 @@ function buildEmbedSrc(ref: YouTubeRef): string {
   return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ref.videoId ?? "")}?${params}`
 }
 
+// ── Auto-advance on track end ───────────────────────────────────────────────
+// The ENDED state (0) of a natural finish. Playlist and radio embeds fire it
+// between their own tracks too — and then move on by themselves — so the
+// advance waits out a short grace period and only fires when the player is
+// STILL ended: a lone video that stopped, or a playlist that finished its
+// last entry. Acting immediately here would skip every other track of a mix.
+let ytEndedTimer: ReturnType<typeof setTimeout> | null = null
+
+function ytHandleEnded(): void {
+  if (ytEndedTimer) clearTimeout(ytEndedTimer)
+  ytEndedTimer = setTimeout(() => {
+    ytEndedTimer = null
+    const player = ytPlayer
+    // Toggled off / card-paused while the grace period ran — stay stopped.
+    if (!player || !ytPlayerReady || !ytPlayWanted || ytUserPaused) return
+    // Anything (YouTube's own playlist walk, the user, a card action) moved
+    // the player off ENDED in the meantime — nothing to advance.
+    if (ytState() !== 0) return
+    if (ytRadioActive || parseYouTubeUrl(ytOverrideUrl ?? youtubeUrl)?.playlistId) {
+      // A playlist/radio the player stopped on — walk it on.
+      player.nextVideo()
+      return
+    }
+    // Lone video: continue through the queue (cyclically), and with no queue
+    // hand off to the radio mix — exactly what the card's Next button does.
+    // After a radio failure the mix fallback stays silent for a while: an
+    // automatic restore would end again into the same failing radio.
+    const next = nextQueueUrl(youtubeUrl, youtubeQueue, ytLoadedRef)
+    if (next) playYouTubeUrl(next)
+    else if (Date.now() - ytRadioFailAt > 60_000) startYouTubeRadio()
+  }, 2000)
+}
+
+function clearYtEndedTimer(): void {
+  if (ytEndedTimer) {
+    clearTimeout(ytEndedTimer)
+    ytEndedTimer = null
+  }
+}
+
 // Builds the embed iframe and attaches the IFrame API to it — but only once
 // the embed document has actually loaded. The widget script starts posting
 // into the frame the moment it attaches; attaching while the frame is still
@@ -200,6 +280,11 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
 
     ytPlayer = new api.Player(iframe, {
       events: {
+        onStateChange: ({ data }) => {
+          // A track actually playing ends the error-skip lap (see onError).
+          if (data === 1) ytErrorSkipOrigin = null
+          else if (data === 0) ytHandleEnded()
+        },
         onReady: ({ target }) => {
           ytPlayerReady = true
           target.setVolume(ytWantedVolume)
@@ -225,15 +310,33 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
             150: "The owner disabled embedding for this video.",
           }
           ytErrorToast("YouTube sound unavailable", messages[data] ?? "This link can't be played.")
-          // Dead card-chosen content (queue entry, radio mix) must not keep
-          // ownership of the player — the flags would block the saved link
-          // from ever being restored. Forgetting the loaded ref forces the
-          // restore to actually reload. Settings-driven errors have no flags
-          // set, so this can't loop: the restore's own error sees flags
-          // already false and stops there.
-          if (ytOverrideUrl || ytRadioActive) {
-            ytOverrideUrl = null
+          if (ytRadioActive) {
+            // A mix that failed to load can't be walked (nextVideo would
+            // no-op) — hand the player back to the saved link. ytRadioFailAt
+            // keeps the auto-advance from loop-restarting the failure.
+            ytRadioFailAt = Date.now()
             ytRadioActive = false
+            ytLoadedRef = null
+            playYouTube(ytWantedVolume / 100)
+            return
+          }
+          // Dead card-chosen content (a queue entry, a just-saved link) must
+          // not keep ownership of the player — but a dead queue entry
+          // advances past itself to the next link instead of snapping back
+          // to the saved song, which read as "Next loops to the same track".
+          // The lap starts at the first errored key; coming full circle
+          // (nothing playable ahead) falls back to the saved link. The lap
+          // resets once a track actually plays (see onStateChange).
+          if (ytOverrideUrl) {
+            const origin = ytErrorSkipOrigin ?? ytLoadedRef
+            ytErrorSkipOrigin = origin
+            const next = nextQueueUrl(youtubeUrl, youtubeQueue, ytLoadedRef)
+            if (next && youTubeRefKey(next) !== origin) {
+              playYouTubeUrl(next)
+              return
+            }
+            ytErrorSkipOrigin = null
+            ytOverrideUrl = null
             ytLoadedRef = null
             playYouTube(ytWantedVolume / 100)
           }
@@ -358,6 +461,14 @@ export function getYouTubePlayerInfo(): YouTubePlayerInfo | null {
   } catch {
     return null
   }
+}
+
+// Live loaded-ref key — the card's Next uses this instead of its polled
+// snapshot, which can be up to one poll interval stale and make two quick
+// presses compute the same "next" twice (the track repeats instead of
+// advancing).
+export function youTubeLoadedRefKey(): string | null {
+  return ytLoadedRef
 }
 
 export function toggleYouTubePlayback(): void {
@@ -818,18 +929,8 @@ export function playSound(type: SoundType, volume: number): void {
     el.volume = volume
     el.loop = true
     lofiAudio = el
-    el.play().catch(() => {
-      // Stream unreachable/blocked — clear so the next toggle retries, and
-      // surface it (at most once every 30s) instead of failing silently.
-      if (lofiAudio === el) lofiAudio = null
-      const now = Date.now()
-      if (now - lastLofiErrorAt > 30_000) {
-        lastLofiErrorAt = now
-        toast.error("Lofi stream unavailable", {
-          description: "The live stream couldn't be reached — check your connection and toggle it again to retry.",
-        })
-      }
-    })
+    el.addEventListener("error", () => failLofi(el))
+    el.play().catch(() => failLofi(el))
     return
   }
 
@@ -870,6 +971,8 @@ export function playSound(type: SoundType, volume: number): void {
 export function stopSound(type: SoundType): void {
   if (type === "youtube") {
     ytPlayWanted = false
+    // A pending track-end advance belongs to the playback being stopped.
+    clearYtEndedTimer()
     // A sound re-toggle is an explicit "play again" — clear any card pause
     // and forget queue/radio navigation, so the next enable starts from the
     // saved link again.

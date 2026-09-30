@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 import { useSettings, type SoundKey } from "@/hooks/use-settings"
-import { playSound, stopSound, stopAll, setYouTubeUrl } from "@/lib/audio"
+import { playSound, stopSound, stopAll, setYouTubeUrl, setYouTubeQueue } from "@/lib/audio"
 
 const SOUNDS: SoundKey[] = ["rain", "cafe", "fire", "lofi", "youtube"]
 
@@ -13,6 +13,7 @@ export function useAmbientSounds(muted: boolean) {
     // audio.ts can't read settings itself (circular import), so the link is
     // mirrored in on every pass — a changed URL reaches the player here.
     setYouTubeUrl(s.youtubeUrl ?? "")
+    setYouTubeQueue(s.youtubeQueue ?? [])
     const soundMap: Record<SoundKey, { enabled: boolean; volume: number }> = {
       rain: { enabled: s.rainEnabled, volume: s.rainVolume },
       cafe: { enabled: s.cafeEnabled, volume: s.cafeVolume },
@@ -34,6 +35,7 @@ export function useAmbientSounds(muted: boolean) {
     s.rainEnabled, s.cafeEnabled, s.fireEnabled, s.lofiEnabled, s.youtubeEnabled,
     s.rainVolume, s.cafeVolume, s.fireVolume, s.lofiVolume, s.youtubeVolume,
     s.youtubeUrl,
+    s.youtubeQueue,
     s.masterVolume,
     muted,
   ])
