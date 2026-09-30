@@ -1,7 +1,21 @@
 import path from "path"
+import { execSync } from "child_process"
 import type { NextConfig } from "next"
 
 const isDev = process.env.NODE_ENV !== "production"
+
+// Build stamp inlined into the bundle (env is build-time via DefinePlugin —
+// see node_modules/next/dist/docs env.md). The app logs it on load so "is
+// production actually running this build?" is answerable from the console —
+// deploys are manual on a server, and a stale process has already fooled us
+// once. Git-less builds (e.g. from a tarball) fall back to a timestamp.
+function buildStamp(): string {
+  try {
+    return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim()
+  } catch {
+    return `nogit-${new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16)}`
+  }
+}
 
 // Content-Security-Policy. The app loads only first-party code but external
 // media (Unsplash/Unsplash-style backgrounds, Tenor/Giphy GIFs, the lofi
@@ -47,6 +61,10 @@ const swHeaders = [
 const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
+  },
+  env: {
+    // Note: keys starting with "__" are rejected by Next's env validation
+    CLOVORK_BUILD: buildStamp(),
   },
   // Don't leak framework/version via X-Powered-By
   poweredByHeader: false,

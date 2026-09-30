@@ -247,30 +247,64 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
 
   // Timer tick — subscribed once per run; remaining time is always derived
   // from Date.now() against the run's start/base refs, never accumulated.
-  // A self-correcting setTimeout chain, NOT setInterval: interval ticks drift
-  // and bunch when the main thread is busy (a late tick is followed by an
-  // early one to hold the average rate), which the flip clock renders as
-  // jittery, uneven flips. Each fire re-aims at the run's next whole-second
-  // boundary so every flip lands on the same beat no matter how late the
-  // previous tick fired.
+  // Two layers keep the flip clock on an even beat:
+  //  1. A self-correcting setTimeout chain (NOT setInterval — interval ticks
+  //     drift and bunch when the main thread is busy), each fire re-aimed at
+  //     the run's next whole-second boundary.
+  //  2. A rAF probe as a frame-accurate backstop: browsers may still delay
+  //     or coalesce the timeout by tens of ms, but a probe running on every
+  //     rendered frame promotes the display the instant the wall-clock
+  //     second crosses — the flip lands within one frame of the boundary no
+  //     matter how the timer was delayed. Idles at a Date.now() per frame,
+  //     pauses with the tab like all rAF does (the visibilitychange handler
+  //     covers wake-ups).
   useEffect(() => {
     if (isRunning) {
-      const tick = () => {
-        const deltaSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000)
-        const nextRemaining = baseTimeRef.current - deltaSeconds
+      let raf = 0
+      let lastApplied = baseTimeRef.current - Math.floor((Date.now() - startTimeRef.current) / 1000)
+
+      const compute = () =>
+        baseTimeRef.current - Math.floor((Date.now() - startTimeRef.current) / 1000)
+
+      // Returns true when the run just completed (nothing left to schedule)
+      const apply = (): boolean => {
+        const nextRemaining = compute()
         if (nextRemaining <= 0) {
           clearTimer()
+          cancelAnimationFrame(raf)
           setTimeRemaining(0)
           handleCompleteRef.current()
-          return
+          return true
         }
-        setTimeRemaining(nextRemaining)
+        if (nextRemaining !== lastApplied) {
+          lastApplied = nextRemaining
+          setTimeRemaining(nextRemaining)
+        }
+        return false
+      }
+
+      const tick = () => {
+        if (apply()) return
         // elapsed % 1000 ∈ [0, 999] for a positive elapsed, so this delay is
         // always in (0, 1000] — never zero, never a tight loop.
         const elapsed = Date.now() - startTimeRef.current
         timeoutRef.current = setTimeout(tick, 1000 - (elapsed % 1000))
       }
+
+      const probe = () => {
+        // startTimeRef hits 0 the moment a run completes — stop deriving
+        // (Date.now() - 0) would count wall-clock seconds since the epoch.
+        if (startTimeRef.current !== 0) apply()
+        raf = requestAnimationFrame(probe)
+      }
+
       tick()
+      raf = requestAnimationFrame(probe)
+
+      return () => {
+        clearTimer()
+        cancelAnimationFrame(raf)
+      }
     } else {
       clearTimer()
       startTimeRef.current = 0

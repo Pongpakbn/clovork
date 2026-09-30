@@ -21,6 +21,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [showOnboarding, setShowOnboarding] = useState(false)
   const { data: settings } = useSettingsQuery()
 
+  // Which build is this? Inlined at build time by next.config env — check
+  // the console (or document.documentElement.dataset.build) to rule a stale
+  // deploy in or out before debugging anything else.
+  useEffect(() => {
+    const stamp = process.env.CLOVORK_BUILD ?? "unknown"
+    console.info(`[clovork] build ${stamp}`)
+    document.documentElement.dataset.build = stamp
+  }, [])
+
   useEffect(() => {
     // isOnboarded() reads localStorage (client-only); we must read it after
     // mount and update state to avoid an SSR/client hydration mismatch.
