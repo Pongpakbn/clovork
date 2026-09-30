@@ -105,12 +105,17 @@ body {
 /* Vestibular safety (WCAG 2.3.3): collapse all CSS animation/transition to
    effectively nothing when the OS asks for reduced motion — flip-clock flips,
    progress pulse, breathing circle. Framer Motion animations are JS-driven
-   and covered separately via <MotionConfig reducedMotion="user">. */
+   and covered separately via <MotionConfig reducedMotion="user">.
+   The delay must collapse too: without it a delayed animation (the flip's
+   lower flap waits out 350ms) still changes the element late, degrading to
+   a split "top pops, then bottom pops" glitch instead of one instant
+   change. */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
