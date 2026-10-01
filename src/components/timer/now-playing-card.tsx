@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, Reorder, useDragControls, useMotionValue } from "framer-motion"
-import { ChevronDown, GripVertical, Music, Pause, Play, Plus, SkipForward, X } from "lucide-react"
+import { ChevronDown, GripVertical, Music, Pause, Play, Plus, SkipBack, SkipForward, X } from "lucide-react"
 import Image from "next/image"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
@@ -10,13 +10,15 @@ import {
   getYouTubePlayerInfo,
   nextYouTubeTrack,
   playYouTubeUrl,
+  previousYouTubeTrack,
+  restartYouTubeTrack,
   seekYouTubeTo,
   startYouTubeRadio,
   toggleYouTubePlayback,
   youTubeLoadedRefKey,
   type YouTubePlayerInfo,
 } from "@/lib/audio"
-import { nextQueueUrl, parseYouTubeUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
+import { nextQueueUrl, parseYouTubeUrl, previousQueueUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
 import { splitClock } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
@@ -154,16 +156,19 @@ function useMinWidth(px: number): boolean {
 /**
  * Mini "now playing" card for the YouTube sound — the desktop twin of the
  * BreakSuggestions corner slot (fixed top-8 left-8 z-30). Shows the cover
- * thumbnail, track title, a seekable progress bar and play/pause + next.
- * The header is a drag surface: the card can be parked anywhere on screen
- * (offsets persist in settings; double-click the header to reset).
+ * thumbnail, track title, a seekable progress bar and previous +
+ * play/pause + next. The header is a drag surface: the card can be parked
+ * anywhere on screen (offsets persist in settings; double-click the header
+ * to reset).
  *
  * "Next" walks whatever the player holds: a saved playlist or a radio mix
  * (audio.ts loads RD mixes) advances inside YouTube's ordering; a single
  * video moves through the user's queue (settings.youtubeQueue) cyclically
  * and, with no queue, hands off to the radio mix. A track that plays to its
  * end auto-advances the same way (audio.ts handles ENDED directly, so it
- * works with the card hidden).
+ * works with the card hidden). "Previous" is its mirror: playlists step
+ * back inside the player, the queue walks backwards cyclically, and a lone
+ * single video restarts the current track.
  *
  * audio.ts deliberately stays React/store-free (circular import), so the
  * card polls its plain snapshot getter on a short interval instead of
@@ -320,6 +325,21 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     const next = nextQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
     if (next) playYouTubeUrl(next)
     else startYouTubeRadio()
+  }
+
+  // Mirror of handleNext: a playlist/radio steps back inside the player, the
+  // queue walks backwards cyclically, and a lone single video — nothing
+  // behind it — restarts the current track from the top.
+  const handlePrevious = () => {
+    if (info?.isPlaylist) {
+      previousYouTubeTrack()
+      return
+    }
+    // Same key discipline as Next — the live loaded ref, not the snapshot.
+    const currentKey = youTubeLoadedRefKey() ?? info?.loadedRefKey ?? null
+    const prev = previousQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
+    if (prev) playYouTubeUrl(prev)
+    else restartYouTubeTrack()
   }
 
   // Card-side queue entry. The main link lives in the mixer's YouTube field —
@@ -479,6 +499,16 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
               />
             </div>
             <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                disabled={loading || broken}
+                onClick={handlePrevious}
+                aria-label="Previous track"
+              >
+                <SkipBack className="h-4 w-4" />
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"

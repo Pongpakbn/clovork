@@ -90,6 +90,23 @@ export function youTubeRadioListId(videoId: string): string {
   return `RD${videoId}`
 }
 
+// The playback universe [main link, ...queue]: invalid links dropped, and
+// deduped by ref key keeping the first spelling — the same video pasted as
+// both /watch?v= and youtu.be/ must not replay back-to-back even if a
+// hand-edited storage blob slipped both in (the queue UI rejects dupes).
+function playbackUniverse(mainUrl: string | null | undefined, queue: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const urls: string[] = []
+  for (const u of [mainUrl ?? "", ...queue]) {
+    if (parseYouTubeUrl(u) === null) continue
+    const k = youTubeRefKey(u)!
+    if (seen.has(k)) continue
+    seen.add(k)
+    urls.push(u)
+  }
+  return urls
+}
+
 /**
  * The next link in the playback universe [main link, ...queue] after the
  * currently loaded one, cycling back to the start. Returns null when there is
@@ -101,21 +118,29 @@ export function nextQueueUrl(
   queue: readonly string[],
   currentKey: string | null | undefined,
 ): string | null {
-  // Dedupe by ref key, keeping the first spelling — the same video pasted as
-  // both /watch?v= and youtu.be/ must not replay back-to-back even if a
-  // hand-edited storage blob slipped both in (the queue UI rejects dupes).
-  const seen = new Set<string>()
-  const urls: string[] = []
-  for (const u of [mainUrl ?? "", ...queue]) {
-    if (parseYouTubeUrl(u) === null) continue
-    const k = youTubeRefKey(u)!
-    if (seen.has(k)) continue
-    seen.add(k)
-    urls.push(u)
-  }
+  const urls = playbackUniverse(mainUrl, queue)
   if (urls.length === 0) return null
   if (urls.length === 1) return youTubeRefKey(urls[0]) === currentKey ? null : urls[0]
   const keys = urls.map(u => youTubeRefKey(u)!)
   const i = currentKey ? keys.indexOf(currentKey) : -1
   return urls[(i + 1) % urls.length]
+}
+
+/**
+ * The link before the currently loaded one in the playback universe
+ * [main link, ...queue], cycling back to the end — the mirror of
+ * nextQueueUrl for the card's Previous button. Returns null when there is
+ * nothing else to go back to — a lone main link already playing.
+ */
+export function previousQueueUrl(
+  mainUrl: string | null | undefined,
+  queue: readonly string[],
+  currentKey: string | null | undefined,
+): string | null {
+  const urls = playbackUniverse(mainUrl, queue)
+  if (urls.length === 0) return null
+  if (urls.length === 1) return youTubeRefKey(urls[0]) === currentKey ? null : urls[0]
+  const keys = urls.map(u => youTubeRefKey(u)!)
+  const i = currentKey ? keys.indexOf(currentKey) : -1
+  return urls[(i - 1 + urls.length) % urls.length]
 }

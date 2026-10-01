@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   nextQueueUrl,
   parseYouTubeUrl,
+  previousQueueUrl,
   youTubeRadioListId,
   youTubeRefKey,
   youTubeThumbnailUrl,
@@ -140,5 +141,46 @@ describe("nextQueueUrl", () => {
     expect(nextQueueUrl(main, [dupe], "v:MAINVIDEO01")).toBeNull()
     expect(nextQueueUrl(main, [dupe, q1], "v:MAINVIDEO01")).toBe(q1)
     expect(nextQueueUrl(main, [q1, dupe], "v:QUEUEVIDEO1")).toBe(main)
+  })
+})
+
+describe("previousQueueUrl", () => {
+  // Fixture ids must be 11 chars — parseYouTubeUrl rejects shorter ones
+  const main = "https://www.youtube.com/watch?v=MAINVIDEO01"
+  const q1 = "https://youtu.be/QUEUEVIDEO1"
+  const q2 = "https://www.youtube.com/watch?v=QUEUEVIDEO2"
+
+  it("returns null for a lone main link already playing", () => {
+    expect(previousQueueUrl(main, [], "v:MAINVIDEO01")).toBeNull()
+  })
+
+  it("returns the main link when the current key is unknown", () => {
+    expect(previousQueueUrl(main, [], "v:SOMETHINGELSE")).toBe(main)
+    expect(previousQueueUrl(main, [], null)).toBe(main)
+  })
+
+  it("returns null when there is nothing playable at all", () => {
+    expect(previousQueueUrl(null, [], null)).toBeNull()
+    expect(previousQueueUrl("https://evil.com/watch?v=x", ["also bad"], null)).toBeNull()
+  })
+
+  it("walks the queue backwards from the main link", () => {
+    expect(previousQueueUrl(main, [q1, q2], "v:MAINVIDEO01")).toBe(q2)
+    expect(previousQueueUrl(main, [q1, q2], "v:QUEUEVIDEO2")).toBe(q1)
+  })
+
+  it("wraps from the first queue entry back to the main link", () => {
+    expect(previousQueueUrl(main, [q1, q2], "v:QUEUEVIDEO1")).toBe(main)
+  })
+
+  it("filters invalid queue entries", () => {
+    expect(previousQueueUrl(main, ["https://evil.com/x", q1], "v:QUEUEVIDEO1")).toBe(main)
+  })
+
+  it("treats the same video under different URL spellings as one entry", () => {
+    const dupe = "https://youtu.be/MAINVIDEO01"
+    expect(previousQueueUrl(main, [dupe], "v:MAINVIDEO01")).toBeNull()
+    expect(previousQueueUrl(main, [dupe, q1], "v:MAINVIDEO01")).toBe(q1)
+    expect(previousQueueUrl(main, [q1, dupe], "v:QUEUEVIDEO1")).toBe(main)
   })
 })

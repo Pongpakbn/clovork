@@ -14,6 +14,8 @@ vi.mock("@/lib/audio", async importOriginal => {
     toggleYouTubePlayback: vi.fn(),
     seekYouTubeTo: vi.fn(),
     nextYouTubeTrack: vi.fn(() => false),
+    previousYouTubeTrack: vi.fn(() => false),
+    restartYouTubeTrack: vi.fn(),
     playYouTubeUrl: vi.fn(() => true),
     startYouTubeRadio: vi.fn(() => true),
   }
@@ -29,9 +31,11 @@ import { toast } from "sonner"
 import {
   getYouTubePlayerInfo,
   playYouTubeUrl,
+  restartYouTubeTrack,
   startYouTubeRadio,
   toggleYouTubePlayback,
   nextYouTubeTrack,
+  previousYouTubeTrack,
   youTubeLoadedRefKey,
 } from "@/lib/audio"
 
@@ -73,6 +77,8 @@ describe("NowPlayingCard", () => {
     vi.mocked(youTubeLoadedRefKey).mockReturnValue(null)
     vi.mocked(toggleYouTubePlayback).mockClear()
     vi.mocked(nextYouTubeTrack).mockClear()
+    vi.mocked(previousYouTubeTrack).mockClear()
+    vi.mocked(restartYouTubeTrack).mockClear()
     vi.mocked(playYouTubeUrl).mockClear()
     vi.mocked(startYouTubeRadio).mockClear()
   })
@@ -160,6 +166,56 @@ describe("NowPlayingCard", () => {
     renderCard()
     fireEvent.click(await screen.findByLabelText("Next track"))
     expect(nextYouTubeTrack).toHaveBeenCalledTimes(1)
+    expect(playYouTubeUrl).not.toHaveBeenCalled()
+    expect(startYouTubeRadio).not.toHaveBeenCalled()
+  })
+
+  it("previous on a playlist steps back inside the player", async () => {
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue({ ...INFO, isPlaylist: true })
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Previous track"))
+    expect(previousYouTubeTrack).toHaveBeenCalledTimes(1)
+    expect(playYouTubeUrl).not.toHaveBeenCalled()
+    expect(startYouTubeRadio).not.toHaveBeenCalled()
+  })
+
+  it("previous on a single video with a queue plays the last queue entry", async () => {
+    localStorage.setItem(
+      KEYS.settings,
+      JSON.stringify({
+        youtubeEnabled: true,
+        youtubeUrl: MAIN_URL,
+        youtubeQueue: [Q1_URL, Q2_URL],
+      }),
+    )
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Previous track"))
+    expect(playYouTubeUrl).toHaveBeenCalledWith(Q2_URL)
+    expect(previousYouTubeTrack).not.toHaveBeenCalled()
+  })
+
+  it("previous from the first queue entry wraps back to the main link", async () => {
+    localStorage.setItem(
+      KEYS.settings,
+      JSON.stringify({
+        youtubeEnabled: true,
+        youtubeUrl: MAIN_URL,
+        youtubeQueue: [Q1_URL],
+      }),
+    )
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue({ ...INFO, loadedRefKey: "v:QUEUEVIDEO1" })
+    vi.mocked(youTubeLoadedRefKey).mockReturnValue("v:QUEUEVIDEO1")
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Previous track"))
+    expect(playYouTubeUrl).toHaveBeenCalledWith(MAIN_URL)
+  })
+
+  it("previous on a lone single video restarts the current track", async () => {
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Previous track"))
+    expect(restartYouTubeTrack).toHaveBeenCalledTimes(1)
     expect(playYouTubeUrl).not.toHaveBeenCalled()
     expect(startYouTubeRadio).not.toHaveBeenCalled()
   })
