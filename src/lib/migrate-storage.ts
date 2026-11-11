@@ -14,9 +14,10 @@ const KEY_MAP: Record<string, string> = {
 /** Rename old "poromodo_*" keys → "clovork_*". */
 export function migratePoromodoKeys() {
   if (typeof window === "undefined") return
-  if (localStorage.getItem(KEYS.storageMigrated)) return
-
   try {
+    // Inside the try: with site storage blocked, merely touching
+    // localStorage throws — and this runs at boot, above every error boundary.
+    if (localStorage.getItem(KEYS.storageMigrated)) return
     for (const [oldKey, newKey] of Object.entries(KEY_MAP)) {
       const value = localStorage.getItem(oldKey)
       if (value !== null) {
@@ -40,9 +41,8 @@ export function migratePoromodoKeys() {
  */
 export function extractEmbeddedCustomBackground() {
   if (typeof window === "undefined") return
-  if (localStorage.getItem(KEYS.bgExtracted)) return
-
   try {
+    if (localStorage.getItem(KEYS.bgExtracted)) return
     const raw = localStorage.getItem(KEYS.settings)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)

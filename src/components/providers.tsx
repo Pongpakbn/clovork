@@ -43,6 +43,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
+      // Only a page that was ALREADY controlled can be running an old build.
+      // Checked before registering: sw.js claims clients on activate, so on a
+      // first-ever install the page has a controller by the time "activated"
+      // fires — and every new visitor was told a new version was available.
+      const wasControlled = !!navigator.serviceWorker.controller
       // updateViaCache: 'none' — the HTTP cache must never serve a stale
       // sw.js, or a deploy with a new build stamp reaches users late
       // (the browser may keep the old worker for up to 24h otherwise).
@@ -54,7 +59,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           registration.addEventListener("updatefound", () => {
             const worker = registration.installing
             worker?.addEventListener("statechange", () => {
-              if (worker.state === "activated" && navigator.serviceWorker.controller) {
+              if (worker.state === "activated" && wasControlled) {
                 toast("A new version is available", {
                   description: "Reload to pick up the latest changes.",
                   action: { label: "Reload", onClick: () => window.location.reload() },

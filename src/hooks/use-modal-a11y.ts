@@ -21,8 +21,12 @@ const FOCUSABLE = [
  *
  * Attach the returned ref to the dialog container (give it tabIndex={-1} so
  * it can receive focus when it has no focusable children).
+ *
+ * `focusContainer` puts initial focus on the container instead of its first
+ * control — for overlays driven by global keyboard shortcuts, where a focused
+ * first button would swallow Space (Focus Mode's first button is "Exit").
  */
-export function useModalA11y(open: boolean) {
+export function useModalA11y(open: boolean, { focusContainer = false }: { focusContainer?: boolean } = {}) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const previouslyFocusedRef = useRef<HTMLElement | null>(null)
 
@@ -31,7 +35,7 @@ export function useModalA11y(open: boolean) {
     previouslyFocusedRef.current = document.activeElement as HTMLElement | null
 
     // Initial focus: first focusable element, else the container itself
-    const first = dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE)
+    const first = focusContainer ? null : dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE)
     ;(first ?? dialogRef.current)?.focus()
 
     // Capture phase so the trap wins over any other Tab handling
@@ -65,7 +69,7 @@ export function useModalA11y(open: boolean) {
       // Restore focus so keyboard users aren't dropped at <body> on close
       previouslyFocusedRef.current?.focus?.()
     }
-  }, [open])
+  }, [open, focusContainer])
 
   return dialogRef
 }

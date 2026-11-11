@@ -9,6 +9,7 @@ const SHORTCUTS = [
   { keys: ["R"], label: "Reset" },
   { keys: ["S"], label: "Skip to next session" },
   { keys: ["F"], label: "Fullscreen" },
+  { keys: ["M"], label: "Mute / unmute sounds" },
 ]
 
 /** The "?" of the timer: keyboard shortcuts have no other discoverable home. */

@@ -1,0 +1,314 @@
+// Web Audio API ambient sound generators (procedural rain, cafe, fire).
+
+// Crossfade length for seamless loop (in samples)
+const CROSSFADE = 512
+
+function createNoiseBuffer(ctx: AudioContext, type: "white" | "pink" | "brown"): AudioBuffer {
+  const bufferSize = 4 * ctx.sampleRate // 4 seconds for smoother loop
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+
+  if (type === "white") {
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1
+    }
+  } else if (type === "pink") {
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1
+      b0 = 0.99886 * b0 + white * 0.0555179
+      b1 = 0.99332 * b1 + white * 0.0750759
+      b2 = 0.96900 * b2 + white * 0.1538520
+      b3 = 0.86650 * b3 + white * 0.3104856
+      b4 = 0.55000 * b4 + white * 0.5329522
+      b5 = -0.7616 * b5 - white * 0.0168980
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11
+      b6 = white * 0.115926
+    }
+  } else {
+    let lastOut = 0
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1
+      data[i] = (lastOut + 0.02 * white) / 1.02
+      lastOut = data[i]
+      data[i] *= 3.5
+    }
+  }
+
+  // Apply crossfade window so the buffer loops seamlessly
+  for (let i = 0; i < CROSSFADE; i++) {
+    const t = i / CROSSFADE
+    data[i] *= t                          // fade in start
+    data[bufferSize - 1 - i] *= t         // fade out end
+  }
+
+  return buffer
+}
+
+export function startRain(ctx: AudioContext, gain: GainNode): AudioNode[] {
+  const nodes: AudioNode[] = []
+
+  // Main rain body — pink noise through lowpass (lighter than brown, less "windy")
+  const noise = ctx.createBufferSource()
+  noise.buffer = createNoiseBuffer(ctx, "pink")
+  noise.loop = true
+
+  const lp = ctx.createBiquadFilter()
+  lp.type = "lowpass"
+  lp.frequency.value = 1200
+  lp.Q.value = 0.5
+
+  // Gentle filter sweep for natural variation
+  const lfo = ctx.createOscillator()
+  lfo.frequency.value = 0.15
+  const lfoGain = ctx.createGain()
+  lfoGain.gain.value = 150
+  lfo.connect(lfoGain)
+  lfoGain.connect(lp.frequency)
+
+  // "Pitter-patter" drops — white noise in 2-6 kHz range (impact zone)
+  const dropNoise = ctx.createBufferSource()
+  dropNoise.buffer = createNoiseBuffer(ctx, "white")
+  dropNoise.loop = true
+
+  const dropBp = ctx.createBiquadFilter()
+  dropBp.type = "bandpass"
+  dropBp.frequency.value = 4000
+  dropBp.Q.value = 0.6
+
+  const dropGain = ctx.createGain()
+  dropGain.gain.value = 0.25
+
+  // "Splatter" — fine high-frequency detail of rain hitting surfaces
+  const splatNoise = ctx.createBufferSource()
+  splatNoise.buffer = createNoiseBuffer(ctx, "white")
+  splatNoise.loop = true
+
+  const splatBp = ctx.createBiquadFilter()
+  splatBp.type = "bandpass"
+  splatBp.frequency.value = 8000
+  splatBp.Q.value = 0.3
+
+  const splatGain = ctx.createGain()
+  splatGain.gain.value = 0.06
+
+  noise.connect(lp)
+  lp.connect(gain)
+
+  dropNoise.connect(dropBp)
+  dropBp.connect(dropGain)
+  dropGain.connect(gain)
+
+  splatNoise.connect(splatBp)
+  splatBp.connect(splatGain)
+  splatGain.connect(gain)
+
+  noise.start()
+  dropNoise.start()
+  splatNoise.start()
+  lfo.start()
+
+  nodes.push(noise, lp, lfo, lfoGain, dropNoise, dropBp, dropGain, splatNoise, splatBp, splatGain)
+  return nodes
+}
+
+export function startCafe(ctx: AudioContext, gain: GainNode): AudioNode[] {
+  const nodes: AudioNode[] = []
+
+  // Warm background murmur — pink noise through wide bandpass
+  const noise = ctx.createBufferSource()
+  noise.buffer = createNoiseBuffer(ctx, "pink")
+  noise.loop = true
+
+  const bp = ctx.createBiquadFilter()
+  bp.type = "bandpass"
+  bp.frequency.value = 500
+  bp.Q.value = 0.5
+
+  const murmurGain = ctx.createGain()
+  murmurGain.gain.value = 0.7
+
+  // Gentle amplitude modulation for "chatter" rhythm
+  const modLfo = ctx.createOscillator()
+  modLfo.frequency.value = 0.4
+  const modLfoGain = ctx.createGain()
+  modLfoGain.gain.value = 0.2
+  modLfo.connect(modLfoGain)
+  modLfoGain.connect(murmurGain.gain)
+
+  noise.connect(bp)
+  bp.connect(murmurGain)
+  murmurGain.connect(gain)
+
+  // Occasional soft clink — filtered triangle wave bursts
+  const clinkOsc = ctx.createOscillator()
+  clinkOsc.frequency.value = 2800
+  clinkOsc.type = "triangle"
+
+  const clinkBp = ctx.createBiquadFilter()
+  clinkBp.type = "bandpass"
+  clinkBp.frequency.value = 2800
+  clinkBp.Q.value = 2
+
+  const clinkGain = ctx.createGain()
+  clinkGain.gain.value = 0
+
+  const clinkLfo = ctx.createOscillator()
+  clinkLfo.frequency.value = 0.2
+  const clinkLfoGain = ctx.createGain()
+  clinkLfoGain.gain.value = 0.03
+  clinkLfo.connect(clinkLfoGain)
+  clinkLfoGain.connect(clinkGain.gain)
+
+  clinkOsc.connect(clinkBp)
+  clinkBp.connect(clinkGain)
+  clinkGain.connect(gain)
+
+  noise.start()
+  modLfo.start()
+  clinkOsc.start()
+  clinkLfo.start()
+
+  nodes.push(noise, bp, murmurGain, modLfo, modLfoGain, clinkOsc, clinkBp, clinkGain, clinkLfo, clinkLfoGain)
+  return nodes
+}
+
+export function startFire(ctx: AudioContext, gain: GainNode): AudioNode[] {
+  const nodes: AudioNode[] = []
+
+  // Base roar — pink noise through tight lowpass (deep but not boomy)
+  const noise = ctx.createBufferSource()
+  noise.buffer = createNoiseBuffer(ctx, "pink")
+  noise.loop = true
+
+  const lp = ctx.createBiquadFilter()
+  lp.type = "lowpass"
+  lp.frequency.value = 350
+  lp.Q.value = 0.8
+
+  const hp = ctx.createBiquadFilter()
+  hp.type = "highpass"
+  hp.frequency.value = 50
+
+  const baseGain = ctx.createGain()
+  baseGain.gain.value = 0.5
+
+  // Slow amplitude modulation for "breathing" fire
+  const breathLfo = ctx.createOscillator()
+  breathLfo.type = "sine"
+  breathLfo.frequency.value = 0.3
+  const breathLfoGain = ctx.createGain()
+  breathLfoGain.gain.value = 0.15
+  breathLfo.connect(breathLfoGain)
+  breathLfoGain.connect(baseGain.gain)
+
+  // Crackle layer — white noise in upper-mid range with irregular rhythm
+  const crackleNoise = ctx.createBufferSource()
+  crackleNoise.buffer = createNoiseBuffer(ctx, "white")
+  crackleNoise.loop = true
+
+  const crackleHp = ctx.createBiquadFilter()
+  crackleHp.type = "highpass"
+  crackleHp.frequency.value = 2000
+
+  const crackleBp = ctx.createBiquadFilter()
+  crackleBp.type = "bandpass"
+  crackleBp.frequency.value = 4000
+  crackleBp.Q.value = 1.5
+
+  const crackleGain = ctx.createGain()
+  crackleGain.gain.value = 0.12
+
+  // Two non-harmonic LFOs for irregular crackle rhythm
+  const crackleLfo1 = ctx.createOscillator()
+  crackleLfo1.type = "sine"
+  crackleLfo1.frequency.value = 5
+  const crackleLfo2 = ctx.createOscillator()
+  crackleLfo2.type = "sine"
+  crackleLfo2.frequency.value = 7.3
+
+  const crackleLfo1Gain = ctx.createGain()
+  crackleLfo1Gain.gain.value = 0.08
+  const crackleLfo2Gain = ctx.createGain()
+  crackleLfo2Gain.gain.value = 0.06
+
+  crackleLfo1.connect(crackleLfo1Gain)
+  crackleLfo1Gain.connect(crackleGain.gain)
+  crackleLfo2.connect(crackleLfo2Gain)
+  crackleLfo2Gain.connect(crackleGain.gain)
+
+  // Pop layer — short triangle-wave bursts simulating wood snapping
+  const popOsc = ctx.createOscillator()
+  popOsc.type = "triangle"
+  popOsc.frequency.value = 120
+
+  const popGain = ctx.createGain()
+  popGain.gain.value = 0.15
+
+  const popLfo = ctx.createOscillator()
+  popLfo.type = "sine"
+  popLfo.frequency.value = 0.8
+  const popLfoGain = ctx.createGain()
+  popLfoGain.gain.value = 0.12
+  popLfo.connect(popLfoGain)
+  popLfoGain.connect(popGain.gain)
+
+  // Hiss layer — high-frequency sizzle
+  const hissNoise = ctx.createBufferSource()
+  hissNoise.buffer = createNoiseBuffer(ctx, "white")
+  hissNoise.loop = true
+
+  const hissBp = ctx.createBiquadFilter()
+  hissBp.type = "bandpass"
+  hissBp.frequency.value = 2500
+  hissBp.Q.value = 0.5
+
+  const hissGain = ctx.createGain()
+  hissGain.gain.value = 0.18
+
+  const hissLfo = ctx.createOscillator()
+  hissLfo.frequency.value = 0.5
+  const hissLfoGain = ctx.createGain()
+  hissLfoGain.gain.value = 0.08
+  hissLfo.connect(hissLfoGain)
+  hissLfoGain.connect(hissGain.gain)
+
+  // Connect base
+  noise.connect(lp)
+  lp.connect(hp)
+  hp.connect(baseGain)
+  baseGain.connect(gain)
+
+  // Connect crackle
+  crackleNoise.connect(crackleHp)
+  crackleHp.connect(crackleBp)
+  crackleBp.connect(crackleGain)
+  crackleGain.connect(gain)
+
+  // Connect pop
+  popOsc.connect(popGain)
+  popGain.connect(gain)
+
+  // Connect hiss
+  hissNoise.connect(hissBp)
+  hissBp.connect(hissGain)
+  hissGain.connect(gain)
+
+  noise.start()
+  breathLfo.start()
+  crackleNoise.start()
+  crackleLfo1.start()
+  crackleLfo2.start()
+  popOsc.start()
+  popLfo.start()
+  hissNoise.start()
+  hissLfo.start()
+
+  nodes.push(
+    noise, lp, hp, baseGain, breathLfo, breathLfoGain,
+    crackleNoise, crackleHp, crackleBp, crackleGain, crackleLfo1, crackleLfo1Gain, crackleLfo2, crackleLfo2Gain,
+    popOsc, popGain, popLfo, popLfoGain,
+    hissNoise, hissBp, hissGain, hissLfo, hissLfoGain,
+  )
+  return nodes
+}

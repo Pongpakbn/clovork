@@ -96,6 +96,101 @@ describe("useTimer tab-hide persistence", () => {
   })
 })
 
+describe("useTimer cross-tab stop (reset / skip / mode switch)", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  // Relay what one tab wrote to the other, as the browser would.
+  function relay() {
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: KEYS.timerState,
+        newValue: localStorage.getItem(KEYS.timerState),
+      })
+    )
+  }
+
+  it("reset writes a fresh stopped snapshot that stops another tab's run", () => {
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => { result.current.start() })
+    act(() => { result.current.reset() })
+
+    const saved = parseTimerState(localStorage.getItem(KEYS.timerState))
+    expect(saved).toMatchObject({ mode: "work", isRunning: false, fresh: true })
+
+    // The other tab, mid-run, adopts the stop
+    const other = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", {
+        key: KEYS.timerState,
+        newValue: JSON.stringify({ mode: "work", isRunning: true, startTime: Date.now() - 60_000, baseTimeRemaining: 1500 }),
+      }))
+    })
+    expect(other.result.current.isRunning).toBe(true)
+    act(() => { relay() })
+    expect(other.result.current.isRunning).toBe(false)
+    expect(other.result.current.timeRemaining).toBe(25 * 60)
+  })
+
+  it("skip moves another tab to the next mode at its full length", () => {
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    const other = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => { result.current.start() })
+    act(() => { relay() })
+    expect(other.result.current.isRunning).toBe(true)
+
+    act(() => { result.current.skip() })
+    act(() => { relay() })
+    expect(other.result.current.mode).toBe("short_break")
+    expect(other.result.current.isRunning).toBe(false)
+    expect(other.result.current.timeRemaining).toBe(5 * 60)
+  })
+
+  it("a mode switch starts the new mode at full length, not a carried-over remainder", () => {
+    localStorage.setItem(KEYS.timerState, JSON.stringify({
+      mode: "short_break", isRunning: false, startTime: 0, baseTimeRemaining: 120,
+    }))
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    expect(result.current.timeRemaining).toBe(120)
+    act(() => { result.current.setMode("work") })
+    expect(result.current.mode).toBe("work")
+    expect(result.current.timeRemaining).toBe(25 * 60)
+  })
+
+  it("a fresh snapshot reloads at the current settings' duration", () => {
+    localStorage.setItem(KEYS.timerState, JSON.stringify({
+      mode: "work", isRunning: false, startTime: 0, baseTimeRemaining: 600, fresh: true,
+    }))
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    expect(result.current.timeRemaining).toBe(25 * 60)
+  })
+})
+
+describe("useTimer restored run", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("counts a run restored after reload once when it finishes in the page", () => {
+    localStorage.setItem(KEYS.timerState, JSON.stringify({
+      mode: "work", isRunning: true, startTime: Date.now() - (25 * 60 - 2) * 1000, baseTimeRemaining: 25 * 60,
+    }))
+    const { result, rerender } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    expect(result.current.isRunning).toBe(true)
+    act(() => { vi.advanceTimersByTime(3000) })
+    rerender()
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(result.current.mode).toBe("short_break")
+    expect(result.current.completedSessions).toBe(1)
+    expect(localStorage.getItem(KEYS.completedSessions)).toBe("1")
+  })
+})
+
 describe("useTimer start() and notification permission", () => {
   beforeEach(() => {
     localStorage.clear()

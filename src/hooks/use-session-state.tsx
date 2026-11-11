@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react"
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
 import { KEYS } from "@/lib/store/storage"
 
 function loadDisplayStyle(): "circle" | "flip" {
@@ -30,24 +30,15 @@ interface SessionState {
 const SessionStateContext = createContext<SessionState | null>(null)
 
 export function SessionStateProvider({ children }: { children: ReactNode }) {
-  // Initialize from SSR-safe defaults and adopt stored values post-mount: the
-  // provider renders inside the server-rendered app shell, so the first client
-  // render must match the server output (React 19 surfaces any mismatch).
-  // All current consumers render with ssr:false anyway — this keeps a future
-  // SSR'd consumer from breaking hydration.
-  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">("circle")
-  const [muted, setMuted] = useState(false)
-  const hydratedRef = useRef(false)
-
-  useEffect(() => {
-    // Post-mount load is deliberate (see the comment above) — reading storage
-    // in the useState initializer would diverge from the SSR'd defaults and
-    // fail hydration. The one extra render is the price of correctness.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDisplayStyle(loadDisplayStyle())
-    setMuted(loadMuted())
-    hydratedRef.current = true
-  }, [])
+  // Stored values are read up front. The provider renders no DOM of its own
+  // and every consumer (timer dashboard, settings, sound popover) is
+  // client-only (ssr:false), so this can't cause a hydration mismatch. A
+  // post-mount load did harm: the first ambient-sound pass ran unmuted for a
+  // muted user (spinning up sounds / the YouTube frame just to stop them),
+  // and the flip clock flashed as the circle first. If an SSR'd consumer is
+  // ever added, it must not render from these values before mount.
+  const [displayStyle, setDisplayStyle] = useState<"circle" | "flip">(loadDisplayStyle)
+  const [muted, setMuted] = useState(loadMuted)
 
   // Side effect lives after the setter, never inside a state updater —
   // updaters must stay pure (StrictMode double-invokes them).
@@ -61,10 +52,8 @@ export function SessionStateProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Mute persists across reloads — a user who silenced the app shouldn't be
-  // surprised by ambient sound coming back on the next visit. Skipped until
-  // the stored value is loaded, or the default would overwrite it.
+  // surprised by ambient sound coming back on the next visit.
   useEffect(() => {
-    if (!hydratedRef.current) return
     try { localStorage.setItem(KEYS.muted, String(muted)) } catch {}
   }, [muted])
 

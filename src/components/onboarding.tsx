@@ -12,7 +12,13 @@ import { useModalA11y } from "@/hooks/use-modal-a11y"
 
 export function isOnboarded(): boolean {
   if (typeof window === "undefined") return true
-  return localStorage.getItem(KEYS.onboarded) === "true"
+  try {
+    return localStorage.getItem(KEYS.onboarded) === "true"
+  } catch {
+    // Storage blocked: touching localStorage throws. Show the tour (it can
+    // be skipped) rather than letting the throw reach the root boundary.
+    return false
+  }
 }
 
 const steps = [

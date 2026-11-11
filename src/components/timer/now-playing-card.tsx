@@ -179,7 +179,7 @@ function useMinWidth(px: number): boolean {
  * back inside the player, the queue walks backwards cyclically, and a lone
  * single video restarts the current track.
  *
- * audio.ts deliberately stays React/store-free (circular import), so the
+ * The audio layer deliberately stays React/store-free, so the
  * card polls its plain snapshot getter on a short interval instead of
  * subscribing. Hidden when the sound is off, muted, the viewport is narrow,
  * or the saved link isn't a playable YouTube URL; a skeleton renders until
@@ -328,10 +328,17 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     const host = document.getElementById(YT_PLAYER_HOST_ID)
     if (!host) return
     let raf = 0
+    let last = ""
     const sync = () => {
       const r = slotRef.current?.getBoundingClientRect()
       if (r) {
-        host.style.cssText = `position:fixed;z-index:40;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`
+        const css = `position:fixed;z-index:40;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`
+        // Only touch the style when the slot actually moved — a write per
+        // frame forces a style recalc for as long as the music plays.
+        if (css !== last) {
+          host.style.cssText = css
+          last = css
+        }
       }
       raf = requestAnimationFrame(sync)
     }

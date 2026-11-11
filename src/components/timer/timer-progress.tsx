@@ -33,6 +33,10 @@ export function TimerProgress({ timeRemaining, totalTime, isRunning, mascot, cus
             alt="mascot"
             width={50}
             height={50}
+            // Mascots are GIFs (nothing to optimize) and a custom one can be
+            // on any host — the optimizer only serves remotePatterns hosts,
+            // so optimized custom mascots rendered as broken images.
+            unoptimized
             className="absolute bottom-0 transition-all duration-300 ease-linear drop-shadow-sm"
             style={{
               left: `${Math.min(progress, 97)}%`,

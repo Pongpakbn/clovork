@@ -22,6 +22,7 @@ import { useTabTitle } from "@/hooks/use-tab-title"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
 import { useFullscreen } from "@/hooks/use-fullscreen"
 import { useIdleReminder } from "@/hooks/use-idle-reminder"
+import { useWakeLock } from "@/hooks/use-wake-lock"
 import { getNextMode } from "@/lib/timer-persistence"
 import type { TimerThemeType } from "@/lib/themes"
 
@@ -96,6 +97,7 @@ export function TimerDashboard() {
     onReset: reset,
     onSkip: skip,
     onToggleFullscreen: toggleFullscreen,
+    onToggleMute: toggleMute,
   })
 
   useAmbientSounds(muted)
@@ -114,6 +116,9 @@ export function TimerDashboard() {
     window.addEventListener("focus", refresh)
     return () => window.removeEventListener("focus", refresh)
   }, [settings?.notificationsEnabled])
+
+  // Keep the screen on while a running session is on display
+  useWakeLock(isRunning && (focusMode || isFullscreen))
 
   useIdleReminder(isRunning, !!settings?.notificationsEnabled && settings?.notifyIdleReminder !== false)
 

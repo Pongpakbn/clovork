@@ -73,7 +73,9 @@ export function FocusMode({
 
   // Focus trap + initial focus + restore-on-close — aria-modal="true" below
   // asserts modality that must actually hold for assistive tech.
-  const dialogRef = useModalA11y(open)
+  // Initial focus on the overlay itself, not its first button: Space must
+  // reach the Start/Pause shortcut, not press "Exit Focus Mode".
+  const dialogRef = useModalA11y(open, { focusContainer: true })
 
   useEffect(() => {
     if (!open) return
@@ -92,6 +94,9 @@ export function FocusMode({
       role="dialog"
       aria-modal="true"
       aria-label="Focus mode"
+      // The timer's own keyboard shortcuts stay live inside this overlay
+      // (see use-keyboard-shortcuts isInOverlayTarget).
+      data-allow-shortcuts=""
       tabIndex={-1}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/90 backdrop-blur-3xl outline-none"
     >

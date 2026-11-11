@@ -10,7 +10,7 @@ export function useAmbientSounds(muted: boolean) {
   const s = useSettings()
 
   useEffect(() => {
-    // audio.ts can't read settings itself (circular import), so the link is
+    // The audio layer stays store-free, so the link is
     // mirrored in on every pass — a changed URL reaches the player here.
     setYouTubeUrl(s.youtubeUrl ?? "")
     setYouTubeQueue(s.youtubeQueue ?? [])

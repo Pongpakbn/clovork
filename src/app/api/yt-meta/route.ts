@@ -24,15 +24,34 @@ function cacheSet(key: string, value: Cached): void {
 }
 
 // Per-IP limit on upstream lookups (cache hits are free, so a 50-row queue
-// mounting at once doesn't trip it). The IP comes from x-forwarded-for, which
-// is only trustworthy behind a reverse proxy that sets it — verify on deploy.
+// mounting at once doesn't trip it), plus a global ceiling. Client IP headers
+// are only as honest as the reverse proxy in front: a client can spoof them,
+// or every request can land in one "unknown" bucket when no proxy sets them.
+// The global ceiling bounds upstream traffic either way.
 const RATE_LIMIT = 30
+const GLOBAL_RATE_LIMIT = 300
 const RATE_WINDOW_MS = 60_000
 const hits = new Map<string, number[]>()
+let globalHits: number[] = []
 
+// x-real-ip is overwritten by the proxy (nginx `proxy_set_header X-Real-IP
+// $remote_addr`), so prefer it. Otherwise take the LAST x-forwarded-for entry:
+// a proxy appends the address it saw, while earlier entries are whatever the
+// client sent. Assumes a single proxy hop — verify on deploy.
 function clientIp(request: Request): string {
   const h = request.headers
-  return h?.get("x-forwarded-for")?.split(",")[0]?.trim() || h?.get("x-real-ip") || "unknown"
+  const realIp = h?.get("x-real-ip")?.trim()
+  if (realIp) return realIp
+  const forwarded = h?.get("x-forwarded-for")?.split(",").map(s => s.trim()).filter(Boolean)
+  return forwarded?.at(-1) || "unknown"
+}
+
+function globalLimited(): boolean {
+  const now = Date.now()
+  globalHits = globalHits.filter(t => now - t < RATE_WINDOW_MS)
+  if (globalHits.length >= GLOBAL_RATE_LIMIT) return true
+  globalHits.push(now)
+  return false
 }
 
 function rateLimited(ip: string): boolean {
@@ -68,7 +87,7 @@ export async function GET(request: Request) {
       ? NextResponse.json(hit.body, { headers: { "Cache-Control": "public, max-age=86400" } })
       : NOT_FOUND()
   }
-  if (rateLimited(clientIp(request))) {
+  if (rateLimited(clientIp(request)) || globalLimited()) {
     return NextResponse.json({ error: "too many requests" }, { status: 429, headers: { "Retry-After": "60" } })
   }
   const canonical = ref.playlistId

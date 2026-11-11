@@ -8,6 +8,7 @@ function setup() {
     onReset: vi.fn(),
     onSkip: vi.fn(),
     onToggleFullscreen: vi.fn(),
+    onToggleMute: vi.fn(),
   }
   const { unmount } = renderHook(() => useKeyboardShortcuts(handlers))
   return { handlers, unmount }
@@ -33,6 +34,29 @@ describe("useKeyboardShortcuts", () => {
     expect(handlers.onReset).toHaveBeenCalledTimes(1)
     expect(handlers.onSkip).toHaveBeenCalledTimes(1)
     expect(handlers.onToggleFullscreen).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it("maps m to mute", () => {
+    const { handlers, unmount } = setup()
+    press({ key: "m", code: "KeyM" })
+    expect(handlers.onToggleMute).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it("stays live inside Focus Mode (a dialog that opts in) but not other dialogs", () => {
+    const { handlers, unmount } = setup()
+    const focus = document.createElement("div")
+    focus.setAttribute("role", "dialog")
+    focus.setAttribute("data-allow-shortcuts", "")
+    focus.tabIndex = -1
+    const other = document.createElement("div")
+    other.setAttribute("role", "dialog")
+    other.tabIndex = -1
+    document.body.append(focus, other)
+    press({ key: " ", code: "Space" }, focus)
+    press({ key: " ", code: "Space" }, other)
+    expect(handlers.onStart).toHaveBeenCalledTimes(1)
     unmount()
   })
 

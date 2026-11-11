@@ -19,6 +19,7 @@ import {
   getNextMode,
 } from "@/lib/timer-persistence"
 import { sendNotification } from "@/lib/timer-notifications"
+import { scheduleBackgroundDeadline } from "@/lib/background-deadline"
 import { KEYS } from "@/lib/store/storage"
 
 export type { TimerMode } from "@/lib/timer-persistence"
@@ -63,8 +64,12 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   // Did the persisted run finish while the app was closed? Derive it up front
   // so the initial state already reflects the completed session — the effect
   // below only performs the accompanying side effects.
-  const completedWhileAway =
-    !!recovered?.isRunning && computeRecoveredTime(recovered) <= 0
+  // Frozen at mount: recomputed per render, a restored run that later finishes
+  // in the page would flip this true and the away effect below would count
+  // the session a second time on top of handleComplete.
+  const [completedWhileAway] = useState(
+    () => !!recovered?.isRunning && computeRecoveredTime(recovered) <= 0
+  )
   const awayNextMode = completedWhileAway
     ? getNextMode(
         recovered!.mode,
@@ -80,6 +85,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const [timeRemaining, setTimeRemaining] = useState(() => {
     if (completedWhileAway) return getDurationFromSettings(awayNextMode!, initialSettings)
     if (!recovered) return getDurationFromSettings("work", initialSettings)
+    if (!recovered.isRunning && recovered.fresh) {
+      return getDurationFromSettings(recovered.mode, initialSettings)
+    }
     const t = computeRecoveredTime(recovered)
     // A stopped snapshot with an empty base is stale storage — show the mode's
     // full duration instead of 0:00 forever.
@@ -312,12 +320,26 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
         raf = requestAnimationFrame(probe)
       }
 
+      // 3. A worker-timed deadline: in a hidden tab rAF stops and the
+      //    timeout chain is throttled to ~1/min, which would ring the alarm
+      //    late. If it fires a hair early, re-aim at the remaining time.
+      let cancelDeadline = () => {}
+      const armDeadline = () => {
+        const msLeft = baseTimeRef.current * 1000 - (Date.now() - startTimeRef.current)
+        cancelDeadline = scheduleBackgroundDeadline(msLeft + 50, () => {
+          cancelDeadline()
+          if (startTimeRef.current !== 0 && !apply()) armDeadline()
+        })
+      }
+
       tick()
       raf = requestAnimationFrame(probe)
+      armDeadline()
 
       return () => {
         clearTimer()
         cancelAnimationFrame(raf)
+        cancelDeadline()
       }
     } else {
       clearTimer()
@@ -393,9 +415,14 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
         baseTimeRef.current = incoming.baseTimeRemaining
         setTimeRemaining(computeRecoveredTime(incoming))
       } else {
+        // Fresh = reset/skip/mode switch elsewhere: full length per the
+        // current settings (read from storage — this closure's are stale).
+        const remaining = incoming.fresh
+          ? getDurationFromSettings(incoming.mode, db.getSettings())
+          : incoming.baseTimeRemaining
         startTimeRef.current = 0
-        baseTimeRef.current = incoming.baseTimeRemaining
-        setTimeRemaining(incoming.baseTimeRemaining)
+        baseTimeRef.current = remaining
+        setTimeRemaining(remaining)
       }
     }
     window.addEventListener("storage", onStorage)
@@ -433,21 +460,31 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     })
   }, [mode])
 
-  const reset = useCallback(() => {
+  // Stop at a mode's full length and tell other tabs. A cleared key alone
+  // can't do it: other tabs ignore a clear (completion clears too, and each
+  // tab completes its own copy of the run), so they'd keep counting down —
+  // and write their running snapshot back on hide, restarting this tab.
+  const stopFresh = useCallback((nextMode: TimerMode) => {
     clearAndStop()
-    setTimeRemaining(getDuration(mode))
-  }, [clearAndStop, getDuration, mode])
+    setModeState(nextMode)
+    setTimeRemaining(getDuration(nextMode))
+    saveTimerState({
+      mode: nextMode, isRunning: false, startTime: 0,
+      baseTimeRemaining: getDuration(nextMode), fresh: true,
+    })
+  }, [clearAndStop, getDuration])
+
+  const reset = useCallback(() => {
+    stopFresh(mode)
+  }, [stopFresh, mode])
 
   const skip = useCallback(() => {
-    clearAndStop()
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
     // Cadence decisions must use today's count, not one carried past midnight
     completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
     setCompletedSessions(completedSessionsRef.current)
-    const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
-    setModeState(nextMode)
-    setTimeRemaining(getDuration(nextMode))
-  }, [clearAndStop, mode, settings, getDuration])
+    stopFresh(getNextMode(mode, completedSessionsRef.current, longBreakAfter))
+  }, [stopFresh, mode, settings])
 
   const stop = useCallback(() => {
     clearAndStop()
@@ -455,11 +492,12 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
 
   // Public setMode always ends a live run first — switching mode through the
   // raw setState would leave the interval ticking against a stale startTimeRef.
-  // Internal transitions (completion, skip, adoption) use setModeState.
+  // The new mode starts at its full length (never a paused remainder carried
+  // over from the previous mode) and other tabs follow.
+  // Internal transitions (completion, adoption) use setModeState.
   const setMode = useCallback((nextMode: TimerMode) => {
-    if (isRunning) clearAndStop()
-    setModeState(nextMode)
-  }, [isRunning, clearAndStop])
+    stopFresh(nextMode)
+  }, [stopFresh])
 
   return {
     timeRemaining, mode, setMode,

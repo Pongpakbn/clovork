@@ -7,6 +7,7 @@ interface ShortcutHandlers {
   onReset?: () => void
   onSkip?: () => void
   onToggleFullscreen?: () => void
+  onToggleMute?: () => void
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -30,10 +31,12 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
 // settings sheet is non-modal (modal={false}) so it stays interactive, and
 // Radix slider thumbs take focus during arrow-key adjustment — a global
 // single-letter shortcut firing "behind" them is never what the user meant.
+// Focus Mode is a dialog too, but it IS the timer — it opts back in with
+// data-allow-shortcuts.
 function isInOverlayTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   return !!target.closest(
-    '[role="dialog"], [role="slider"], [data-radix-popper-content-wrapper]'
+    '[role="dialog"]:not([data-allow-shortcuts]), [role="slider"], [data-radix-popper-content-wrapper]'
   )
 }
 
@@ -71,6 +74,9 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
       } else if (matches("f", "KeyF")) {
         e.preventDefault()
         h.onToggleFullscreen?.()
+      } else if (matches("m", "KeyM")) {
+        e.preventDefault()
+        h.onToggleMute?.()
       }
     }
 

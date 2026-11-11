@@ -9,9 +9,9 @@ A focused Pomodoro timer with ambient sounds, themes, and a distraction-free foc
 - **Focus Mode** - Distraction-free fullscreen overlay
 - **Breathing Exercise** - Guided breathing before sessions
 - **Dark/Light Theme** - Follows your operating system's theme automatically
-- **Keyboard Shortcuts** - Quick timer controls
+- **Keyboard Shortcuts** - Space start/pause, R reset, S skip, F fullscreen, M mute (also inside Focus Mode)
 - **Browser Notifications** - Session completion alerts
-- **Fullscreen** - Take the timer fullscreen for a distraction-free view
+- **Fullscreen** - Take the timer fullscreen for a distraction-free view; the screen stays awake while a session runs in fullscreen or Focus Mode
 - **Installable (PWA)** - Service worker with offline support for the timer page
 
 ## Tech Stack
@@ -22,7 +22,7 @@ A focused Pomodoro timer with ambient sounds, themes, and a distraction-free foc
 - **Styling**: Tailwind CSS v4 + shadcn/ui (Radix UI)
 - **State**: TanStack React Query
 - **Animations**: Framer Motion
-- **Testing**: Vitest + Testing Library
+- **Testing**: Vitest + Testing Library (unit), Playwright (end-to-end)
 
 ## Getting Started
 
@@ -55,7 +55,8 @@ src/
 │   ├── timer/             # Timer display, controls, sound mixer, focus mode
 │   └── ui/                # Reusable UI components (shadcn)
 ├── hooks/                 # useTimer, useSettings, useKeyboardShortcuts, etc.
-└── lib/                   # localStorage store, audio engine, themes, persistence, validators
+└── lib/                   # localStorage store, audio/ (ambient, YouTube player, alarm), themes, persistence
+e2e/                       # Playwright end-to-end tests
 ```
 
 ## Scripts
@@ -67,3 +68,4 @@ src/
 - `npm test` - Run the test suite once
 - `npm run test:watch` - Run tests in watch mode
 - `npm run test:coverage` - Run tests with coverage
+- `npm run test:e2e` - Build, then run the Playwright end-to-end tests against a production server (uses your installed Chrome locally)

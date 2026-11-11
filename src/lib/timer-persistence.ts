@@ -10,6 +10,11 @@ const persistedTimerStateSchema = z.object({
   isRunning: z.boolean(),
   startTime: z.number(),
   baseTimeRemaining: z.number(),
+  // A stopped snapshot at the mode's full length (reset/skip/mode switch),
+  // written so other tabs stop their copy of the run. Readers take the
+  // duration from current settings instead of baseTimeRemaining, so a later
+  // duration change isn't undone by this snapshot on reload.
+  fresh: z.boolean().optional(),
 })
 
 export type PersistedTimerState = z.infer<typeof persistedTimerStateSchema>

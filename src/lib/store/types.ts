@@ -3,7 +3,7 @@
 // the whole blob (or reach the timer as NaN) — it degrades to that field's
 // default instead.
 import { z } from "zod"
-import { ALARM_SOUNDS, type AlarmType } from "@/lib/audio"
+import { ALARM_SOUNDS, type AlarmType } from "@/lib/audio/alarm"
 import { MASCOT_OPTIONS, type MascotType } from "@/lib/mascots"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"

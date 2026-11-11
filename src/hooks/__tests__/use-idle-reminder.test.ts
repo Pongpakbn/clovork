@@ -30,6 +30,16 @@ describe("useIdleReminder", () => {
     unmount()
   })
 
+  it("stops after 3 reminders until activity re-arms it", () => {
+    const { unmount } = renderHook(() => useIdleReminder(false, true))
+    vi.advanceTimersByTime(FIVE_MIN + TEN_MIN * 10)
+    expect(sendNotification).toHaveBeenCalledTimes(3)
+    window.dispatchEvent(new Event("mousemove"))
+    vi.advanceTimersByTime(FIVE_MIN)
+    expect(sendNotification).toHaveBeenCalledTimes(4)
+    unmount()
+  })
+
   it.each([false, undefined])("stays silent unless explicitly enabled (enabled=%s)", enabled => {
     const { unmount } = renderHook(() => useIdleReminder(false, enabled))
     vi.advanceTimersByTime(FIVE_MIN * 3)

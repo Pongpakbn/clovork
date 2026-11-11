@@ -49,3 +49,11 @@ public/uploads/
 
 # local Claude Code settings (may contain credentials)
 /.claude/settings.local.json
+# per-machine preview server config
+/.claude/launch.json
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

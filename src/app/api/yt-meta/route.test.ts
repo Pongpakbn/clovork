@@ -80,6 +80,32 @@ describe("GET /api/yt-meta", () => {
     expect(last).toBe(429)
   })
 
+  it("keys the quota on the proxy-appended address, not a spoofed first hop", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(oembedResponse({ title: "T" }))))
+    const from = (i: number, xff: string) => ({
+      url: `http://localhost/api/yt-meta?url=${encodeURIComponent(`https://youtu.be/SPOOFVID${String(i).padStart(3, "0")}`)}`,
+      headers: new Headers({ "x-forwarded-for": xff }),
+    }) as Request
+    let last = 200
+    // Rotating the client-supplied first entry doesn't buy a fresh quota
+    for (let i = 0; i < 31; i++) last = (await GET(from(i, `10.0.0.${i}, 203.0.113.7`))).status
+    expect(last).toBe(429)
+    // A different real client still gets through
+    expect((await GET(from(99, "198.51.100.2"))).status).toBe(200)
+  })
+
+  it("caps total upstream lookups across all clients", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(oembedResponse({ title: "T" }))))
+    const from = (i: number) => ({
+      url: `http://localhost/api/yt-meta?url=${encodeURIComponent(`https://youtu.be/GLOBALV${String(i).padStart(4, "0")}`)}`,
+      headers: new Headers({ "x-real-ip": `198.51.${Math.floor(i / 20)}.${i % 20}` }),
+    }) as Request
+    const statuses: number[] = []
+    for (let i = 0; i < 301; i++) statuses.push((await GET(from(i))).status)
+    expect(statuses.slice(0, 300).every(s => s === 200)).toBe(true)
+    expect(statuses[300]).toBe(429)
+  })
+
   it("maps upstream 429 to 503 and doesn't cache it", async () => {
     const spy = vi.fn(() => Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({}) }))
     vi.stubGlobal("fetch", spy)

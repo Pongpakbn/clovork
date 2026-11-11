@@ -189,49 +189,53 @@ export function useSettings() {
   // self-contained so consumers can't forget the persist half.
 
   const saveCustomBackground = useCallback(() => {
-    if (!customUrlInput.trim()) {
+    const url = customUrlInput.trim()
+    if (!url) {
       toast.error("Please enter a URL")
       return
     }
-    if (!isValidHttpUrl(customUrlInput.trim())) {
+    if (!isValidHttpUrl(url)) {
       toast.error("That doesn't look like a valid link", {
         description: "Paste a direct image/video URL starting with https://",
       })
       return
     }
-    if (isUnsupportedShareUrl(customUrlInput.trim())) {
+    if (isUnsupportedShareUrl(url)) {
       toast.error("Tenor page links can't be used directly", {
         description: "Copy the GIF's direct media link (media.tenor.com/…) and paste that instead.",
       })
       return
     }
-    dispatch({ type: "SET", key: "customBackgroundUrl", value: customUrlInput })
-    persist({ backgroundId: "custom", customBackgroundUrl: customUrlInput })
+    // A failed save (quota) has already toasted — and must not go on to
+    // delete the stored upload the settings still point at.
+    if (!persist({ backgroundId: "custom", customBackgroundUrl: url })) return
+    dispatch({ type: "SET", key: "customBackgroundUrl", value: url })
     // A pasted link replaces any stored upload — free the space
     deleteUploadedMedia().catch(() => {})
     toast.success("Background updated")
   }, [customUrlInput, persist])
 
   const saveCustomMascotUrl = useCallback(() => {
-    if (!customMascotUrlInput.trim()) {
+    const url = customMascotUrlInput.trim()
+    if (!url) {
       toast.error("Please enter a URL")
       return
     }
-    if (!isValidHttpUrl(customMascotUrlInput.trim())) {
+    if (!isValidHttpUrl(url)) {
       toast.error("That doesn't look like a valid link", {
         description: "Paste a direct image or GIF URL starting with https://",
       })
       return
     }
-    if (isUnsupportedShareUrl(customMascotUrlInput.trim())) {
+    if (isUnsupportedShareUrl(url)) {
       toast.error("Tenor page links can't be used directly", {
         description: "Copy the GIF's direct media link (media.tenor.com/…) and paste that instead.",
       })
       return
     }
-    dispatch({ type: "SET", key: "customMascotUrl", value: customMascotUrlInput })
+    if (!persist({ mascot: "custom", customMascotUrl: url })) return
+    dispatch({ type: "SET", key: "customMascotUrl", value: url })
     dispatch({ type: "SET", key: "mascot", value: "custom" as MascotType })
-    persist({ mascot: "custom", customMascotUrl: customMascotUrlInput })
     toast.success("Companion updated")
   }, [customMascotUrlInput, persist])
 
