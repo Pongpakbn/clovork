@@ -62,6 +62,12 @@ async function startReady(audio: Audio) {
   events.onReady!({ target: player })
 }
 
+// jsdom's own accessor — restored after each test. Deleting the override
+// instead would strip contentWindow from every iframe for good, and jsdom's
+// window.close() then throws at teardown ("reading 'close'" of undefined),
+// failing the whole run with an unhandled error.
+const originalContentWindow = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow")
+
 beforeEach(() => {
   toastError.mockClear()
   // Make iframe.contentWindow.document throw like a loaded cross-origin embed
@@ -72,7 +78,11 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
-  delete (HTMLIFrameElement.prototype as unknown as Record<string, unknown>).contentWindow
+  // Drop the player's hidden iframe before the real accessor comes back
+  document.body.innerHTML = ""
+  if (originalContentWindow) {
+    Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", originalContentWindow)
+  }
 })
 
 describe("YouTube player lifecycle", () => {

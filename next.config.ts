@@ -9,11 +9,22 @@ const isDev = process.env.NODE_ENV !== "production"
 // production actually running this build?" is answerable from the console —
 // deploys are manual on a server, and a stale process has already fooled us
 // once. Git-less builds (e.g. from a tarball) fall back to a timestamp.
+//
+// The stamp also versions the service-worker cache (/sw.js?v=<stamp>), so it
+// must change whenever the built code does: a build from a working tree with
+// uncommitted changes gets a "-dirty-<timestamp>" suffix — the bare commit
+// hash would repeat the previous build's stamp and leave users on a stale
+// cache.
 function buildStamp(): string {
+  const git = (cmd: string) =>
+    execSync(cmd, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim()
+  const timestamp = () => new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
   try {
-    return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim()
+    const hash = git("git rev-parse --short HEAD")
+    const dirty = git("git status --porcelain") !== ""
+    return dirty ? `${hash}-dirty-${timestamp()}` : hash
   } catch {
-    return `nogit-${new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16)}`
+    return `nogit-${timestamp()}`
   }
 }
 
