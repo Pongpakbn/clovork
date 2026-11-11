@@ -114,7 +114,7 @@ export function TimerDashboard() {
     return () => window.removeEventListener("focus", refresh)
   }, [settings?.notificationsEnabled])
 
-  useIdleReminder(isRunning, settings?.notifyIdleReminder ?? undefined)
+  useIdleReminder(isRunning, !!settings?.notificationsEnabled && settings?.notifyIdleReminder !== false)
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">

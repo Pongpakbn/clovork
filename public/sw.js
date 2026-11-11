@@ -1,5 +1,7 @@
-// Bump this version with each deploy to invalidate cached assets
-const CACHE_VERSION = "v7"
+// The cache version comes from the registration URL (/sw.js?v=<build stamp>,
+// see providers.tsx), so every new build gets a fresh cache and a new worker
+// without anyone editing this file by hand.
+const CACHE_VERSION = new URL(self.location.href).searchParams.get("v") || "dev"
 const CACHE_NAME = `clovork-${CACHE_VERSION}`
 
 const STATIC_ASSETS = [
@@ -61,6 +63,8 @@ self.addEventListener("fetch", (event) => {
         if (
           response.ok &&
           (url.pathname.startsWith("/_next/static/") ||
+            url.pathname.startsWith("/img/") ||
+            url.pathname.startsWith("/icons/") ||
             url.pathname.startsWith("/clovork") ||
             url.pathname.startsWith("/manifest"))
         ) {
@@ -69,6 +73,14 @@ self.addEventListener("fetch", (event) => {
           const clone = response.clone()
           event.waitUntil(
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone))
+          )
+        }
+        // Keep the offline shell fresh: refresh the cached /timer page on
+        // every successful navigation to it, not just at install time.
+        if (response.ok && request.mode === "navigate" && url.pathname === "/timer") {
+          const clone = response.clone()
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put("/timer", clone))
           )
         }
         return response
@@ -90,30 +102,9 @@ self.addEventListener("fetch", (event) => {
   )
 })
 
-// Push notification support (for timer completion)
-self.addEventListener("push", (event) => {
-  // Tolerate missing or non-JSON payloads instead of throwing the
-  // notification away.
-  const data = { title: "Clovork", body: "Session complete!", url: "/timer" }
-  if (event.data) {
-    try {
-      Object.assign(data, event.data.json())
-    } catch {}
-  }
-
-  const options = {
-    body: data.body,
-    icon: "/clovork.png",
-    badge: "/clovork.png",
-    vibrate: [200, 100, 200],
-    data: {
-      url: data.url || "/timer",
-    },
-  }
-
-  event.waitUntil(self.registration.showNotification(data.title || "Clovork", options))
-})
-
+// Notifications are shown via registration.showNotification() from the page
+// (see timer-notifications.ts); there is no push subscription, so no "push"
+// handler. notificationclick still applies to those notifications.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close()
   const rawUrl = event.notification.data?.url

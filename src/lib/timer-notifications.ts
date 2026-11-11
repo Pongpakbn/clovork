@@ -17,10 +17,3 @@ export function sendNotification(title: string, body: string, tag = "clovork-tim
     }
   }
 }
-
-export async function requestNotificationPermission(): Promise<NotificationPermission> {
-  if (typeof window === "undefined" || !("Notification" in window)) return "denied"
-  if (Notification.permission === "granted") return "granted"
-  if (Notification.permission === "denied") return "denied"
-  return Notification.requestPermission()
-}

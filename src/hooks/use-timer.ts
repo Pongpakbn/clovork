@@ -15,9 +15,10 @@ import {
   loadTimerState,
   parseTimerState,
   computeRecoveredTime,
+  claimCompletion,
   getNextMode,
 } from "@/lib/timer-persistence"
-import { sendNotification, requestNotificationPermission } from "@/lib/timer-notifications"
+import { sendNotification } from "@/lib/timer-notifications"
 import { KEYS } from "@/lib/store/storage"
 
 export type { TimerMode } from "@/lib/timer-persistence"
@@ -152,6 +153,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     completingRef.current = true
     clearTimer()
     setIsRunning(false)
+    // Identify this run before it's zeroed below — other tabs adopting the
+    // same run share the start time, which is how they dedupe the alarm.
+    const finishedRunStart = startTimeRef.current
     // End the run immediately so a racing visibilitychange handler can't
     // compute a stale remaining time and complete this session twice.
     startTimeRef.current = 0
@@ -160,8 +164,14 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     const alarmType = (settings?.alarmSound as AlarmType) ?? "chime"
     // alarmVolume, not masterVolume: the ambient mixer's master must not
     // decide how loud the end-of-session alarm rings.
-    playAlarm(alarmType, (settings?.alarmVolume ?? 100) / 100)
-      .catch((err) => console.error("[timer] Alarm playback failed:", err))
+    // Only one open tab per finished run rings and notifies (see
+    // claimCompletion); every tab still updates its own UI state below.
+    const claimed = claimCompletion(mode, finishedRunStart)
+    claimed.then((won) => {
+      if (!won) return
+      playAlarm(alarmType, (settings?.alarmVolume ?? 100) / 100)
+        .catch((err) => console.error("[timer] Alarm playback failed:", err))
+    })
 
     const notificationsEnabled = settings?.notificationsEnabled ?? false
     const duration = getDuration(mode) / 60
@@ -178,7 +188,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
 
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
         const breakType = completedSessionsRef.current % longBreakAfter === 0 ? "long" : "short"
-        sendNotification("Work session complete!", `Great job! Time for a ${breakType} break.`)
+        claimed.then((won) => {
+          if (won) sendNotification("Work session complete!", `Great job! Time for a ${breakType} break.`)
+        })
       }
 
       const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
@@ -187,7 +199,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     } else {
       toast.success(`Break complete! Time to work.`)
       if (notificationsEnabled && settings?.notifyBreakComplete !== false) {
-        sendNotification("Break complete!", "Time to focus again!")
+        claimed.then((won) => {
+          if (won) sendNotification("Break complete!", "Time to focus again!")
+        })
       }
       setModeState("work")
       setTimeRemaining(getDurationFromSettings("work", settings))
@@ -396,7 +410,8 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const start = useCallback(() => {
     if (isRunning || completingRef.current) return
 
-    requestNotificationPermission()
+    // Notifications are opt-in: the permission prompt lives in onboarding and
+    // the Timer settings switch, never on Start.
 
     // Seed the run's reference points from the current remainder so the tick
     // and crash recovery both resume this session instead of restarting it.

@@ -18,7 +18,7 @@ export function DataSection() {
   return (
     <SettingsGroup title="Data">
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Everything Clovork keeps — settings, custom backgrounds, the daily session count — lives only in this browser. Nothing is ever sent anywhere.
+        Everything Clovork keeps — settings, custom backgrounds, the daily session count — is stored only in this browser — Clovork has no account or server database. Ambient audio (YouTube, lofi streams) and linked background images are loaded from their own services, which can see those requests.
       </p>
       <Button variant="destructive" size="sm" className="gap-1.5 w-fit" onClick={() => setConfirming(true)}>
         <Trash2 className="h-3.5 w-3.5" />

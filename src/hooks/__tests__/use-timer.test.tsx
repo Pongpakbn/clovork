@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { renderHook, act } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { useTimer } from "@/hooks/use-timer"
@@ -93,5 +93,29 @@ describe("useTimer tab-hide persistence", () => {
       )
     })
     expect(result.current.mode).toBe("short_break")
+  })
+})
+
+describe("useTimer start() and notification permission", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it("never prompts for notification permission when Start is pressed", () => {
+    const requestPermission = vi.fn().mockResolvedValue("granted")
+    class FakeNotification {
+      static permission: NotificationPermission = "default"
+      static requestPermission = requestPermission
+    }
+    vi.stubGlobal("Notification", FakeNotification)
+    try {
+      const { result, unmount } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+      act(() => { result.current.start() })
+      expect(result.current.isRunning).toBe(true)
+      expect(requestPermission).not.toHaveBeenCalled()
+      unmount()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -6,7 +6,7 @@ import { sendNotification } from "@/lib/timer-notifications"
 export function useIdleReminder(isRunning: boolean, enabled: boolean | undefined) {
   useEffect(() => {
     if (isRunning) return
-    if (enabled === false) return
+    if (enabled !== true) return
 
     let idleTimer: ReturnType<typeof setTimeout>
     let repeatTimer: ReturnType<typeof setInterval>

@@ -8,10 +8,10 @@ A focused Pomodoro timer with ambient sounds, themes, and a distraction-free foc
 - **Ambient Sounds** - Built-in rain, cafe, fire, and lofi soundscapes using Web Audio API, plus any YouTube link as a custom sound (played through YouTube's official embed player) with a desktop now-playing card (draggable anywhere, cover thumbnail, seekable progress bar, play/pause, and a collapsible queue panel: paste links, drag to reorder, see thumbnails and titles, play or remove entries). The next-track button — and a track finishing naturally — walks a saved playlist or radio mix inside YouTube's ordering, and for a single video it cycles the queue before falling back to YouTube's radio
 - **Focus Mode** - Distraction-free fullscreen overlay
 - **Breathing Exercise** - Guided breathing before sessions
-- **Dark/Light/System Theme** - Full theme support with auto-switching
+- **Dark/Light Theme** - Follows your operating system's theme automatically
 - **Keyboard Shortcuts** - Quick timer controls
 - **Browser Notifications** - Session completion alerts
-- **Picture-in-Picture & Fullscreen** - Keep the timer visible while working in other tabs
+- **Fullscreen** - Take the timer fullscreen for a distraction-free view
 - **Installable (PWA)** - Service worker with offline support for the timer page
 
 ## Tech Stack
@@ -36,7 +36,7 @@ npm run dev
 
 Open [http://localhost:1000](http://localhost:1000) in your browser.
 
-> Clovork is browser-only: your settings live in your browser's `localStorage`. Use **Settings → Data → Export** to back them up and **Import** to restore them. Clearing your browser storage (or switching devices/browsers) will reset the timer to defaults.
+> Clovork is browser-only: your settings live in your browser's `localStorage`. Use **Settings → Data → Clear all data** to wipe them. Clearing your browser storage (or switching devices/browsers) will reset the timer to defaults.
 
 ## Project Structure
 
@@ -50,7 +50,7 @@ src/
 │   ├── global-error.tsx   # Root layout error boundary
 │   └── not-found.tsx      # 404 page
 ├── components/
-│   ├── layout/            # App shell, page sheet
+│   ├── layout/            # App shell
 │   ├── settings/          # Settings sheet sections (in-app drawer, no page)
 │   ├── timer/             # Timer display, controls, sound mixer, focus mode
 │   └── ui/                # Reusable UI components (shadcn)

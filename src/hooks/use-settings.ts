@@ -8,6 +8,9 @@ import type { MascotType } from "@/lib/mascots"
 import type { TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
 import { isUnsupportedShareUrl, isValidHttpUrl } from "@/lib/media-url"
+import {
+  UPLOADED_MEDIA_REF, MAX_UPLOAD_BYTES, putUploadedMedia, deleteUploadedMedia,
+} from "@/lib/media-blob-store"
 import { db, qk, useSettingsQuery, type Settings } from "@/lib/store"
 
 export type SoundKey = "rain" | "cafe" | "fire" | "lofi" | "youtube"
@@ -20,6 +23,9 @@ function reducer(state: Settings, action: Action): Settings {
   if (action.type === "SYNC") return { ...state, ...action.payload }
   return { ...state, [action.key]: action.value }
 }
+
+// Only used when IndexedDB is unavailable and the upload falls back to localStorage.
+const LEGACY_UPLOAD_BYTES = 1.5 * 1024 * 1024
 
 const STORAGE_FULL_HINT =
   "Browser storage is full or unavailable — changes apply for this session only."
@@ -56,7 +62,9 @@ export function useSettings() {
     dispatch({ type: "SYNC", payload: settings })
     if (!syncedInputsRef.current) {
       syncedInputsRef.current = true
-      setCustomUrlInput(settings.customBackgroundUrl ?? "")
+      // An upload isn't a pasteable link — keep the sentinel / data URL out of the input
+      const bg = settings.customBackgroundUrl ?? ""
+      setCustomUrlInput(bg === UPLOADED_MEDIA_REF || bg.startsWith("data:") ? "" : bg)
       setCustomMascotUrlInput(settings.customMascotUrl ?? "")
     }
   }, [settings])
@@ -110,8 +118,11 @@ export function useSettings() {
     pendingDurationPatchRef.current = { ...(pendingDurationPatchRef.current ?? {}), ...patch }
     if (durationDebounceRef.current) clearTimeout(durationDebounceRef.current)
     durationDebounceRef.current = setTimeout(() => {
+      // Persist the accumulated group, not just the latest call's patch —
+      // two sliders moved inside the window must both reach storage.
+      const accumulated = pendingDurationPatchRef.current
       pendingDurationPatchRef.current = null
-      persist(patch)
+      if (accumulated) persist(accumulated)
     }, 500)
   }, [persist, qc])
 
@@ -124,8 +135,29 @@ export function useSettings() {
   const uploadFile = useCallback(async (file: File) => {
     setIsUploading(true)
     try {
-      if (file.size > 1.5 * 1024 * 1024) {
-        throw new Error("Image too large (max 1.5 MB)")
+      if (file.size > MAX_UPLOAD_BYTES) {
+        throw new Error(`File too large (max ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB)`)
+      }
+      // Preferred path: the Blob goes to IndexedDB and settings keep a sentinel.
+      let stored = false
+      try {
+        await putUploadedMedia(file)
+        stored = true
+      } catch {
+        // IndexedDB unavailable or full — fall through to the data-URL path
+      }
+      if (stored) {
+        if (!persist({ backgroundId: "custom", customBackgroundUrl: UPLOADED_MEDIA_REF })) {
+          throw new Error("Couldn't save the file — browser storage is full.")
+        }
+        dispatch({ type: "SET", key: "customBackgroundUrl", value: UPLOADED_MEDIA_REF })
+        setCustomUrlInput("")
+        toast.success("Background uploaded")
+        return
+      }
+      // Fallback: localStorage data URL, bounded by its much smaller quota.
+      if (file.size > LEGACY_UPLOAD_BYTES) {
+        throw new Error("Couldn't store the file — browser storage is unavailable, and without it uploads are limited to 1.5 MB.")
       }
       const dataUrl: string = await new Promise((resolve, reject) => {
         const reader = new FileReader()
@@ -134,10 +166,10 @@ export function useSettings() {
         reader.readAsDataURL(file)
       })
       if (!persist({ backgroundId: "custom", customBackgroundUrl: dataUrl })) {
-        throw new Error("Couldn't save the image — browser storage is full.")
+        throw new Error("Couldn't save the file — browser storage is full.")
       }
       dispatch({ type: "SET", key: "customBackgroundUrl", value: dataUrl })
-      setCustomUrlInput(dataUrl)
+      setCustomUrlInput("")
       toast.success("Background uploaded")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed")
@@ -175,6 +207,8 @@ export function useSettings() {
     }
     dispatch({ type: "SET", key: "customBackgroundUrl", value: customUrlInput })
     persist({ backgroundId: "custom", customBackgroundUrl: customUrlInput })
+    // A pasted link replaces any stored upload — free the space
+    deleteUploadedMedia().catch(() => {})
     toast.success("Background updated")
   }, [customUrlInput, persist])
 

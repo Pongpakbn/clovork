@@ -4,6 +4,23 @@ import { useEffect, useState } from "react"
 import Image from "next/image"
 import { useReducedMotion } from "framer-motion"
 import { isVideoUrl, isGifUrl, resolveMediaUrl } from "@/lib/media-url"
+import { UPLOADED_MEDIA_REF, getUploadedMediaUrl, subscribeUploadedMedia } from "@/lib/media-blob-store"
+
+// settings.customBackgroundUrl holds a sentinel when the upload lives in
+// IndexedDB — swap it for the Blob's object URL (kept in sync with re-uploads).
+function useUploadedMediaUrl(rawUrl: string | null | undefined): string | null {
+  const isRef = rawUrl === UPLOADED_MEDIA_REF
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!isRef) return
+    let alive = true
+    const load = () => { getUploadedMediaUrl().then((u) => { if (alive) setUrl(u) }) }
+    load()
+    const unsubscribe = subscribeUploadedMedia(load)
+    return () => { alive = false; unsubscribe() }
+  }, [isRef])
+  return isRef ? url : null
+}
 
 export interface BackgroundOption {
   id: string
@@ -98,7 +115,10 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   const isNone = !backgroundId || backgroundId === "none"
   const isCustom = backgroundId === "custom"
   const rawUrl = isCustom ? customUrl : BUILT_IN_BACKGROUNDS.find(b => b.id === backgroundId)?.url
-  const mediaUrl = rawUrl ? resolveMediaUrl(rawUrl) : undefined
+  const uploadedUrl = useUploadedMediaUrl(isCustom ? customUrl : null)
+  const mediaUrl = rawUrl === UPLOADED_MEDIA_REF
+    ? uploadedUrl ?? undefined
+    : rawUrl ? resolveMediaUrl(rawUrl) : undefined
 
   const loadedUrl = mediaUrl ?? null
   const [prevLoadedUrl, setPrevLoadedUrl] = useState<string | null>(null)

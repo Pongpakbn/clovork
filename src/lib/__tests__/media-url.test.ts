@@ -79,6 +79,8 @@ describe("isVideoUrl / isGifUrl", () => {
     expect(isVideoUrl("https://x.com/a.webm")).toBe(true)
     expect(isVideoUrl("https://x.com/a.mp4?t=1")).toBe(true)
     expect(isVideoUrl("https://x.com/a.gif")).toBe(false)
+    expect(isVideoUrl("data:video/mp4;base64,AAAA")).toBe(true)
+    expect(isVideoUrl("data:image/png;base64,AAAA")).toBe(false)
   })
 
   it("detects gif extensions", () => {

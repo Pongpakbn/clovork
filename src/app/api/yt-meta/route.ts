@@ -11,6 +11,9 @@ import { parseYouTubeUrl } from "@/lib/youtube"
 
 export async function GET(request: Request) {
   const raw = new URL(request.url).searchParams.get("url") ?? ""
+  if (raw.length > 500) {
+    return NextResponse.json({ error: "link too long" }, { status: 400 })
+  }
   const ref = parseYouTubeUrl(raw)
   if (!ref) {
     return NextResponse.json({ error: "not a YouTube link" }, { status: 400 })
@@ -19,7 +22,9 @@ export async function GET(request: Request) {
     ? `https://www.youtube.com/playlist?list=${ref.playlistId}`
     : `https://www.youtube.com/watch?v=${ref.videoId}`
   try {
-    const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(canonical)}&format=json`)
+    const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(canonical)}&format=json`, {
+      signal: AbortSignal.timeout(5000),
+    })
     if (!res.ok) {
       // 401/404 from oEmbed: private, removed, or not embeddable content
       return NextResponse.json({ error: "lookup failed" }, { status: 404 })

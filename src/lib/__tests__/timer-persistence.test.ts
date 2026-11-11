@@ -8,6 +8,7 @@ import {
   saveTimerState,
   clearTimerState,
   maybeRolloverCompletedSessions,
+  claimCompletion,
 } from "@/lib/timer-persistence"
 import type { PersistedTimerState } from "@/lib/timer-persistence"
 
@@ -215,6 +216,44 @@ describe("maybeRolloverCompletedSessions", () => {
       expect(maybeRolloverCompletedSessions(4)).toBe(4)
     } finally {
       spy.mockRestore()
+    }
+  })
+})
+
+describe("claimCompletion (two-tab alarm dedupe)", () => {
+  beforeEach(() => { localStorage.clear() })
+
+  it("lets the first tab win and silences the second for the same run", async () => {
+    expect(await claimCompletion("work", 1000)).toBe(true)
+    expect(await claimCompletion("work", 1000)).toBe(false)
+  })
+
+  it("treats a different run (new start time or mode) as a fresh claim", async () => {
+    expect(await claimCompletion("work", 1000)).toBe(true)
+    expect(await claimCompletion("work", 2000)).toBe(true)
+    expect(await claimCompletion("short_break", 2000)).toBe(true)
+  })
+
+  it("always wins when the run has no start time to identify it", async () => {
+    expect(await claimCompletion("work", 0)).toBe(true)
+    expect(await claimCompletion("work", 0)).toBe(true)
+  })
+
+  it("serialises simultaneous claims through navigator.locks", async () => {
+    let chain: Promise<unknown> = Promise.resolve()
+    const locks = {
+      request: (_name: string, cb: () => Promise<boolean>) => {
+        const next = chain.then(cb)
+        chain = next.catch(() => {})
+        return next
+      },
+    }
+    vi.stubGlobal("navigator", { ...navigator, locks })
+    try {
+      const results = await Promise.all([claimCompletion("work", 5), claimCompletion("work", 5)])
+      expect(results.filter(Boolean)).toHaveLength(1)
+    } finally {
+      vi.unstubAllGlobals()
     }
   })
 })

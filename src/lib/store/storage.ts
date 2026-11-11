@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { deleteMediaDatabase } from "@/lib/media-blob-store"
 
 // Every key this app owns starts with this prefix.
 export const KEY_PREFIX = "clovork_"
@@ -9,6 +10,7 @@ export const KEYS = {
   settings: "clovork_settings",
   customBackground: "clovork_custom_background",
   timerState: "clovork_timer_state",
+  completionClaim: "clovork_completion_claim",
   completedSessions: "clovork_completed_sessions",
   onboarded: "clovork_onboarded",
   displayStyle: "clovork_display_style",
@@ -23,7 +25,7 @@ export const KEYS = {
  * On any parse/validation failure the corrupt key is cleared and `fallback`
  * is returned — same defensive behaviour as `src/lib/timer-persistence.ts`.
  */
-export function loadJSON<T>(key: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, fallback: T): T {
+export function loadJSON<T>(key: string, schema: z.ZodType<T, unknown>, fallback: T): T {
   if (typeof window === "undefined") return fallback
   try {
     const raw = localStorage.getItem(key)
@@ -92,6 +94,7 @@ export function clearCustomBackgroundData(): void {
  */
 export function clearAllClovorkData(): void {
   if (typeof window === "undefined") return
+  deleteMediaDatabase()
   try {
     // Enumerate through the Storage API (length/key) rather than
     // Object.keys: the latter can miss items when the storage object

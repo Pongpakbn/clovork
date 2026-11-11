@@ -109,6 +109,36 @@ export function loadTimerState(): PersistedTimerState | null {
   }
 }
 
+/**
+ * With two tabs open, both adopt the same running session (cross-tab sync)
+ * and both reach zero — without a gate the alarm and notification fire once
+ * per tab. The first tab to finish claims the run (identified by mode +
+ * start time, which adopted tabs share); later tabs get false and stay quiet.
+ * navigator.locks serialises the check-and-set across tabs so near-simultaneous
+ * finishes can't both win; without it the localStorage claim still covers the
+ * common case. A run with no start time can't be identified, so it always wins.
+ */
+export async function claimCompletion(mode: TimerMode, startTime: number): Promise<boolean> {
+  if (typeof window === "undefined" || !startTime) return true
+  const runId = `${mode}:${startTime}`
+  const tryClaim = (): boolean => {
+    try {
+      if (localStorage.getItem(KEYS.completionClaim) === runId) return false
+      localStorage.setItem(KEYS.completionClaim, runId)
+    } catch {
+      // Storage unavailable — can't coordinate, so don't suppress the alarm
+    }
+    return true
+  }
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined
+  if (!locks) return tryClaim()
+  try {
+    return await locks.request("clovork-completion", async () => tryClaim())
+  } catch {
+    return tryClaim()
+  }
+}
+
 export function computeRecoveredTime(s: PersistedTimerState): number {
   if (!s.isRunning) return s.baseTimeRemaining
   const elapsed = Math.floor((Date.now() - s.startTime) / 1000)

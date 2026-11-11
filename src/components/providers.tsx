@@ -44,10 +44,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       // updateViaCache: 'none' — the HTTP cache must never serve a stale
-      // sw.js, or a deploy with a bumped CACHE_VERSION reaches users late
+      // sw.js, or a deploy with a new build stamp reaches users late
       // (the browser may keep the old worker for up to 24h otherwise).
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .register(`/sw.js?v=${encodeURIComponent(process.env.CLOVORK_BUILD ?? "dev")}`, { scope: "/", updateViaCache: "none" })
         .then((registration) => {
           // Surface a new deploy instead of silently swapping the worker
           // under a live page (sw.js calls skipWaiting immediately).

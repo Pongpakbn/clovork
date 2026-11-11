@@ -1,7 +1,13 @@
 // Share-URL → direct-media-URL resolution for custom backgrounds/mascots.
 
+// Object URLs carry no file extension — uploads read back from IndexedDB are
+// registered here when their Blob type says video.
+const videoBlobUrls = new Set<string>()
+export function registerVideoBlobUrl(url: string): void { videoBlobUrls.add(url) }
+export function unregisterVideoBlobUrl(url: string): void { videoBlobUrls.delete(url) }
+
 export function isVideoUrl(url: string): boolean {
-  return /\.(mp4|webm)(\?|$)/i.test(url)
+  return videoBlobUrls.has(url) || /^data:video\//i.test(url) || /\.(mp4|webm)(\?|$)/i.test(url)
 }
 
 export function isGifUrl(url: string): boolean {
