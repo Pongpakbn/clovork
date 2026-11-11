@@ -28,8 +28,9 @@ export function FlipTimer({
     long_break: "Long Break",
   }
 
-  const min1 = Number(displayMinutes[0])
-  const min2 = Number(displayMinutes[1])
+  // Every minute digit — sessions can run past 99 minutes, and slicing two
+  // digits showed 120:00 as "12:00".
+  const minDigits = displayMinutes.split("").map(Number)
   const sec1 = Number(displaySeconds[0])
   const sec2 = Number(displaySeconds[1])
 
@@ -51,8 +52,11 @@ export function FlipTimer({
       )}
 
       <div className="flex items-center justify-center gap-2 md:gap-3">
-        <FlipDigit value={min1} theme={theme} />
-        <FlipDigit value={min2} theme={theme} />
+        {minDigits.map((d, i) => (
+          // Keyed from the right so the ones/tens flaps keep their identity
+          // (and animation state) when a third digit appears or drops off.
+          <FlipDigit key={minDigits.length - i} value={d} theme={theme} />
+        ))}
 
         <div className="flex flex-col items-center justify-center gap-3 px-1 md:px-2">
           {[0, 1].map(dot => (

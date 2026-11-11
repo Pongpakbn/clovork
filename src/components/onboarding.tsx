@@ -45,10 +45,13 @@ const steps = [
   },
 ]
 
+// Same values as the Classic / Deep Work presets in Timer settings — a
+// partial preset left long break and cadence at the 25/5 defaults, so the
+// settings never showed the preset as active.
 const PRESETS = [
-  { label: "25/5 Classic", desc: "25 min work, 5 min break", work: 25, short: 5, secondary: false },
-  { label: "50/10 Deep", desc: "50 min work, 10 min break", work: 50, short: 10, secondary: false },
-  { label: "Skip for now", desc: "Start with 25/5 defaults", work: null, short: null, secondary: true },
+  { label: "25/5 Classic", desc: "25 min work, 5 min break, 15 min long break", work: 25, short: 5, long: 15, sessions: 4, secondary: false },
+  { label: "50/10 Deep", desc: "50 min work, 10 min break, 20 min long break", work: 50, short: 10, long: 20, sessions: 2, secondary: false },
+  { label: "Skip for now", desc: "Start with 25/5 defaults", work: null, short: null, long: null, sessions: null, secondary: true },
 ]
 
 export function Onboarding({ onComplete }: { onComplete: () => void }) {
@@ -126,7 +129,12 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               const preset = PRESETS[selectedPreset ?? 2]
               if (preset.work) {
                 try {
-                  db.updateSettings({ workDuration: preset.work, shortBreakDuration: preset.short })
+                  db.updateSettings({
+                    workDuration: preset.work,
+                    shortBreakDuration: preset.short,
+                    longBreakDuration: preset.long,
+                    sessionsBeforeLongBreak: preset.sessions,
+                  })
                   qc.invalidateQueries({ queryKey: qk.settings })
                 } catch {
                   toast.error("Couldn't save the preset", { description: "Browser storage is full or unavailable — the defaults will be used." })

@@ -87,11 +87,12 @@ function useQueueMeta(url: string): YtMeta | null {
 // for videos, oEmbed's for playlists), oEmbed title or short-URL fallback,
 // click to play, X to remove, grip to drag-reorder (handle-only — the row
 // body must stay a click target). The currently loaded entry is highlighted.
-function QueueRow({ url, active, onPlay, onRemove }: {
+function QueueRow({ url, active, onPlay, onRemove, onDragEnd }: {
   url: string
   active: boolean
   onPlay: () => void
   onRemove: () => void
+  onDragEnd: () => void
 }) {
   const meta = useQueueMeta(url)
   const [imgFailed, setImgFailed] = useState(false)
@@ -104,6 +105,7 @@ function QueueRow({ url, active, onPlay, onRemove }: {
       value={url}
       dragListener={false}
       dragControls={rowControls}
+      onDragEnd={onDragEnd}
       className="flex items-center gap-0.5"
     >
       <button
@@ -204,6 +206,22 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // The queue panel behind the header chevron, and its link input.
   const [queueOpen, setQueueOpen] = useState(false)
   const [queueInput, setQueueInput] = useState("")
+  // Order while a row is being dragged. onReorder fires on every swap
+  // mid-drag; persisting each one wrote the whole settings blob to storage
+  // over and over, so the draft lives here and is saved once on drop.
+  const [draftQueue, setDraftQueue] = useState<string[] | null>(null)
+  const draftQueueRef = useRef<string[] | null>(null)
+  const queue = draftQueue ?? s.youtubeQueue ?? []
+  const updateDraft = (q: string[]) => {
+    draftQueueRef.current = q
+    setDraftQueue(q)
+  }
+  const commitDraft = () => {
+    const q = draftQueueRef.current
+    draftQueueRef.current = null
+    setDraftQueue(null)
+    if (q) s.setYouTubeQueue(q)
+  }
 
   // Mirror state for the interval closure + release tracking (refs read in
   // the poll; states drive the render). Active pointers are tracked by id —
@@ -590,22 +608,23 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
                       <Plus className="h-3.5 w-3.5" />
                     </Button>
                   </form>
-                  {(s.youtubeQueue ?? []).length > 0 ? (
+                  {queue.length > 0 ? (
                     <Reorder.Group
                       axis="y"
                       as="ul"
-                      values={s.youtubeQueue ?? []}
-                      onReorder={q => s.setYouTubeQueue(q)}
+                      values={queue}
+                      onReorder={updateDraft}
                       className="max-h-48 space-y-0.5 overflow-y-auto scrollbar-hide"
                       aria-label="YouTube queue"
                     >
-                      {(s.youtubeQueue ?? []).map(u => (
+                      {queue.map(u => (
                         <QueueRow
                           key={u}
                           url={u}
                           active={youTubeRefKey(u) === (youTubeLoadedRefKey() ?? info?.loadedRefKey)}
                           onPlay={() => playYouTubeUrl(u)}
                           onRemove={() => s.setYouTubeQueue((s.youtubeQueue ?? []).filter(q => q !== u))}
+                          onDragEnd={commitDraft}
                         />
                       ))}
                     </Reorder.Group>

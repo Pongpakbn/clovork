@@ -49,10 +49,14 @@ export function TimerDashboard() {
     start, pause, reset, skip, stop,
     completedSessions,
   } = useTimer({
+    // Opening the exercise hands the next start to it (its onComplete calls
+    // start()), so auto-start doesn't begin the session underneath it.
     onBreakComplete: () => {
       if (settings?.autoBreathingAfterBreak && !breathingOpen) {
         setBreathingOpen(true)
+        return true
       }
+      return false
     },
   })
 

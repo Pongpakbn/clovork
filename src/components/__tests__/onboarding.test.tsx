@@ -35,6 +35,19 @@ describe("Onboarding", () => {
     expect(isOnboarded()).toBe(true)
   })
 
+  it("the 50/10 preset sets the same four values as Deep Work in settings", () => {
+    renderOnboarding()
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByText(i < 2 ? "Next" : "Maybe Later"))
+    }
+    fireEvent.click(screen.getByText("50/10 Deep"))
+    fireEvent.click(screen.getByText(/Let.s go/))
+    const saved = JSON.parse(localStorage.getItem(KEYS.settings) ?? "{}")
+    expect(saved).toMatchObject({
+      workDuration: 50, shortBreakDuration: 10, longBreakDuration: 20, sessionsBeforeLongBreak: 2,
+    })
+  })
+
   it("still calls onComplete when storage is blocked (quota write throws)", () => {
     const onComplete = vi.fn()
     const spy = vi

@@ -25,7 +25,12 @@ import { KEYS } from "@/lib/store/storage"
 export type { TimerMode } from "@/lib/timer-persistence"
 
 interface UseTimerOptions {
-  onBreakComplete?: () => void
+  /**
+   * Called when a break ends. Return true when it takes over starting the
+   * next session (the breathing exercise starts it on completion) — the
+   * auto-start then stands down instead of running under the exercise.
+   */
+  onBreakComplete?: () => boolean | void
 }
 
 function getDurationFromSettings(
@@ -184,6 +189,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     const notificationsEnabled = settings?.notificationsEnabled ?? false
     const duration = getDuration(mode) / 60
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
+    let breakHandoff = false
 
     if (mode === "work") {
       // A tab left open across midnight must not stamp yesterday's count
@@ -213,14 +219,14 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       }
       setModeState("work")
       setTimeRemaining(getDurationFromSettings("work", settings))
-      onBreakComplete?.()
+      breakHandoff = onBreakComplete?.() === true
     }
 
     clearTimerState()
     // completingRef resets once the post-completion state settles (effect
     // below) or when auto-start fires — not synchronously here.
 
-    if (settings?.autoStartTimer) {
+    if (settings?.autoStartTimer && !breakHandoff) {
       autoStartTimerRef.current = setTimeout(() => {
         autoStartTimerRef.current = null
         completingRef.current = false

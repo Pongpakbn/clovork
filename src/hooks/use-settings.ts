@@ -179,7 +179,11 @@ export function useSettings() {
   }, [persist, dispatch, setCustomUrlInput])
 
   const durationSliders = useMemo(() => [
-    { label: "Work", value: state.workDuration, key: "workDuration", min: 5, max: 60, step: 5 },
+    // Up to 2 hours: covers classic 25, 50/10 and 90-minute deep-work
+    // blocks with room to spare, while keeping the slider fine enough to hit
+    // the common values. (The schema still accepts up to 180, so a longer
+    // stored value stays valid.)
+    { label: "Work", value: state.workDuration, key: "workDuration", min: 5, max: 120, step: 5 },
     { label: "Short Break", value: state.shortBreakDuration, key: "shortBreakDuration", min: 1, max: 15, step: 1 },
     { label: "Long Break", value: state.longBreakDuration, key: "longBreakDuration", min: 5, max: 30, step: 5 },
     { label: "Sessions before long break", value: state.sessionsBeforeLongBreak, key: "sessionsBeforeLongBreak", min: 2, max: 8, step: 1 },

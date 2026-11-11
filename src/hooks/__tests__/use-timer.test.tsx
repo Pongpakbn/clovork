@@ -191,6 +191,38 @@ describe("useTimer restored run", () => {
   })
 })
 
+describe("useTimer auto-start after a break", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers()
+    localStorage.setItem(KEYS.settings, JSON.stringify({ autoStartTimer: true }))
+    // A short break with 2 seconds left
+    localStorage.setItem(KEYS.timerState, JSON.stringify({
+      mode: "short_break", isRunning: true, startTime: Date.now() - (5 * 60 - 2) * 1000, baseTimeRemaining: 5 * 60,
+    }))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    [false, true],  // nothing took over → auto-start runs
+    [true, false],  // breathing took over → it starts the session itself
+  ])("onBreakComplete returning %s → running afterwards: %s", async (handoff, runningAfter) => {
+    const onBreakComplete = vi.fn(() => handoff)
+    const { result } = renderHook(() => useTimer({ onBreakComplete }), { wrapper: makeWrapper() })
+    // Small steps, each its own act(): one long advance would hold React's
+    // re-render until the end, so the 300ms auto-start would fire against a
+    // stale start() — browsers render between those timers.
+    for (let i = 0; i < 8; i++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    }
+    expect(onBreakComplete).toHaveBeenCalledTimes(1)
+    expect(result.current.mode).toBe("work")
+    expect(result.current.isRunning).toBe(runningAfter)
+  })
+})
+
 describe("useTimer start() and notification permission", () => {
   beforeEach(() => {
     localStorage.clear()
