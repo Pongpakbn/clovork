@@ -119,7 +119,7 @@ describe("NowPlayingCard", () => {
     expect(startYouTubeRadio).not.toHaveBeenCalled()
   })
 
-  it("next from the last queue entry wraps back to the main link", async () => {
+  it("next from the last queue entry hands off to the radio instead of replaying the main link", async () => {
     localStorage.setItem(
       KEYS.settings,
       JSON.stringify({
@@ -131,7 +131,8 @@ describe("NowPlayingCard", () => {
     vi.mocked(getYouTubePlayerInfo).mockReturnValue({ ...INFO, loadedRefKey: "v:QUEUEVIDEO1" })
     renderCard()
     fireEvent.click(await screen.findByLabelText("Next track"))
-    expect(playYouTubeUrl).toHaveBeenCalledWith(MAIN_URL)
+    expect(playYouTubeUrl).not.toHaveBeenCalled()
+    expect(startYouTubeRadio).toHaveBeenCalled()
   })
 
   it("next uses the live loaded key, not the stale polled snapshot", async () => {
@@ -179,7 +180,7 @@ describe("NowPlayingCard", () => {
     expect(startYouTubeRadio).not.toHaveBeenCalled()
   })
 
-  it("previous on a single video with a queue plays the last queue entry", async () => {
+  it("previous on the first link restarts it instead of wrapping to the last queue entry", async () => {
     localStorage.setItem(
       KEYS.settings,
       JSON.stringify({
@@ -191,11 +192,11 @@ describe("NowPlayingCard", () => {
     vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
     renderCard()
     fireEvent.click(await screen.findByLabelText("Previous track"))
-    expect(playYouTubeUrl).toHaveBeenCalledWith(Q2_URL)
-    expect(previousYouTubeTrack).not.toHaveBeenCalled()
+    expect(playYouTubeUrl).not.toHaveBeenCalled()
+    expect(restartYouTubeTrack).toHaveBeenCalled()
   })
 
-  it("previous from the first queue entry wraps back to the main link", async () => {
+  it("previous from the first queue entry steps back back to the main link", async () => {
     localStorage.setItem(
       KEYS.settings,
       JSON.stringify({

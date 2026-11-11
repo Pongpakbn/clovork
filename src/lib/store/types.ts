@@ -24,11 +24,11 @@ export const settingsSchema = z.object({
   lofiVolume: volume(DEFAULT_SETTINGS.lofiVolume),
   youtubeEnabled: z.boolean().catch(DEFAULT_SETTINGS.youtubeEnabled),
   youtubeVolume: volume(DEFAULT_SETTINGS.youtubeVolume),
-  youtubeUrl: z.string().catch(""),
+  youtubeUrl: z.string().max(500).catch(""),
   // Extra links the now-playing card's "next" button walks (cyclically) —
   // each entry is validated where it's used (parseYouTubeUrl), and the cap
   // keeps a corrupt storage blob from bloating the settings.
-  youtubeQueue: z.array(z.string()).max(50).catch([]),
+  youtubeQueue: z.array(z.string().max(500)).max(50).catch([]),
   // Now-playing card drag offsets from its fixed home (top-left, px) —
   // clamped back into the viewport wherever they're applied, so the catch
   // only has to keep the type sane.

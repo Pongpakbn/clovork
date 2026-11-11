@@ -24,6 +24,10 @@ class FakePlayer {
   nextVideo = vi.fn()
   previousVideo = vi.fn()
   seekTo = vi.fn()
+  playlist: string[] | null = null
+  playlistIndex = -1
+  getPlaylist = () => this.playlist
+  getPlaylistIndex = () => this.playlistIndex
   getPlayerState = () => this.state
   getCurrentTime = () => 12
   getDuration = () => 200
@@ -261,11 +265,166 @@ describe("errors", () => {
     })
   })
 
+  it("a radio that can't play parks on its seed instead of reloading the saved link", async () => {
+    const audio = await boot({ url: A })
+    await startReady(audio)
+    audio.playYouTubeUrl(B)
+    player.videoId = "bbbbbbbbbbb"
+    expect(audio.startYouTubeRadio()).toBe(true)
+    player.loadVideoById.mockClear()
+    for (let i = 0; i < 4; i++) events.onError!({ data: 101 })
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+    // a later unrelated settings pass must not yank it back to A either
+    audio.playSound("youtube", 0.5)
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+  })
+
+  it("tells the user when a clip has no radio mix, and stays on it", async () => {
+    vi.useFakeTimers()
+    const audio = await boot({ url: A, queue: [B] })
+    audio.playSound("youtube", 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    document.querySelector("iframe")!.dispatchEvent(new Event("load"))
+    events.onReady!({ target: player })
+    audio.playYouTubeUrl(B)
+    player.videoId = "bbbbbbbbbbb"
+    player.loadVideoById.mockClear()
+    expect(audio.startYouTubeRadio()).toBe(true)
+    player.playlist = null // the mix never loaded
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(toastError).not.toHaveBeenCalled() // still patient
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(toastError).toHaveBeenCalledWith("No recommended videos", expect.anything())
+    // never bounces to the first clip, now or on a later settings pass
+    audio.playSound("youtube", 0.5)
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+    // remembered: the next press answers at once
+    expect(audio.startYouTubeRadio()).toBe(false)
+  })
+
+  it("a slow mix that loads within the grace period is not reported", async () => {
+    vi.useFakeTimers()
+    const audio = await boot({ url: A })
+    audio.playSound("youtube", 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    document.querySelector("iframe")!.dispatchEvent(new Event("load"))
+    events.onReady!({ target: player })
+    audio.startYouTubeRadio()
+    player.playlist = null
+    await vi.advanceTimersByTimeAsync(8_000)
+    player.playlist = ["x", "y", "z"]
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
   it("rate-limits repeated error toasts", async () => {
     const audio = await boot()
     await startReady(audio)
     events.onError!({ data: 100 })
     events.onError!({ data: 100 })
     expect(toastError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("stuck embed recovery", () => {
+  it("rebuilds the iframe after a player that never reached onReady times out", async () => {
+    vi.useFakeTimers()
+    const audio = await boot()
+    audio.playSound("youtube", 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(document.querySelectorAll("iframe")).toHaveLength(1)
+    const first = document.querySelector("iframe")!
+    // An error page fires `load` too, but onReady never comes
+    first.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(toastError).toHaveBeenCalledTimes(1)
+    expect(document.querySelector("iframe")).toBeNull()
+
+    audio.playSound("youtube", 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    const second = document.querySelector("iframe")
+    expect(second).not.toBeNull()
+    expect(second).not.toBe(first)
+  })
+})
+
+describe("suspend (mute)", () => {
+  it("keeps the queue entry and card pause across mute → unmute", async () => {
+    const audio = await boot({ queue: [B] })
+    await startReady(audio)
+    audio.playYouTubeUrl(B)
+    player.loadVideoById.mockClear()
+    audio.suspendYouTube()
+    expect(player.pauseVideo).toHaveBeenCalled()
+    audio.playSound("youtube", 0.5)
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+    expect(audio.youTubeLoadedRefKey()).toBe("v:bbbbbbbbbbb")
+
+    audio.toggleYouTubePlayback() // user pauses from the card
+    audio.suspendYouTube()
+    player.playVideo.mockClear()
+    audio.playSound("youtube", 0.5)
+    expect(player.playVideo).not.toHaveBeenCalled()
+  })
+})
+
+describe("playlist edges", () => {
+  async function playlistThenSingle() {
+    const audio = await boot({ url: PLAYLIST, queue: [B] })
+    await startReady(audio)
+    player.playlist = ["x", "y", "z"]
+    return audio
+  }
+
+  it("Next on the last entry moves to the queue", async () => {
+    const audio = await playlistThenSingle()
+    player.playlistIndex = 2
+    audio.nextYouTubeTrack()
+    expect(player.nextVideo).not.toHaveBeenCalled()
+    expect(player.loadVideoById).toHaveBeenCalledWith("bbbbbbbbbbb")
+  })
+
+  it("Next mid-playlist still walks the playlist", async () => {
+    const audio = await playlistThenSingle()
+    player.playlistIndex = 1
+    audio.nextYouTubeTrack()
+    expect(player.nextVideo).toHaveBeenCalled()
+  })
+
+  it("a finished last entry continues into the queue", async () => {
+    vi.useFakeTimers()
+    const audio = await boot({ url: PLAYLIST, queue: [B] })
+    audio.playSound("youtube", 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    document.querySelector("iframe")!.dispatchEvent(new Event("load"))
+    events.onReady!({ target: player })
+    player.playlist = ["x", "y"]
+    player.playlistIndex = 1
+    player.state = 0
+    events.onStateChange!({ data: 0, target: player })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(player.loadVideoById).toHaveBeenCalledWith("bbbbbbbbbbb")
+  })
+
+  it("Previous on the first entry of the first link doesn't wrap to the queue's end", async () => {
+    const audio = await playlistThenSingle()
+    player.playlistIndex = 0
+    audio.previousYouTubeTrack()
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+  })
+})
+
+describe("player host", () => {
+  it("mounts a visible, titled iframe inside #yt-player-host when present", async () => {
+    const audio = await boot()
+    const host = document.createElement("div")
+    host.id = "yt-player-host"
+    document.body.appendChild(host)
+    audio.playSound("youtube", 0.5)
+    await vi.waitFor(() => expect(host.querySelector("iframe")).not.toBeNull())
+    const iframe = host.querySelector("iframe")!
+    expect(iframe.title).toBe("YouTube player")
+    expect(iframe.getAttribute("aria-hidden")).toBeNull()
+    expect(iframe.style.pointerEvents).toBe("")
   })
 })

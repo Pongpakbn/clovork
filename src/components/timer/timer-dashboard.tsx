@@ -14,6 +14,7 @@ import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
 import { ControlDock } from "@/components/timer/control-dock"
 import { BreakSuggestions } from "@/components/timer/break-suggestions"
 import { NowPlayingCard } from "@/components/timer/now-playing-card"
+import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
 import { useSessionState } from "@/hooks/use-session-state"
@@ -173,6 +174,13 @@ export function TimerDashboard() {
 
       {/* YouTube now-playing mini card — hides itself when the sound is off */}
       <NowPlayingCard muted={muted} />
+      {/* Permanent home of the YouTube iframe (moving it would reload it).
+          The card pins and shows it over its player slot; hidden otherwise. */}
+      <div
+        id={YT_PLAYER_HOST_ID}
+        style={{ display: "none" }}
+        className="overflow-hidden rounded-lg bg-black"
+      />
 
       <FocusMode
         open={focusMode}

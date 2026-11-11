@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 import { useSettings, type SoundKey } from "@/hooks/use-settings"
-import { playSound, stopSound, stopAll, setYouTubeUrl, setYouTubeQueue } from "@/lib/audio"
+import { playSound, stopSound, stopAll, suspendYouTube, setYouTubeUrl, setYouTubeQueue } from "@/lib/audio"
 
 const SOUNDS: SoundKey[] = ["rain", "cafe", "fire", "lofi", "youtube"]
 
@@ -25,7 +25,9 @@ export function useAmbientSounds(muted: boolean) {
       const { enabled, volume: vol } = soundMap[key]
       const effectiveVol = (vol / 100) * (s.masterVolume / 100)
 
-      if (muted || !enabled) {
+      if (key === "youtube" && muted && enabled) {
+        suspendYouTube()
+      } else if (muted || !enabled) {
         stopSound(key)
       } else {
         playSound(key, effectiveVol)

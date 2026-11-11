@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { useSettings, type SoundKey } from "@/hooks/use-settings"
-import { playSound, playYouTubeUrl, stopSound, setVolume as setWebVolume, setYouTubeUrl } from "@/lib/audio"
+import { playSound, playSavedYouTube, stopSound, setVolume as setWebVolume, setYouTubeUrl } from "@/lib/audio"
 import { parseYouTubeUrl } from "@/lib/youtube"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
@@ -139,7 +139,15 @@ function YouTubeUrlInput({ muted }: { muted: boolean }) {
   const save = () => {
     const trimmed = value.trim()
     if (!trimmed) {
-      toast.error("Please enter a YouTube link")
+      if (!s.youtubeUrl) {
+        toast.error("Please enter a YouTube link")
+        return
+      }
+      setYouTubeUrl("")
+      s.setYouTubeUrl("")
+      if (s.youtubeEnabled) s.toggleSound("youtube")
+      stopSound("youtube")
+      toast.success("YouTube link removed")
       return
     }
     if (!parseYouTubeUrl(trimmed)) {
@@ -151,7 +159,7 @@ function YouTubeUrlInput({ muted }: { muted: boolean }) {
     // Mirror first so the player sees the new link this tick, then persist.
     setYouTubeUrl(trimmed)
     s.setYouTubeUrl(trimmed)
-    if (s.youtubeEnabled && !muted) playYouTubeUrl(trimmed)
+    if (s.youtubeEnabled && !muted) playSavedYouTube(s.youtubeVolume / 100 * (s.masterVolume / 100))
     toast.success("YouTube link saved")
   }
 

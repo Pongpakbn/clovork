@@ -3,7 +3,7 @@
 // Web Audio API ambient sound generators
 
 import { toast } from "sonner"
-import { nextQueueUrl, parseYouTubeUrl, youTubeRadioListId, youTubeRefKey, type YouTubeRef } from "@/lib/youtube"
+import { nextQueueUrl, parseYouTubeUrl, previousQueueUrl, youTubeRadioListId, youTubeRefKey, youTubeRefKeyOf, type YouTubeRef } from "@/lib/youtube"
 
 type SoundType = "rain" | "cafe" | "fire" | "lofi" | "youtube"
 
@@ -86,6 +86,8 @@ interface YTPlayer {
   getVideoData(): { title: string; video_id: string }
   nextVideo(): void
   previousVideo(): void
+  getPlaylist(): string[] | null
+  getPlaylistIndex(): number
   seekTo(seconds: number, allowSeekAhead: boolean): void
 }
 interface YTNamespace {
@@ -156,12 +158,13 @@ let ytMixSkipWatchdog: ReturnType<typeof setTimeout> | null = null
 let ytManualNavAt = 0
 let ytWantedVolume = 0
 let ytApiPromise: Promise<YTNamespace> | null = null
-let lastYtErrorAt = 0
+// Throttled per toast title so one kind of error can't swallow another.
+const lastYtErrorAt = new Map<string, number>()
 
 function ytErrorToast(title: string, description: string): void {
   const now = Date.now()
-  if (now - lastYtErrorAt <= 30_000) return
-  lastYtErrorAt = now
+  if (now - (lastYtErrorAt.get(title) ?? 0) <= 30_000) return
+  lastYtErrorAt.set(title, now)
   toast.error(title, { description })
 }
 
@@ -171,6 +174,7 @@ const YT_ERROR_MESSAGES: Record<number, string> = {
   5: "The player couldn't play this content.",
   100: "The video was removed or is private.",
   101: "The owner disabled embedding for this video.",
+  153: "The player is misconfigured (missing referrer) — reload the page and try again.",
   150: "The owner disabled embedding for this video.",
 }
 
@@ -178,18 +182,63 @@ const YT_ERROR_MESSAGES: Record<number, string> = {
 // for a radio, hands the player back to the saved link (ytRadioFailAt keeps
 // the auto-advance from loop-restarting the failure). A dead saved playlist
 // has nothing to fall back to — the toast is all the feedback there is.
-function ytGiveUpMix(data: number | undefined): void {
+function ytGiveUpMix(data: number | undefined, alreadyReported = false): void {
   const message =
     data === undefined
       ? "This mix can't be played right now."
       : (YT_ERROR_MESSAGES[data] ?? "This link can't be played.")
-  ytErrorToast("YouTube sound unavailable", message)
+  if (!alreadyReported) ytErrorToast("YouTube sound unavailable", message)
   if (ytRadioActive) {
     ytRadioFailAt = Date.now()
     ytRadioActive = false
-    ytLoadedRef = null
-    playYouTube(ytWantedVolume / 100)
+    // Don't snap back to the saved link — that read as "Next returns to the
+    // very first clip". Stay on the clip the radio was seeded from (the card
+    // keeps ownership via the override, so a volume drag can't reload the
+    // saved link) and leave playback as it is.
+    if (ytRadioSeedId) ytOverrideUrl = `https://www.youtube.com/watch?v=${ytRadioSeedId}`
   }
+}
+
+// loadPlaylist() on a radio mix YouTube doesn't have (an old or obscure clip)
+// fails silently — the player just keeps its current video, so Next looked
+// dead. A mix that took holds a multi-entry playlist; one that didn't doesn't.
+// Slow connections load the mix late, so poll for a while before concluding it
+// isn't coming — a false "no mix" must never bounce the user anywhere.
+const RADIO_CHECK_EVERY_MS = 2_000
+const RADIO_CHECK_FOR_MS = 14_000
+let ytRadioCheck: ReturnType<typeof setTimeout> | null = null
+function ytCheckRadioLoaded(startedAt = Date.now()): void {
+  if (ytRadioCheck) clearTimeout(ytRadioCheck)
+  ytRadioCheck = setTimeout(() => {
+    ytRadioCheck = null
+    if (!ytRadioActive || !ytPlayer || !ytPlayerReady) return
+    let size = 0
+    try {
+      size = ytPlayer.getPlaylist()?.length ?? 0
+    } catch {
+      /* frame mid-reload: treat as not loaded yet */
+    }
+    if (size >= 2) return
+    if (Date.now() - startedAt < RADIO_CHECK_FOR_MS) {
+      ytCheckRadioLoaded(startedAt)
+      return
+    }
+    const seed = ytRadioSeedId
+    if (seed) ytNoRadio.add(seed)
+    ytNoRadioMix(seed)
+  }, RADIO_CHECK_EVERY_MS)
+}
+
+// Clips YouTube has no radio mix for — remembered so Next answers at once.
+const ytNoRadio = new Set<string>()
+
+// No recommendations to ride (YouTube has no API for them). Stay on the
+// current clip — never jump back to the saved link or loop the queue — and
+// say so.
+function ytNoRadioMix(seed: string | null): void {
+  ytErrorToast("No recommended videos", "YouTube has no radio mix for this clip, so there's nothing to play after it.")
+  ytRadioActive = false
+  if (seed) ytOverrideUrl = `https://www.youtube.com/watch?v=${seed}`
 }
 
 // A mix-error skip that produced no playback within the grace period — the
@@ -274,9 +323,16 @@ function ytHandleEnded(): void {
     // Anything (YouTube's own playlist walk, the user, a card action) moved
     // the player off ENDED in the meantime — nothing to advance.
     if (ytState() !== 0) return
-    if (ytRadioActive || parseYouTubeUrl(ytOverrideUrl ?? youtubeUrl)?.playlistId) {
-      // A playlist/radio the player stopped on — walk it on.
+    if (ytRadioActive) {
+      // A radio mix the player stopped on — walk it on.
       player.nextVideo()
+      return
+    }
+    if (parseYouTubeUrl(ytOverrideUrl ?? youtubeUrl)?.playlistId) {
+      // A saved playlist: walk it on, and once its last entry has finished
+      // move on to the queue (or start the playlist over).
+      if (ytAtPlaylistEdge("end")) leaveFinishedPlaylist(player)
+      else player.nextVideo()
       return
     }
     // Lone video: continue through the queue (cyclically), and with no queue
@@ -287,6 +343,30 @@ function ytHandleEnded(): void {
     if (next) playYouTubeUrl(next)
     else if (Date.now() - ytRadioFailAt > 60_000) startYouTubeRadio()
   }, 2000)
+}
+
+// Safe read of whether the held playlist sits on its last/first entry.
+function ytAtPlaylistEdge(edge: "end" | "start"): boolean {
+  try {
+    const list = ytPlayer?.getPlaylist()
+    const index = ytPlayer?.getPlaylistIndex()
+    if (!list || list.length === 0 || index === undefined || index < 0) return false
+    return edge === "end" ? index >= list.length - 1 : index <= 0
+  } catch {
+    return false
+  }
+}
+
+// A user playlist ran out: continue with the next link of [main, ...queue],
+// or — nothing else to play — loop the playlist from its first entry.
+function leaveFinishedPlaylist(player: YTPlayer): void {
+  const next = nextQueueUrl(youtubeUrl, youtubeQueue, ytLoadedRef)
+  if (next) {
+    playYouTubeUrl(next)
+    return
+  }
+  const ref = parseYouTubeUrl(ytOverrideUrl ?? youtubeUrl)
+  if (ref) loadYtRef(player, ref)
 }
 
 function clearYtEndedTimer(): void {
@@ -301,25 +381,56 @@ function clearYtEndedTimer(): void {
 // into the frame the moment it attaches; attaching while the frame is still
 // about:blank (page origin) is what produces the "target origin does not
 // match" postMessage console errors from www-widgetapi.js.
+// id of the always-mounted container the player iframe lives in
+export const YT_PLAYER_HOST_ID = "yt-player-host"
+
+let ytLoadTimer: ReturnType<typeof setTimeout> | null = null
+
+// Throws away a player that never came up (or a dead one) so the next
+// enable builds a fresh iframe instead of finding the stuck one.
+function resetYtPlayer(): void {
+  if (ytLoadTimer) clearTimeout(ytLoadTimer)
+  ytLoadTimer = null
+  ytIframe?.remove()
+  ytPlayer = null
+  ytIframe = null
+  ytPlayerReady = false
+  ytLoadedRef = null
+}
+
 function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
   if (ytIframe) return
 
   const iframe = document.createElement("iframe")
   iframe.src = buildEmbedSrc(ref)
   iframe.allow = "autoplay" // let the toggle-click's activation reach the embed
-  iframe.setAttribute("aria-hidden", "true")
-  iframe.tabIndex = -1
-  // Fixed + 1px + near-zero opacity keeps it out of the layout while staying
-  // in the document (fully hidden iframes can be deprioritised by browsers).
-  iframe.style.cssText =
-    "position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.01;pointer-events:none;border:0;"
+  iframe.title = "YouTube player"
+  // The permanent host (timer dashboard) is positioned over the now-playing
+  // card's player slot — the iframe is visible, interactive (ads can be
+  // skipped) and never re-parented, which would reload it. Without a host
+  // (other pages, tests) fall back to a hidden 1px frame.
+  const host = document.getElementById(YT_PLAYER_HOST_ID)
+  if (host) {
+    iframe.style.cssText = "display:block;width:100%;height:100%;border:0;"
+  } else {
+    iframe.setAttribute("aria-hidden", "true")
+    iframe.tabIndex = -1
+    iframe.style.cssText =
+      "position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.01;pointer-events:none;border:0;"
+  }
   ytIframe = iframe
-  ytLoadedRef = refKey(ref) // the src already holds this ref
+  ytLoadedRef = youTubeRefKeyOf(ref) // the src already holds this ref
 
-  const notLoadedYet = setTimeout(() => {
-    if (!ytPlayerReady && ytPlayWanted) {
+  // Covers the whole bring-up through onReady — an error page also fires
+  // the iframe's `load`, so that event alone proves nothing.
+  if (ytLoadTimer) clearTimeout(ytLoadTimer)
+  ytLoadTimer = setTimeout(() => {
+    ytLoadTimer = null
+    if (ytIframe !== iframe || ytPlayerReady) return
+    if (ytPlayWanted) {
       ytErrorToast("YouTube unavailable", "The player couldn't load — check your connection and try again.")
     }
+    resetYtPlayer()
   }, 15_000)
 
   const onLoad = () => {
@@ -332,12 +443,12 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
       /* cross-origin → the embed document is loaded */
     }
     iframe.removeEventListener("load", onLoad)
-    clearTimeout(notLoadedYet)
-    if (ytPlayer) return
+    if (ytPlayer || ytIframe !== iframe) return
 
     ytPlayer = new api.Player(iframe, {
       events: {
         onStateChange: ({ data }) => {
+          if (ytIframe !== iframe) return
           // A track actually playing ends the error-skip lap (see onError)
           // and proves the last mix-error skip landed somewhere.
           if (data === 1) {
@@ -351,6 +462,9 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
           } else if (data === 0) ytHandleEnded()
         },
         onReady: ({ target }) => {
+          if (ytIframe !== iframe) return
+          if (ytLoadTimer) clearTimeout(ytLoadTimer)
+          ytLoadTimer = null
           ytPlayerReady = true
           target.setVolume(ytWantedVolume)
           if (!ytPlayWanted) {
@@ -361,7 +475,7 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
           // have changed (or the card navigated to a queue entry) while the
           // player was still loading.
           const current = parseYouTubeUrl(ytOverrideUrl ?? youtubeUrl)
-          if (current && refKey(current) !== ytLoadedRef) loadYtRef(target, current)
+          if (current && youTubeRefKeyOf(current) !== ytLoadedRef) loadYtRef(target, current)
           // Ended (0) needs an explicit user action to restart — an automatic
           // playVideo() here would rewind a finished track from 0:00.
           else if (!ytUserPaused && ytState() !== 0) target.playVideo()
@@ -419,11 +533,7 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
     })
   }
   iframe.addEventListener("load", onLoad)
-  document.body.appendChild(iframe)
-}
-
-function refKey(ref: YouTubeRef): string {
-  return ref.playlistId ? `p:${ref.playlistId}` : `v:${ref.videoId}`
+  ;(host ?? document.body).appendChild(iframe)
 }
 
 // Safe player-state read — the postMessage proxy throws while the frame is
@@ -464,7 +574,7 @@ function playYouTube(volume: number): void {
   // deliberately not the saved link, and clearing the flag on that mismatch
   // would resurrect playback on unrelated setting changes (the exact bug
   // ytUserPaused exists for).
-  const refChanged = refKey(ref) !== ytLoadedRef
+  const refChanged = youTubeRefKeyOf(ref) !== ytLoadedRef
   const settingsOwnsPlayer = !ytOverrideUrl && !ytRadioActive
   if (refChanged && settingsOwnsPlayer) ytUserPaused = false
 
@@ -590,7 +700,11 @@ export function restartYouTubeTrack(): void {
 // navigation otherwise.
 export function nextYouTubeTrack(): boolean {
   if (!ytPlayer || !ytPlayerReady) return false
-  ytPlayer.nextVideo()
+  // nextVideo() does nothing on a saved playlist's last entry — leave it for
+  // the queue (or restart it) the way a natural finish does. A radio mix
+  // keeps walking inside itself.
+  if (!ytRadioActive && ytAtPlaylistEdge("end")) leaveFinishedPlaylist(ytPlayer)
+  else ytPlayer.nextVideo()
   return true
 }
 
@@ -600,6 +714,14 @@ export function nextYouTubeTrack(): boolean {
 export function previousYouTubeTrack(): boolean {
   if (!ytPlayer || !ytPlayerReady) return false
   ytManualNavAt = Date.now()
+  // First entry of a saved playlist: step back out into the queue.
+  if (!ytRadioActive && ytAtPlaylistEdge("start")) {
+    const prev = previousQueueUrl(youtubeUrl, youtubeQueue, ytLoadedRef)
+    if (prev) {
+      playYouTubeUrl(prev)
+      return true
+    }
+  }
   try {
     ytPlayer.previousVideo()
   } catch {
@@ -625,7 +747,7 @@ export function playYouTubeUrl(url: string): boolean {
   ytUserPaused = false
   if (ytPlayer && ytPlayerReady) {
     ytPlayer.setVolume(ytWantedVolume)
-    if (refKey(ref) !== ytLoadedRef) loadYtRef(ytPlayer, ref)
+    if (youTubeRefKeyOf(ref) !== ytLoadedRef) loadYtRef(ytPlayer, ref)
     // Same track but ended: playVideo alone can stall — restart explicitly
     else if (ytState() === 0) ytPlayer.seekTo(0, true)
     else ytPlayer.playVideo()
@@ -683,6 +805,10 @@ export function startYouTubeRadio(): boolean {
     return false
   }
   if (!videoId) return false
+  if (ytNoRadio.has(videoId)) {
+    ytNoRadioMix(videoId)
+    return false
+  }
   try {
     // Like loadVideoById, loadPlaylist starts playback on its own. index: 1
     // skips the mix's first entry — the seed video itself, which would read
@@ -699,6 +825,7 @@ export function startYouTubeRadio(): boolean {
   // The mix seeds from this video — record it so a settings-driven switch
   // doesn't see a ref mismatch and reload the saved link mid-mix.
   ytLoadedRef = `v:${videoId}`
+  ytCheckRadioLoaded()
   return true
 }
 
@@ -1098,6 +1225,31 @@ export function playSound(type: SoundType, volume: number): void {
   else if (type === "fire") nodes = startFire(ctx, gain)
 
   contexts[type] = { ctx, gain, nodes }
+}
+
+// Mute (sound still enabled): pause but keep queue/radio position and a
+// card pause, so unmuting resumes the same track instead of the saved link.
+export function suspendYouTube(): void {
+  ytPlayWanted = false
+  clearYtEndedTimer()
+  if (ytMixSkipWatchdog) {
+    clearTimeout(ytMixSkipWatchdog)
+    ytMixSkipWatchdog = null
+  }
+  try {
+    if (ytPlayer && ytPlayerReady) ytPlayer.pauseVideo()
+  } catch {
+    /* frame mid-reload — onReady honours ytPlayWanted */
+  }
+}
+
+// A saved link played from the settings flow: drops any card-chosen
+// override/radio/pause so the saved link owns the player again.
+export function playSavedYouTube(volume: number): void {
+  ytOverrideUrl = null
+  ytRadioActive = false
+  ytUserPaused = false
+  playYouTube(volume)
 }
 
 export function stopSound(type: SoundType): void {

@@ -13,7 +13,7 @@ vi.mock("@/lib/audio", async importOriginal => {
     stopSound: vi.fn(),
     setVolume: vi.fn(),
     setYouTubeUrl: vi.fn(),
-    playYouTubeUrl: vi.fn(() => true),
+    playSavedYouTube: vi.fn(),
   }
 })
 
@@ -23,7 +23,7 @@ vi.mock("sonner", () => ({
 
 import { SoundMixer } from "@/components/timer/sound-mixer"
 import { KEYS } from "@/lib/store/storage"
-import { playYouTubeUrl } from "@/lib/audio"
+import { playSavedYouTube } from "@/lib/audio"
 import { toast } from "sonner"
 
 // Fixture ids must be 11 chars — parseYouTubeUrl rejects shorter ones
@@ -52,7 +52,7 @@ describe("SoundMixer YouTube link", () => {
         youtubeUrl: MAIN_URL,
       }),
     )
-    vi.mocked(playYouTubeUrl).mockClear()
+    vi.mocked(playSavedYouTube).mockClear()
     vi.mocked(toast.success as ReturnType<typeof vi.fn>).mockClear()
     vi.mocked(toast.error as ReturnType<typeof vi.fn>).mockClear()
   })
@@ -69,7 +69,7 @@ describe("SoundMixer YouTube link", () => {
     fireEvent.change(input, { target: { value: Q1_URL } })
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(storedSettings().youtubeUrl).toBe(Q1_URL)
-    expect(playYouTubeUrl).toHaveBeenCalledWith(Q1_URL)
+    expect(playSavedYouTube).toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledWith("YouTube link saved")
   })
 
@@ -79,7 +79,7 @@ describe("SoundMixer YouTube link", () => {
     fireEvent.change(input, { target: { value: "https://example.com/video" } })
     fireEvent.submit(input.closest("form")!)
     expect(storedSettings().youtubeUrl).toBe(MAIN_URL)
-    expect(playYouTubeUrl).not.toHaveBeenCalled()
+    expect(playSavedYouTube).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalled()
   })
 })

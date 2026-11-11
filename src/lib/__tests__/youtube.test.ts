@@ -128,8 +128,8 @@ describe("nextQueueUrl", () => {
     expect(nextQueueUrl(main, [q1, q2], "v:QUEUEVIDEO1")).toBe(q2)
   })
 
-  it("wraps from the last queue entry back to the main link", () => {
-    expect(nextQueueUrl(main, [q1, q2], "v:QUEUEVIDEO2")).toBe(main)
+  it("returns null after the last queue entry instead of wrapping", () => {
+    expect(nextQueueUrl(main, [q1, q2], "v:QUEUEVIDEO2")).toBeNull()
   })
 
   it("filters invalid queue entries", () => {
@@ -140,7 +140,7 @@ describe("nextQueueUrl", () => {
     const dupe = "https://youtu.be/MAINVIDEO01"
     expect(nextQueueUrl(main, [dupe], "v:MAINVIDEO01")).toBeNull()
     expect(nextQueueUrl(main, [dupe, q1], "v:MAINVIDEO01")).toBe(q1)
-    expect(nextQueueUrl(main, [q1, dupe], "v:QUEUEVIDEO1")).toBe(main)
+    expect(nextQueueUrl(main, [q1, dupe], "v:QUEUEVIDEO1")).toBeNull()
   })
 })
 
@@ -164,8 +164,11 @@ describe("previousQueueUrl", () => {
     expect(previousQueueUrl("https://evil.com/watch?v=x", ["also bad"], null)).toBeNull()
   })
 
-  it("walks the queue backwards from the main link", () => {
-    expect(previousQueueUrl(main, [q1, q2], "v:MAINVIDEO01")).toBe(q2)
+  it("returns null on the first link instead of wrapping to the last", () => {
+    expect(previousQueueUrl(main, [q1, q2], "v:MAINVIDEO01")).toBeNull()
+  })
+
+  it("walks the queue backwards", () => {
     expect(previousQueueUrl(main, [q1, q2], "v:QUEUEVIDEO2")).toBe(q1)
   })
 
@@ -180,7 +183,29 @@ describe("previousQueueUrl", () => {
   it("treats the same video under different URL spellings as one entry", () => {
     const dupe = "https://youtu.be/MAINVIDEO01"
     expect(previousQueueUrl(main, [dupe], "v:MAINVIDEO01")).toBeNull()
-    expect(previousQueueUrl(main, [dupe, q1], "v:MAINVIDEO01")).toBe(q1)
+    expect(previousQueueUrl(main, [dupe, q1], "v:MAINVIDEO01")).toBeNull()
     expect(previousQueueUrl(main, [q1, dupe], "v:QUEUEVIDEO1")).toBe(main)
+  })
+})
+
+describe("parseYouTubeUrl hardening and leniency", () => {
+  it("rejects malformed playlist ids and videoseries", () => {
+    expect(parseYouTubeUrl("https://www.youtube.com/playlist?list=<script>")).toBeNull()
+    expect(parseYouTubeUrl(`https://www.youtube.com/playlist?list=${"a".repeat(300)}`)).toBeNull()
+    expect(parseYouTubeUrl("https://www.youtube.com/embed/videoseries")).toBeNull()
+  })
+  it("accepts real playlist id shapes", () => {
+    for (const id of ["PLabcdefghijklmnop", "OLAK5uy_kabcdefghijklm", "UUabcdefghijklmnopqrstuv", "FLabcdefghijklmnopqrstuv"]) {
+      expect(parseYouTubeUrl(`https://www.youtube.com/playlist?list=${id}`)).toEqual({ videoId: undefined, playlistId: id })
+    }
+  })
+  it("accepts schemeless links, trailing slashes, /v/ and /e/", () => {
+    expect(parseYouTubeUrl("youtu.be/aaaaaaaaaaa")?.videoId).toBe("aaaaaaaaaaa")
+    expect(parseYouTubeUrl("https://www.youtube.com/watch/?v=aaaaaaaaaaa")?.videoId).toBe("aaaaaaaaaaa")
+    expect(parseYouTubeUrl("https://www.youtube.com/v/aaaaaaaaaaa")?.videoId).toBe("aaaaaaaaaaa")
+    expect(parseYouTubeUrl("https://www.youtube.com/e/aaaaaaaaaaa")?.videoId).toBe("aaaaaaaaaaa")
+  })
+  it("still rejects http://", () => {
+    expect(parseYouTubeUrl("http://youtu.be/aaaaaaaaaaa")).toBeNull()
   })
 })

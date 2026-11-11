@@ -20,6 +20,8 @@ const YT_HOSTS = new Set([
 
 // YouTube video IDs are exactly 11 chars of [A-Za-z0-9_-]
 const VIDEO_ID = /^[\w-]{11}$/
+// Playlist ids (PL…, OLAK5uy_…, UU…, FL…) are 10–64 chars of the same alphabet
+const PLAYLIST_ID = /^[\w-]{10,64}$/
 
 /**
  * Parse a pasted YouTube link into what the IFrame player can load, or null
@@ -32,9 +34,12 @@ const VIDEO_ID = /^[\w-]{11}$/
 export function parseYouTubeUrl(raw: string): YouTubeRef | null {
   const trimmed = raw.trim()
   if (!trimmed) return null
+  // A link typed without its scheme (youtu.be/…) gets https://; an explicit
+  // scheme — http:// included — is parsed as written and judged below.
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   let url: URL
   try {
-    url = new URL(trimmed)
+    url = new URL(withScheme)
   } catch {
     return null
   }
@@ -45,20 +50,21 @@ export function parseYouTubeUrl(raw: string): YouTubeRef | null {
 
   if (url.hostname === "youtu.be" || url.hostname === "www.youtu.be") {
     videoId = url.pathname.split("/").filter(Boolean)[0]
-  } else if (url.pathname === "/watch") {
+  } else if (url.pathname.replace(/\/+$/, "") === "/watch") {
     videoId = url.searchParams.get("v") ?? undefined
   } else {
-    // /shorts/ID, /live/ID, /embed/ID
+    // /shorts/ID, /live/ID, /embed/ID, /v/ID, /e/ID
     const parts = url.pathname.split("/").filter(Boolean)
-    if ((parts[0] === "shorts" || parts[0] === "live" || parts[0] === "embed") && parts[1]) {
+    if (["shorts", "live", "embed", "v", "e"].includes(parts[0]) && parts[1]) {
       videoId = parts[1]
     }
   }
 
   const list = url.searchParams.get("list")
-  if (list && !/^(RD|UL|LL|WL)/.test(list)) playlistId = list
+  if (list && !/^(RD|UL|LL|WL)/.test(list) && PLAYLIST_ID.test(list)) playlistId = list
 
-  if (videoId && !VIDEO_ID.test(videoId)) videoId = undefined
+  // /embed/videoseries carries its content in list=, never a video id
+  if (videoId && (videoId === "videoseries" || !VIDEO_ID.test(videoId))) videoId = undefined
   if (!videoId && !playlistId) return null
   return { videoId, playlistId }
 }
@@ -72,12 +78,14 @@ export function youTubeThumbnailUrl(videoId: string): string {
 
 /**
  * Stable identity of a link's content — "v:ID" for a single video, "p:ID" for
- * a playlist. Format must stay in sync with audio.ts's internal refKey (it
- * compares these against what the player currently holds).
+ * a playlist. audio.ts compares these against what the player currently holds.
  */
 export function youTubeRefKey(raw: string): string | null {
   const ref = parseYouTubeUrl(raw)
-  if (!ref) return null
+  return ref ? youTubeRefKeyOf(ref) : null
+}
+
+export function youTubeRefKeyOf(ref: YouTubeRef): string {
   return ref.playlistId ? `p:${ref.playlistId}` : `v:${ref.videoId}`
 }
 
@@ -109,9 +117,9 @@ function playbackUniverse(mainUrl: string | null | undefined, queue: readonly st
 
 /**
  * The next link in the playback universe [main link, ...queue] after the
- * currently loaded one, cycling back to the start. Returns null when there is
- * nothing else to go to — a lone main link already playing — so the caller
- * can fall back to radio instead.
+ * currently loaded one. Returns null when there is nothing after it — the
+ * last link (or a lone main link) already playing — so the caller can fall
+ * back to radio instead of looping to the start.
  */
 export function nextQueueUrl(
   mainUrl: string | null | undefined,
@@ -123,14 +131,15 @@ export function nextQueueUrl(
   if (urls.length === 1) return youTubeRefKey(urls[0]) === currentKey ? null : urls[0]
   const keys = urls.map(u => youTubeRefKey(u)!)
   const i = currentKey ? keys.indexOf(currentKey) : -1
-  return urls[(i + 1) % urls.length]
+  // End of the line: no wrap back to the first link (Next must not replay
+  // the very first clip) — null lets the caller hand off to the radio mix.
+  return i + 1 < urls.length ? urls[i + 1] : null
 }
 
 /**
  * The link before the currently loaded one in the playback universe
- * [main link, ...queue], cycling back to the end — the mirror of
- * nextQueueUrl for the card's Previous button. Returns null when there is
- * nothing else to go back to — a lone main link already playing.
+ * [main link, ...queue] — the mirror of nextQueueUrl for the card's Previous
+ * button. Returns null when the first link is already playing.
  */
 export function previousQueueUrl(
   mainUrl: string | null | undefined,
@@ -142,5 +151,6 @@ export function previousQueueUrl(
   if (urls.length === 1) return youTubeRefKey(urls[0]) === currentKey ? null : urls[0]
   const keys = urls.map(u => youTubeRefKey(u)!)
   const i = currentKey ? keys.indexOf(currentKey) : -1
-  return urls[(i - 1 + urls.length) % urls.length]
+  // Already on the first link: nothing behind it, no wrap to the last one.
+  return i < 0 ? urls[0] : i > 0 ? urls[i - 1] : null
 }

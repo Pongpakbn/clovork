@@ -20,6 +20,7 @@ import {
 } from "@/lib/audio"
 import { nextQueueUrl, parseYouTubeUrl, previousQueueUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
 import { splitClock } from "@/lib/utils"
+import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 
@@ -49,13 +50,21 @@ function fetchQueueMeta(url: string): Promise<YtMeta | null> {
   // youtube.com's oEmbed sends no CORS headers, so this goes through our
   // own /api/yt-meta proxy — a direct call here would always fail.
   const p = fetch(`/api/yt-meta?url=${encodeURIComponent(url)}`)
-    .then(r => (r.ok ? r.json() : null))
+    .then(r => {
+      // Only a 404 is a lasting answer; throttling/outages may recover, so
+      // forget them and let the next mount try again.
+      if (!r.ok && r.status !== 404) metaCache.delete(url)
+      return r.ok ? r.json() : null
+    })
     .then((d): YtMeta | null =>
       d && typeof d.title === "string"
         ? { title: d.title, thumb: typeof d.thumbnail_url === "string" ? d.thumbnail_url : undefined }
         : null,
     )
-    .catch(() => null)
+    .catch(() => {
+      metaCache.delete(url)
+      return null
+    })
   metaCache.set(url, p)
   return p
 }
@@ -183,7 +192,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const s = useSettings()
   const linkRef = parseYouTubeUrl(s.youtubeUrl ?? "")
   const wide = useMinWidth(1024)
-  const visible = !!s.youtubeEnabled && !muted && !!linkRef && wide
+  const visible = !!s.youtubeEnabled && !muted && !!linkRef
 
   const [info, setInfo] = useState<YouTubePlayerInfo | null>(null)
   // While the user drags the seek bar the 500ms poll must not fight the thumb
@@ -250,15 +259,13 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     }
   }, [visible])
 
-  // The thumbnail follows the ACTUAL current track (it advances on playlists);
-  // a new track gets a fresh chance to load its cover. Render-phase adjustment
-  // (the codebase's replacement for setState-in-effect, see sound-mixer).
+  // A track change (playlists advance by themselves) invalidates in-flight
+  // seeks. Render-phase adjustment (the codebase's replacement for
+  // setState-in-effect, see sound-mixer).
   const videoId = info?.videoId ?? null
   const [prevVideoId, setPrevVideoId] = useState<string | null>(null)
-  const [imgFailed, setImgFailed] = useState(false)
   if (videoId !== prevVideoId) {
     setPrevVideoId(videoId)
-    setImgFailed(false)
     // A track change invalidates any in-flight seek: the held target belonged
     // to the old track, and pinning the thumb there shows a wrong clock for
     // up to the 3s hold timeout.
@@ -283,6 +290,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const y = useMotionValue(0)
   const dragControls = useDragControls()
   const cardRef = useRef<HTMLDivElement | null>(null)
+  const slotRef = useRef<HTMLDivElement | null>(null)
   const draggingRef = useRef(false)
 
   // Nudge the card back inside the viewport (4px margin) after a drag or a
@@ -312,6 +320,27 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     const id = requestAnimationFrame(commitPos)
     return () => cancelAnimationFrame(id)
   }, [s.nowPlayingX, s.nowPlayingY, x, y, commitPos])
+
+  // Pin the permanent player host over this card's slot (and keep it there
+  // through drags, scale animations and resizes) while the card is visible.
+  useEffect(() => {
+    if (!visible) return
+    const host = document.getElementById(YT_PLAYER_HOST_ID)
+    if (!host) return
+    let raf = 0
+    const sync = () => {
+      const r = slotRef.current?.getBoundingClientRect()
+      if (r) {
+        host.style.cssText = `position:fixed;z-index:40;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`
+      }
+      raf = requestAnimationFrame(sync)
+    }
+    sync()
+    return () => {
+      cancelAnimationFrame(raf)
+      host.style.display = "none"
+    }
+  }, [visible])
 
   const handleNext = () => {
     if (info?.isPlaylist) {
@@ -382,11 +411,11 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
         <motion.div
           key="now-playing"
           ref={cardRef}
-          drag
+          drag={wide}
           dragListener={false}
           dragControls={dragControls}
           dragMomentum={false}
-          style={{ x, y }}
+          style={wide ? { x, y } : undefined}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
@@ -400,38 +429,22 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
             s.setNowPlayingPos(Math.round(x.get()), Math.round(y.get()))
           }}
           whileDrag={{ cursor: "grabbing" }}
-          className="fixed top-8 left-8 z-30 w-64 rounded-2xl border border-border bg-background/70 backdrop-blur-2xl shadow-2xl overflow-hidden"
+          className={`fixed z-30 rounded-2xl border border-border bg-background/70 backdrop-blur-2xl shadow-2xl overflow-hidden ${
+            wide ? "top-8 left-8 w-64" : "inset-x-3 bottom-3 mx-auto max-w-sm"
+          }`}
         >
           <div
-            onPointerDown={e => dragControls.start(e)}
+            onPointerDown={e => wide && dragControls.start(e)}
             onDoubleClick={() => {
               x.set(0)
               y.set(0)
               s.setNowPlayingPos(0, 0)
             }}
-            title="Drag to move · double-click to reset"
-            className="flex cursor-grab touch-none select-none items-center gap-2.5 p-3 pb-2 active:cursor-grabbing"
+            title={wide ? "Drag to move · double-click to reset" : undefined}
+            className={`flex select-none items-center gap-2.5 p-3 pb-2 ${
+              wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
+            }`}
           >
-            {/* pointer-events-none: the thumbnail is the header's biggest
-                grab target, but the <img> under it starts a NATIVE image drag
-                on press-and-move, which cancels the pointer stream and kills
-                the card drag (select-none doesn't prevent img dragging).
-                Pass-through keeps presses on the header drag surface. */}
-            <div className="pointer-events-none relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted/50">
-              {videoId && !imgFailed ? (
-                <Image
-                  src={youTubeThumbnailUrl(videoId)}
-                  alt=""
-                  fill
-                  sizes="80px"
-                  className="object-cover"
-                  draggable={false}
-                  onError={() => setImgFailed(true)}
-                />
-              ) : (
-                <Music className="absolute inset-0 m-auto h-5 w-5 text-muted-foreground" aria-hidden />
-              )}
-            </div>
             <div className="min-w-0 flex-1">
               <p
                 className={`truncate text-xs font-medium ${broken ? "text-destructive" : ""}`}
@@ -459,6 +472,11 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
               <ChevronDown className={`h-4 w-4 transition-transform ${queueOpen ? "rotate-180" : ""}`} />
             </Button>
           </div>
+
+          {/* The real player (YouTube's policy asks for at least 200×200 and
+              an unobstructed view). The permanent host div is pinned over this
+              slot — see the effect above. */}
+          <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />
 
           <div className="space-y-1.5 px-3 pb-3">
             <div

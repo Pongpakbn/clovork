@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { GET } from "@/app/api/yt-meta/route"
+let GET: typeof import("@/app/api/yt-meta/route").GET
 
 function request(url: string): Request {
   // GET only reads `request.url` — a plain object keeps this independent of
@@ -8,11 +8,16 @@ function request(url: string): Request {
   return { url: `http://localhost/api/yt-meta?url=${encodeURIComponent(url)}` } as Request
 }
 
-function oembedResponse(body: unknown, ok = true) {
-  return { ok, json: () => Promise.resolve(body) }
+function oembedResponse(body: unknown, ok = true, status = ok ? 200 : 404) {
+  return { ok, status, json: () => Promise.resolve(body) }
 }
 
 describe("GET /api/yt-meta", () => {
+  // Fresh module per test: the route keeps a cache and rate-limit in memory
+  beforeEach(async () => {
+    vi.resetModules()
+    GET = (await import("@/app/api/yt-meta/route")).GET
+  })
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -43,10 +48,10 @@ describe("GET /api/yt-meta", () => {
   it("accepts a playlist link and rebuilds it as a playlist URL", async () => {
     const spy = vi.fn((_url: unknown) => Promise.resolve(oembedResponse({ title: "Mix", thumbnail_url: null })))
     vi.stubGlobal("fetch", spy)
-    const res = await GET(request("https://www.youtube.com/playlist?list=PLabc123"))
+    const res = await GET(request("https://www.youtube.com/playlist?list=PLabc1234567"))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ title: "Mix", thumbnail_url: null })
-    expect(String(spy.mock.calls[0][0])).toContain("playlist%3Flist%3DPLabc123")
+    expect(String(spy.mock.calls[0][0])).toContain("playlist%3Flist%3DPLabc1234567")
   })
 
   it("maps an upstream miss to 404 and a network failure to 502", async () => {
@@ -54,6 +59,32 @@ describe("GET /api/yt-meta", () => {
     expect((await GET(request("https://youtu.be/QUEUEVIDEO1"))).status).toBe(404)
 
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("down"))))
-    expect((await GET(request("https://youtu.be/QUEUEVIDEO1"))).status).toBe(502)
+    expect((await GET(request("https://youtu.be/QUEUEVIDEO2"))).status).toBe(502)
+  })
+
+  it("serves repeat lookups from the cache", async () => {
+    const spy = vi.fn(() => Promise.resolve(oembedResponse({ title: "T", thumbnail_url: null })))
+    vi.stubGlobal("fetch", spy)
+    await GET(request("https://youtu.be/CACHEVIDEO1"))
+    const res = await GET(request("https://www.youtube.com/watch?v=CACHEVIDEO1"))
+    expect(res.status).toBe(200)
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it("answers 429 past the per-IP quota", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(oembedResponse({ title: "T" }))))
+    let last = 200
+    for (let i = 0; i < 31; i++) {
+      last = (await GET(request(`https://youtu.be/RATEVIDEO${String(i).padStart(2, "0")}`))).status
+    }
+    expect(last).toBe(429)
+  })
+
+  it("maps upstream 429 to 503 and doesn't cache it", async () => {
+    const spy = vi.fn(() => Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({}) }))
+    vi.stubGlobal("fetch", spy)
+    expect((await GET(request("https://youtu.be/UPSTREAM429"))).status).toBe(503)
+    await GET(request("https://youtu.be/UPSTREAM429"))
+    expect(spy).toHaveBeenCalledTimes(2)
   })
 })
