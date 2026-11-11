@@ -64,6 +64,8 @@ self.addEventListener("fetch", (event) => {
           response.ok &&
           (url.pathname.startsWith("/_next/static/") ||
             url.pathname.startsWith("/img/") ||
+            // Ambience loops: cached on first play so they work offline
+            url.pathname.startsWith("/sounds/") ||
             url.pathname.startsWith("/icons/") ||
             url.pathname.startsWith("/clovork") ||
             url.pathname.startsWith("/manifest"))

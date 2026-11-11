@@ -117,6 +117,21 @@ test("dragging a queue row reorders it and saves once on drop", async ({ page, c
   expect(writes).toBe(1)
 })
 
+test("rain, cafe and fireplace play their recorded loops", async ({ page }) => {
+  const warnings: string[] = []
+  page.on("console", m => { if (m.type() === "warning" || m.type() === "error") warnings.push(m.text()) })
+  await openTimer(page)
+  await page.getByRole("button", { name: "Ambient sounds" }).click()
+  for (const [label, file] of [["Rain", "rain"], ["Cafe", "cafe"], ["Fireplace", "fire"]]) {
+    const loaded = page.waitForResponse(r => r.url().endsWith(`/sounds/${file}.mp3`))
+    await page.getByRole("button", { name: `Toggle ${label}` }).click()
+    expect((await loaded).status()).toBe(200)
+  }
+  // Give decoding time to finish (or fail into the synth fallback, which warns)
+  await page.waitForTimeout(1500)
+  expect(warnings.filter(w => w.includes("sample unavailable"))).toEqual([])
+})
+
 test("a first visit is not told a new version is available", async ({ page }) => {
   await openTimer(page)
   await page.evaluate(() => navigator.serviceWorker.ready)

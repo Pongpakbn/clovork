@@ -20,6 +20,13 @@ export function DataSection() {
       <p className="text-xs leading-relaxed text-muted-foreground">
         Everything Clovork keeps (settings, custom backgrounds, the daily session count) is stored only in this browser. Clovork has no account or server database. Ambient audio (YouTube, lofi streams) and linked background images are loaded from their own services, which can see those requests.
       </p>
+      {/* CC BY 3.0 requires this credit for the fireplace loop — see
+          public/sounds/README.md before removing it. */}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Sound credits: fireplace by{" "}
+        <a className="underline hover:text-foreground" href="https://freesound.org/people/Glaneur%20de%20sons/sounds/29727/" target="_blank" rel="noopener noreferrer">Glaneur de sons</a>{" "}
+        (<a className="underline hover:text-foreground" href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>, trimmed and level-adjusted); cafe (CC0, Wikimedia Commons) and rain (CC0, OpenGameArt).
+      </p>
       <Button variant="destructive" size="sm" className="gap-1.5 w-fit" onClick={() => setConfirming(true)}>
         <Trash2 className="h-3.5 w-3.5" />
         Clear all data

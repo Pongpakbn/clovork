@@ -6,6 +6,7 @@
 import { toast } from "sonner"
 import { createAudioContext, resumeContext } from "./context"
 import { startCafe, startFire, startRain } from "./generators"
+import { SAMPLE_TRIM, createSoftClipper, loadSample, type SampleType } from "./samples"
 import { playYouTube, setYouTubeVolume, stopYouTube } from "./youtube-player"
 
 type SoundType = "rain" | "cafe" | "fire" | "lofi" | "youtube"
@@ -121,12 +122,41 @@ export function playSound(type: SoundType, volume: number): void {
   gain.gain.value = volume
   gain.connect(ctx.destination)
 
-  let nodes: AudioNode[] = []
-  if (type === "rain") nodes = startRain(ctx, gain)
-  else if (type === "cafe") nodes = startCafe(ctx, gain)
-  else if (type === "fire") nodes = startFire(ctx, gain)
+  // Registered before the sample loads, so stop/volume work during the load.
+  const entry: AudioNodes = { ctx, gain, nodes: [] }
+  contexts[type] = entry
+  // Stopped (torn down) or replaced while loading — nothing to start.
+  const stale = () => contexts[type] !== entry || ctx.state === "closed"
 
-  contexts[type] = { ctx, gain, nodes }
+  // The recorded loop when it loads; the synthesized generator if the file
+  // is missing or won't decode, so the toggle never goes silent.
+  loadSample(ctx, type)
+    .then((buffer) => {
+      if (stale()) return
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+      // source → level trim → soft clipper → the sound's volume gain
+      const trim = ctx.createGain()
+      trim.gain.value = SAMPLE_TRIM[type]
+      const clipper = createSoftClipper(ctx)
+      source.connect(trim)
+      trim.connect(clipper)
+      clipper.connect(gain)
+      source.start()
+      entry.nodes.push(source, trim, clipper)
+    })
+    .catch((err) => {
+      if (stale()) return
+      console.warn(`[audio] ${type} sample unavailable, using the synthesized sound:`, err)
+      entry.nodes.push(...SYNTHS[type](ctx, gain))
+    })
+}
+
+const SYNTHS: Record<SampleType, (ctx: AudioContext, gain: GainNode) => AudioNode[]> = {
+  rain: startRain,
+  cafe: startCafe,
+  fire: startFire,
 }
 
 export function stopSound(type: SoundType): void {
