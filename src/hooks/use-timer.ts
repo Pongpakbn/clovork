@@ -8,6 +8,8 @@ import {
   type TimerMode,
   type PersistedTimerState,
   loadCompletedSessions,
+  loadSkippedSessions,
+  saveSkippedSessions,
   maybeRolloverCompletedSessions,
   saveCompletedSessions,
   saveTimerState,
@@ -65,6 +67,10 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   // short/long idea list from the upcoming break, and a ref can't be read in
   // render. Updated wherever the ref moves.
   const [completedSessions, setCompletedSessions] = useState(initialCompletedSessions)
+  // Skipped work sessions today — they move the long-break cadence but not
+  // the completed count. Decisions read storage (loadSkippedSessions); this
+  // state only feeds the render-path cycle position.
+  const [skippedSessions, setSkippedSessions] = useState(() => loadSkippedSessions())
 
   // Did the persisted run finish while the app was closed? Derive it up front
   // so the initial state already reflects the completed session — the effect
@@ -78,7 +84,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const awayNextMode = completedWhileAway
     ? getNextMode(
         recovered!.mode,
-        initialCompletedSessions + 1,
+        initialCompletedSessions + loadSkippedSessions() + 1,
         initialSettings.sessionsBeforeLongBreak ?? 4,
       )
     : null
@@ -198,16 +204,20 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       completedSessionsRef.current += 1
       saveCompletedSessions(completedSessionsRef.current)
       setCompletedSessions(completedSessionsRef.current)
+      // Position in the long-break cycle: finished plus skipped work sessions.
+      const skipped = loadSkippedSessions()
+      setSkippedSessions(skipped)
+      const cyclePosition = completedSessionsRef.current + skipped
       toast.success(`Work session complete! (${duration} min)`)
 
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
-        const breakType = completedSessionsRef.current % longBreakAfter === 0 ? "long" : "short"
+        const breakType = getNextMode("work", cyclePosition, longBreakAfter) === "long_break" ? "long" : "short"
         claimed.then((won) => {
           if (won) sendNotification("Work session complete!", `Great job! Time for a ${breakType} break.`)
         })
       }
 
-      const nextMode = getNextMode(mode, completedSessionsRef.current, longBreakAfter)
+      const nextMode = getNextMode(mode, cyclePosition, longBreakAfter)
       setModeState(nextMode)
       setTimeRemaining(getDurationFromSettings(nextMode, settings))
     } else {
@@ -489,7 +499,15 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     // Cadence decisions must use today's count, not one carried past midnight
     completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
     setCompletedSessions(completedSessionsRef.current)
-    stopFresh(getNextMode(mode, completedSessionsRef.current, longBreakAfter))
+    // A skipped work session still advances the cycle, so skipping through
+    // focus sessions reaches the long break; it never counts as completed.
+    let skipped = loadSkippedSessions()
+    if (mode === "work") {
+      skipped += 1
+      saveSkippedSessions(skipped)
+    }
+    setSkippedSessions(skipped)
+    stopFresh(getNextMode(mode, completedSessionsRef.current + skipped, longBreakAfter))
   }, [stopFresh, mode, settings])
 
   const stop = useCallback(() => {
@@ -509,5 +527,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     timeRemaining, mode, setMode,
     isRunning, start, pause, reset, skip, stop,
     completedSessions,
+    // Finished + skipped work sessions today: where the long-break cycle is.
+    cyclePosition: completedSessions + skippedSessions,
   }
 }

@@ -28,19 +28,29 @@ function localDay(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 }
 
+// Resets the per-day counters (completed and skipped work sessions) when the
+// stored day stamp isn't today. Returns true when it reset.
+function rolloverIfNewDay(): boolean {
+  const today = localDay()
+  if (localStorage.getItem(KEYS.lastActiveDay) === today) return false
+  localStorage.setItem(KEYS.lastActiveDay, today)
+  localStorage.setItem(KEYS.completedSessions, "0")
+  localStorage.setItem(KEYS.skippedSessions, "0")
+  return true
+}
+
+function readCount(key: string): number {
+  const stored = localStorage.getItem(key)
+  if (!stored) return 0
+  const n = parseInt(stored, 10)
+  return Number.isFinite(n) ? Math.max(0, n) : 0
+}
+
 export function loadCompletedSessions(): number {
   if (typeof window === "undefined") return 0
   try {
-    const today = localDay()
-    if (localStorage.getItem(KEYS.lastActiveDay) !== today) {
-      localStorage.setItem(KEYS.lastActiveDay, today)
-      localStorage.setItem(KEYS.completedSessions, "0")
-      return 0
-    }
-    const stored = localStorage.getItem(KEYS.completedSessions)
-    if (!stored) return 0
-    const n = parseInt(stored, 10)
-    return Number.isFinite(n) ? Math.max(0, n) : 0
+    if (rolloverIfNewDay()) return 0
+    return readCount(KEYS.completedSessions)
   } catch {
     return 0
   }
@@ -56,14 +66,32 @@ export function loadCompletedSessions(): number {
 export function maybeRolloverCompletedSessions(count: number): number {
   if (typeof window === "undefined") return count
   try {
-    const today = localDay()
-    if (localStorage.getItem(KEYS.lastActiveDay) === today) return count
-    localStorage.setItem(KEYS.lastActiveDay, today)
-    localStorage.setItem(KEYS.completedSessions, "0")
-    return 0
+    return rolloverIfNewDay() ? 0 : count
   } catch {
     return count
   }
+}
+
+// Work sessions skipped today. They don't count as completed (the daily
+// count stays honest) but they do move the long-break cadence: skipping the
+// 4th focus session lands on the long break just like finishing it would.
+// Read from storage at every decision so all tabs agree.
+export function loadSkippedSessions(): number {
+  if (typeof window === "undefined") return 0
+  try {
+    if (rolloverIfNewDay()) return 0
+    return readCount(KEYS.skippedSessions)
+  } catch {
+    return 0
+  }
+}
+
+export function saveSkippedSessions(count: number) {
+  if (typeof window === "undefined") return
+  try {
+    localStorage.setItem(KEYS.skippedSessions, String(count))
+    localStorage.setItem(KEYS.lastActiveDay, localDay())
+  } catch {}
 }
 
 export function saveCompletedSessions(count: number) {

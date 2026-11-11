@@ -246,3 +246,51 @@ describe("useTimer start() and notification permission", () => {
     }
   })
 })
+
+describe("useTimer skip and the long-break cycle", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it("skipping the 4th focus session lands on the long break", () => {
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    const modes: string[] = []
+    for (let i = 0; i < 8; i++) {
+      act(() => { result.current.skip() })
+      modes.push(result.current.mode)
+    }
+    expect(modes).toEqual([
+      "short_break", "work", "short_break", "work",
+      "short_break", "work", "long_break", "work",
+    ])
+  })
+
+  it("skips never count as completed sessions", () => {
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => { result.current.skip() })
+    act(() => { result.current.skip() })
+    expect(result.current.completedSessions).toBe(0)
+    expect(result.current.cyclePosition).toBe(1)
+  })
+
+  it("skipped and completed sessions add up toward the long break", () => {
+    // 3 finished earlier today: skipping the next focus is the 4th of the cycle
+    localStorage.setItem(KEYS.completedSessions, "3")
+    const d = new Date()
+    localStorage.setItem(
+      KEYS.lastActiveDay,
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+    )
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => { result.current.skip() })
+    expect(result.current.mode).toBe("long_break")
+  })
+
+  it("the skip count resets on a new day", () => {
+    localStorage.setItem(KEYS.skippedSessions, "3")
+    localStorage.setItem(KEYS.lastActiveDay, "2000-01-01")
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => { result.current.skip() })
+    expect(result.current.mode).toBe("short_break")
+  })
+})

@@ -47,7 +47,7 @@ export function TimerDashboard() {
     timeRemaining, mode, setMode,
     isRunning,
     start, pause, reset, skip, stop,
-    completedSessions,
+    cyclePosition,
   } = useTimer({
     // Opening the exercise hands the next start to it (its onComplete calls
     // start()), so auto-start doesn't begin the session underneath it.
@@ -73,7 +73,7 @@ export function TimerDashboard() {
   // without remounting (a remount re-rolls to a different idea mid-read).
   const upcomingBreak = getNextMode(
     "work",
-    completedSessions + 1,
+    cyclePosition + 1,
     settings?.sessionsBeforeLongBreak ?? 4,
   )
 
