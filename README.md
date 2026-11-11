@@ -6,6 +6,7 @@ A focused Pomodoro timer with ambient sounds, themes, and a distraction-free foc
 
 - **Pomodoro Timer** - Work/short break/long break cycles with customizable durations, countdown display, multiple visual themes (Midnight, Sakura, Forest, Ocean, Sunset, Seasonal)
 - **Ambient Sounds** - Built-in rain, cafe and fireplace (recorded loops, seamlessly looped via the Web Audio API — sources and licenses in `public/sounds/README.md`) and a lofi stream, plus any YouTube link as a custom sound (played through YouTube's official embed player) with a desktop now-playing card (draggable anywhere, cover thumbnail, seekable progress bar, play/pause, and a collapsible queue panel: paste links, drag to reorder, see thumbnails and titles, play or remove entries). The next-track button — and a track finishing naturally — walks a saved playlist or radio mix inside YouTube's ordering, and for a single video it cycles the queue before falling back to YouTube's radio
+- **Media Keys** - The YouTube sound is published through the Media Session API: keyboard/headset media keys and the OS now-playing surface show the track and drive play/pause, next, previous and seek, walking the queue like the card's buttons
 - **Focus Mode** - Distraction-free fullscreen overlay
 - **Breathing Exercise** - Guided breathing before sessions
 - **Dark/Light Theme** - Follows your operating system's theme automatically

@@ -6,6 +6,7 @@ import { ChevronDown, GripVertical, Music, Pause, Play, Plus, SkipBack, SkipForw
 import Image from "next/image"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
+import { useYouTubeMediaSession } from "@/hooks/use-media-session"
 import {
   getYouTubePlayerInfo,
   nextYouTubeTrack,
@@ -395,6 +396,10 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     if (prev) playYouTubeUrl(prev)
     else restartYouTubeTrack()
   }
+
+  // Hardware media keys and the OS now-playing surface share these handlers,
+  // so they walk the queue and radio exactly like the buttons below.
+  useYouTubeMediaSession({ active: visible, info, onNext: handleNext, onPrevious: handlePrevious })
 
   // Card-side queue entry. The main link lives in the mixer's YouTube field —
   // the card only renders once one is set, so every link pasted here joins
