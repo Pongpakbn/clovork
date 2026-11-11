@@ -46,3 +46,6 @@ local.db
 
 # user uploads
 public/uploads/
+
+# local Claude Code settings (may contain credentials)
+/.claude/settings.local.json
