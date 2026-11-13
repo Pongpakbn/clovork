@@ -100,6 +100,17 @@ test("dragging a queue row reorders it and saves once on drop", async ({ page, c
     }
   })
 
+  // The panel expands (height 0 -> auto) and the card scales in, so the
+  // handles keep moving after they appear. Measuring mid-animation puts the
+  // drag target short of the real third row — wait for the layout to settle.
+  let last = ""
+  await expect.poll(async () => {
+    const now = JSON.stringify(await handles.nth(2).boundingBox())
+    const settled = now === last
+    last = now
+    return settled
+  }, { intervals: [150] }).toBe(true)
+
   // Drag the first row's handle below the third row, in small steps
   const from = (await handles.nth(0).boundingBox())!
   const to = (await handles.nth(2).boundingBox())!
