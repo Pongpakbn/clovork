@@ -109,9 +109,11 @@ export async function GET(request: Request) {
   if (rateLimited(clientIp(request)) || globalLimited()) {
     return NextResponse.json({ error: "too many requests" }, { status: 429, headers: { "Retry-After": "60" } })
   }
-  const canonical = ref.playlistId
-    ? `https://www.youtube.com/playlist?list=${ref.playlistId}`
-    : `https://www.youtube.com/watch?v=${ref.videoId}`
+  // A playlist link that names a video starts on that video, so the queue row
+  // shows the video's title; only a bare playlist link shows the playlist's.
+  const canonical = ref.videoId
+    ? `https://www.youtube.com/watch?v=${ref.videoId}`
+    : `https://www.youtube.com/playlist?list=${ref.playlistId}`
   try {
     const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(canonical)}&format=json`, {
       signal: AbortSignal.timeout(5000),

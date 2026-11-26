@@ -5,6 +5,10 @@
 export interface YouTubeRef {
   videoId?: string
   playlistId?: string
+  // 0-based position of videoId in the playlist, from a watch link's index=
+  // (1-based there). Only a hint for loading: the player still checks it
+  // landed on videoId.
+  index?: number
 }
 
 const YT_HOSTS = new Set([
@@ -27,9 +31,9 @@ const PLAYLIST_ID = /^[\w-]{10,64}$/
  * Parse a pasted YouTube link into what the IFrame player can load, or null
  * when it isn't a usable https YouTube URL. Accepts watch/shorts/live/embed
  * paths, youtu.be short links, and playlist (list=) links. A watch URL that
- * also carries list= resolves to the playlist (the start video is not
- * preserved). Auto-generated mixes (RD…/UL… radio) are rejected — the IFrame
- * player can't embed them.
+ * also carries list= keeps both: the player loads the playlist and starts on
+ * that video (index= is kept as a hint). Auto-generated mixes (RD…/UL… radio)
+ * are rejected — the IFrame player can't embed them.
  */
 export function parseYouTubeUrl(raw: string): YouTubeRef | null {
   const trimmed = raw.trim()
@@ -66,7 +70,10 @@ export function parseYouTubeUrl(raw: string): YouTubeRef | null {
   // /embed/videoseries carries its content in list=, never a video id
   if (videoId && (videoId === "videoseries" || !VIDEO_ID.test(videoId))) videoId = undefined
   if (!videoId && !playlistId) return null
-  return { videoId, playlistId }
+  const indexParam = Number(url.searchParams.get("index"))
+  const index =
+    playlistId && videoId && Number.isInteger(indexParam) && indexParam >= 1 && indexParam <= 5000 ? indexParam - 1 : undefined
+  return index === undefined ? { videoId, playlistId } : { videoId, playlistId, index }
 }
 
 // Cover thumbnail for the now-playing card. i.ytimg.com serves these without
@@ -78,7 +85,9 @@ export function youTubeThumbnailUrl(videoId: string): string {
 
 /**
  * Stable identity of a link's content — "v:ID" for a single video, "p:ID" for
- * a playlist. audio.ts compares these against what the player currently holds.
+ * a playlist, "p:ID@VIDEO" for a playlist link that starts on a given video
+ * (so changing only the start video still counts as new content). audio.ts
+ * compares these against what the player currently holds.
  */
 export function youTubeRefKey(raw: string): string | null {
   const ref = parseYouTubeUrl(raw)
@@ -86,7 +95,8 @@ export function youTubeRefKey(raw: string): string | null {
 }
 
 export function youTubeRefKeyOf(ref: YouTubeRef): string {
-  return ref.playlistId ? `p:${ref.playlistId}` : `v:${ref.videoId}`
+  if (ref.playlistId) return ref.videoId ? `p:${ref.playlistId}@${ref.videoId}` : `p:${ref.playlistId}`
+  return `v:${ref.videoId}`
 }
 
 /**
