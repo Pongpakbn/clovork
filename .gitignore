@@ -57,3 +57,6 @@ public/uploads/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Generated at build time by scripts/wds-manifest.mjs (the Workspace registry manifest)
+/public/wds-workspace.json

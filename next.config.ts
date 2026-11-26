@@ -99,6 +99,8 @@ const nextConfig: NextConfig = {
       // the later match wins, so /sw.js's stricter CSP overrides the global.
       { source: "/(.*)", headers: securityHeaders },
       { source: "/sw.js", headers: swHeaders },
+      // The Workspace registry manifest (scripts/wds-manifest.mjs): public names and prose only, readable from any origin.
+      { source: "/wds-workspace.json", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
     ]
   },
 }
