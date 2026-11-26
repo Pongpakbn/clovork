@@ -7,10 +7,11 @@
 // talk to youtube.com and can't be used to probe other hosts.
 
 import { NextResponse } from "next/server"
-import { parseYouTubeUrl, youTubeRefKeyOf } from "@/lib/youtube"
+import { parseYouTubeUrl, youTubeRefKeyOf, youTubeThumbnailUrl } from "@/lib/youtube"
 
-// In-process cache + rate limit: fine for the current single-server deploy,
-// not shared across instances or restarts.
+// In-process cache + rate limit. On Vercel each function instance has its own
+// copy, lost on a cold start, so the shared cache is the CDN: successful answers
+// carry s-maxage (see CACHE_HEADERS) and repeat lookups never reach this code.
 const CACHE_MAX = 500
 const OK_TTL_MS = 24 * 60 * 60 * 1000
 const MISS_TTL_MS = 5 * 60 * 1000
@@ -34,10 +35,10 @@ const RATE_WINDOW_MS = 60_000
 const hits = new Map<string, number[]>()
 let globalHits: number[] = []
 
-// x-real-ip is overwritten by the proxy (nginx `proxy_set_header X-Real-IP
-// $remote_addr`), so prefer it. Otherwise take the LAST x-forwarded-for entry:
-// a proxy appends the address it saw, while earlier entries are whatever the
-// client sent. Assumes a single proxy hop — verify on deploy.
+// On Vercel both x-real-ip and x-forwarded-for are set by the edge to the
+// client's address (a client-sent value is overwritten), so prefer x-real-ip.
+// Behind a proxy that appends instead, take the LAST x-forwarded-for entry:
+// earlier entries are whatever the client sent.
 function clientIp(request: Request): string {
   const h = request.headers
   const realIp = h?.get("x-real-ip")?.trim()
@@ -71,6 +72,26 @@ function rateLimited(ip: string): boolean {
 
 const NOT_FOUND = () => NextResponse.json({ error: "lookup failed" }, { status: 404 })
 
+// Titles don't change: browsers keep them a day, and so does Vercel's CDN
+// (s-maxage), so a queue reopened anywhere is answered at the edge.
+const CACHE_HEADERS = { "Cache-Control": "public, max-age=86400, s-maxage=86400" }
+
+// Some videos (live streams such as lofi radios) come back from oEmbed with no
+// top-level title or thumbnail, only the embed html. The iframe's title
+// attribute still names the video, so read it from there.
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }
+function titleFromEmbedHtml(html: unknown): string | null {
+  if (typeof html !== "string") return null
+  const m = /\btitle="([^"]*)"/.exec(html)
+  if (!m) return null
+  const title = m[1]
+    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => ENTITIES[e])
+    .trim()
+  return title || null
+}
+
 export async function GET(request: Request) {
   const raw = new URL(request.url).searchParams.get("url") ?? ""
   if (raw.length > 500) {
@@ -83,9 +104,7 @@ export async function GET(request: Request) {
   const key = youTubeRefKeyOf(ref)
   const hit = cache.get(key)
   if (hit && hit.expires > Date.now()) {
-    return hit.status === 200
-      ? NextResponse.json(hit.body, { headers: { "Cache-Control": "public, max-age=86400" } })
-      : NOT_FOUND()
+    return hit.status === 200 ? NextResponse.json(hit.body, { headers: CACHE_HEADERS }) : NOT_FOUND()
   }
   if (rateLimited(clientIp(request)) || globalLimited()) {
     return NextResponse.json({ error: "too many requests" }, { status: 429, headers: { "Retry-After": "60" } })
@@ -104,21 +123,28 @@ export async function GET(request: Request) {
         return NOT_FOUND()
       }
       // Upstream throttling vs. any other failure: transient, never cached.
+      console.warn(`[yt-meta] oEmbed answered ${res.status} for ${key}`)
       const status = res.status === 429 ? 503 : 502
       return NextResponse.json({ error: "lookup failed" }, { status })
     }
-    const data = (await res.json()) as { title?: unknown; thumbnail_url?: unknown }
-    if (typeof data.title !== "string") {
-      return NextResponse.json({ error: "unexpected response" }, { status: 502 })
+    const data = (await res.json()) as { title?: unknown; thumbnail_url?: unknown; html?: unknown }
+    const title = (typeof data.title === "string" && data.title.trim()) || titleFromEmbedHtml(data.html)
+    if (!title) {
+      // A stable answer for this video, not an outage: cache it like a miss
+      // so every queue mount doesn't ask YouTube again.
+      console.warn(`[yt-meta] oEmbed had no title for ${key}`)
+      cacheSet(key, { expires: Date.now() + MISS_TTL_MS, status: 404 })
+      return NOT_FOUND()
     }
     const out = {
-      title: data.title,
-      thumbnail_url: typeof data.thumbnail_url === "string" ? data.thumbnail_url : null,
+      title,
+      thumbnail_url:
+        typeof data.thumbnail_url === "string" ? data.thumbnail_url : ref.videoId ? youTubeThumbnailUrl(ref.videoId) : null,
     }
     cacheSet(key, { expires: Date.now() + OK_TTL_MS, status: 200, body: out })
-    // Titles don't change — let the browser skip repeat lookups for a day.
-    return NextResponse.json(out, { headers: { "Cache-Control": "public, max-age=86400" } })
-  } catch {
+    return NextResponse.json(out, { headers: CACHE_HEADERS })
+  } catch (error) {
+    console.warn(`[yt-meta] oEmbed lookup failed for ${key}:`, error instanceof Error ? error.message : error)
     return NextResponse.json({ error: "lookup failed" }, { status: 502 })
   }
 }
