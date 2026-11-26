@@ -51,6 +51,24 @@ describe("parseYouTubeUrl", () => {
     })
   })
 
+  it("keeps the chosen video of a playlist link, with index= as a 0-based hint", () => {
+    expect(parseYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890abcdef&index=4")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+      playlistId: "PL1234567890abcdef",
+      index: 3,
+    })
+    expect(parseYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890abcdef")).toEqual({
+      videoId: "dQw4w9WgXcQ",
+      playlistId: "PL1234567890abcdef",
+    })
+    // A nonsense or out-of-range index is dropped, not trusted
+    for (const bad of ["0", "-2", "abc", "1.5", "99999"]) {
+      expect(parseYouTubeUrl(`https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890abcdef&index=${bad}`)).not.toHaveProperty("index")
+    }
+    // index= means nothing without a playlist
+    expect(parseYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&index=4")).toEqual({ videoId: "dQw4w9WgXcQ" })
+  })
+
   it("rejects non-https and non-YouTube URLs", () => {
     expect(parseYouTubeUrl("http://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBeNull()
     expect(parseYouTubeUrl("https://evil.com/watch?v=dQw4w9WgXcQ")).toBeNull()
@@ -81,9 +99,9 @@ describe("youTubeRefKey", () => {
     expect(youTubeRefKey("https://www.youtube.com/playlist?list=PL1234567890abcdef")).toBe(
       "p:PL1234567890abcdef",
     )
-    // A watch link carrying a playlist resolves to the playlist…
+    // A watch link carrying a playlist is the playlist started on that video…
     expect(youTubeRefKey("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890abcdef")).toBe(
-      "p:PL1234567890abcdef",
+      "p:PL1234567890abcdef@dQw4w9WgXcQ",
     )
     // …while a rejected mix list resolves to its video
     expect(youTubeRefKey("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ")).toBe(

@@ -37,6 +37,7 @@ interface YTPlayer {
   previousVideo(): void
   getPlaylist(): string[] | null
   getPlaylistIndex(): number
+  playVideoAt(index: number): void
   seekTo(seconds: number, allowSeekAhead: boolean): void
 }
 interface YTNamespace {
@@ -249,6 +250,11 @@ function buildEmbedSrc(ref: YouTubeRef): string {
     rel: "0",
   })
   if (ref.playlistId) {
+    // A playlist link that names a video starts on it: /embed/VIDEO?list=…
+    // plays that video, then walks the playlist from there.
+    if (ref.videoId) {
+      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ref.videoId)}?list=${encodeURIComponent(ref.playlistId)}&${params}`
+    }
     return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(ref.playlistId)}&${params}`
   }
   return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ref.videoId ?? "")}?${params}`
@@ -495,14 +501,53 @@ function ytState(): number {
   }
 }
 
+// A playlist link that names a video (watch?v=X&list=PL…) must start on X,
+// not the playlist's first entry. loadPlaylist only takes an index, and the
+// link's index= may be missing or stale, so once the playlist is in, find X
+// and jump to it. Polls briefly (slow connections load the list late) and
+// stands down as soon as the user navigates or other content loads.
+let ytAlignTimer: ReturnType<typeof setTimeout> | null = null
+function clearYtAlign(): void {
+  if (ytAlignTimer) clearTimeout(ytAlignTimer)
+  ytAlignTimer = null
+}
+function ytAlignPlaylistStart(videoId: string, startedAt = Date.now()): void {
+  clearYtAlign()
+  ytAlignTimer = setTimeout(() => {
+    ytAlignTimer = null
+    if (!ytPlayer || !ytPlayerReady) return
+    let list: string[] | null = null
+    let index = -1
+    let playing: string | null = null
+    try {
+      list = ytPlayer.getPlaylist()
+      index = ytPlayer.getPlaylistIndex()
+      playing = ytPlayer.getVideoData()?.video_id || null
+    } catch {
+      /* frame mid-load: try again below */
+    }
+    if (playing === videoId) return
+    if (list && list.length > 0) {
+      const at = list.indexOf(videoId)
+      // Not in the list (removed, or past the part YouTube hands the embed):
+      // leave the playlist where it started rather than guess.
+      if (at >= 0 && at !== index) ytPlayer.playVideoAt(at)
+      return
+    }
+    if (Date.now() - startedAt < 10_000) ytAlignPlaylistStart(videoId, startedAt)
+  }, 500)
+}
+
 function loadYtRef(player: YTPlayer, ref: YouTubeRef): void {
   // Fresh content, fresh error lap — a streak accumulated by the previous
   // track or mix must not push the new one over the give-up threshold.
   ytMixErrorStreak = 0
+  clearYtAlign()
   // loadVideoById/loadPlaylist both start playback — no separate play needed
   if (ref.playlistId) {
-    ytLoadedRef = `p:${ref.playlistId}`
-    player.loadPlaylist({ list: ref.playlistId, listType: "playlist" })
+    ytLoadedRef = youTubeRefKeyOf(ref)
+    player.loadPlaylist({ list: ref.playlistId, listType: "playlist", ...(ref.index !== undefined ? { index: ref.index } : {}) })
+    if (ref.videoId) ytAlignPlaylistStart(ref.videoId)
   } else if (ref.videoId) {
     ytLoadedRef = `v:${ref.videoId}`
     player.loadVideoById(ref.videoId)
@@ -649,6 +694,7 @@ export function restartYouTubeTrack(): void {
 // navigation otherwise.
 export function nextYouTubeTrack(): boolean {
   if (!ytPlayer || !ytPlayerReady) return false
+  clearYtAlign()
   // nextVideo() does nothing on a saved playlist's last entry — leave it for
   // the queue (or restart it) the way a natural finish does. A radio mix
   // keeps walking inside itself.
@@ -662,6 +708,7 @@ export function nextYouTubeTrack(): boolean {
 // the point of the press, not a wrap-around bug to bounce off.
 export function previousYouTubeTrack(): boolean {
   if (!ytPlayer || !ytPlayerReady) return false
+  clearYtAlign()
   ytManualNavAt = Date.now()
   // First entry of a saved playlist: step back out into the queue.
   if (!ytRadioActive && ytAtPlaylistEdge("start")) {
@@ -747,6 +794,7 @@ function ytSkipRadioSeed(): void {
  */
 export function startYouTubeRadio(): boolean {
   if (!ytPlayer || !ytPlayerReady) return false
+  clearYtAlign()
   let videoId: string | null = null
   try {
     videoId = ytPlayer.getVideoData()?.video_id || null
@@ -806,6 +854,7 @@ export function playSavedYouTube(volume: number): void {
 // The sound toggled off in the mixer.
 export function stopYouTube(): void {
   ytPlayWanted = false
+  clearYtAlign()
   // A pending track-end advance belongs to the playback being stopped.
   clearYtEndedTimer()
   // So does a pending mix-error restore.

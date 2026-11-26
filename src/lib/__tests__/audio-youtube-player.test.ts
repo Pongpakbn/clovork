@@ -6,6 +6,8 @@ vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a)
 const A = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
 const B = "https://www.youtube.com/watch?v=bbbbbbbbbbb"
 const PLAYLIST = "https://www.youtube.com/playlist?list=PLtestplaylist"
+// A song picked from inside a playlist: watch?v=…&list=…
+const PLAYLIST_FROM_C = "https://www.youtube.com/watch?v=ccccccccccc&list=PLtestplaylist"
 
 interface Events {
   onReady?: (e: { target: FakePlayer }) => void
@@ -24,6 +26,7 @@ class FakePlayer {
   nextVideo = vi.fn()
   previousVideo = vi.fn()
   seekTo = vi.fn()
+  playVideoAt = vi.fn((i: number) => { this.playlistIndex = i; this.videoId = this.playlist?.[i] ?? this.videoId; this.state = 1 })
   playlist: string[] | null = null
   playlistIndex = -1
   getPlaylist = () => this.playlist
@@ -428,3 +431,71 @@ describe("player host", () => {
     expect(iframe.style.pointerEvents).toBe("")
   })
 })
+
+describe("YouTube playlist link that names a video", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function ready(audio: Audio) {
+    audio.playSound("youtube", 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    document.querySelector("iframe")!.dispatchEvent(new Event("load"))
+    events.onReady!({ target: player })
+  }
+
+  it("embeds the chosen video with the playlist, so the first load starts on it", async () => {
+    vi.useFakeTimers()
+    const audio = await boot({ url: PLAYLIST_FROM_C })
+    audio.playSound("youtube", 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    const src = document.querySelector("iframe")!.getAttribute("src")!
+    expect(src).toContain("/embed/ccccccccccc?list=PLtestplaylist")
+    expect(src).not.toContain("videoseries")
+  })
+
+  it("switching to it loads the playlist and jumps to the chosen video", async () => {
+    vi.useFakeTimers()
+    const audio = await boot({ url: A })
+    await ready(audio)
+
+    audio.setYouTubeUrl(PLAYLIST_FROM_C)
+    audio.playSound("youtube", 0.5)
+    expect(player.loadPlaylist).toHaveBeenCalledWith({ list: "PLtestplaylist", listType: "playlist" })
+    // The playlist comes in on its first entry
+    player.playlist = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"]
+    player.playlistIndex = 0
+    player.videoId = "aaaaaaaaaaa"
+    vi.advanceTimersByTime(500)
+    expect(player.playVideoAt).toHaveBeenCalledWith(2)
+  })
+
+  it("does not jump when the playlist already started on the chosen video", async () => {
+    vi.useFakeTimers()
+    const audio = await boot({ url: A })
+    await ready(audio)
+    audio.setYouTubeUrl("https://www.youtube.com/watch?v=ccccccccccc&list=PLtestplaylist&index=3")
+    audio.playSound("youtube", 0.5)
+    expect(player.loadPlaylist).toHaveBeenCalledWith({ list: "PLtestplaylist", listType: "playlist", index: 2 })
+    player.playlist = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"]
+    player.playlistIndex = 2
+    player.videoId = "ccccccccccc"
+    vi.advanceTimersByTime(2000)
+    expect(player.playVideoAt).not.toHaveBeenCalled()
+  })
+
+  it("stands down when the user presses Next before the playlist arrives", async () => {
+    vi.useFakeTimers()
+    const audio = await boot({ url: A })
+    await ready(audio)
+    audio.setYouTubeUrl(PLAYLIST_FROM_C)
+    audio.playSound("youtube", 0.5)
+    audio.nextYouTubeTrack()
+    player.playlist = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"]
+    player.playlistIndex = 1
+    player.videoId = "bbbbbbbbbbb"
+    vi.advanceTimersByTime(11_000)
+    expect(player.playVideoAt).not.toHaveBeenCalled()
+  })
+})
+
