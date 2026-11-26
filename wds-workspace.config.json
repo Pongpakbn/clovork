@@ -1,0 +1,46 @@
+{
+  "id": "clovork",
+  "name": "Clovork",
+  "description": "A focused Pomodoro timer with ambient sounds, themes and a distraction-free focus mode.",
+  "icon": "clock",
+  "brand": "default",
+  "appUrl": "https://clovork.vercel.app/",
+  "pages": [
+    { "id": "timer", "title": "Timer", "path": "/timer" }
+  ],
+  "project": {
+    "lang": "en",
+    "summary": "Pomodoro timer with work and break cycles, ambient sounds (built-in loops, lofi and any YouTube link with a queue), visual themes, focus mode, breathing exercise, notifications and an installable PWA. Browser-only: settings live in localStorage, no server data or database.",
+    "gettingStarted": [
+      "Use Node 22 or later and clone the repository",
+      "Run npm install",
+      "Run npm run dev and open http://localhost:1000 (the root redirects to /timer)",
+      "Before a PR, run npx tsc --noEmit, npx eslint, npm test and npm run test:e2e; CI runs the same plus npm audit"
+    ],
+    "environments": [
+      { "name": "Production", "host": "Vercel", "url": "https://clovork.vercel.app/", "notes": "A push to main deploys. Open a PR and wait for CI (unit, build, e2e, audit) first." }
+    ],
+    "notes": [
+      {
+        "title": "Settings live in the browser only",
+        "level": "info",
+        "text": "There is no backend store: everything is in localStorage through src/lib/store/. Changing the stored shape needs a migration there, or existing users lose their settings."
+      },
+      {
+        "title": "Service worker cache follows the build stamp",
+        "level": "info",
+        "text": "src/components/providers.tsx registers public/sw.js as /sw.js?v=<build stamp>. The stamp comes from next.config.ts and changes with every commit (with a -dirty suffix for uncommitted builds). Keep it that way, or users stay on a stale cache after a deploy."
+      },
+      {
+        "title": "CSP allowlists external media",
+        "level": "info",
+        "text": "next.config.ts sets a Content-Security-Policy that allows the YouTube player and https media and images. A new external source (script, frame or API) must be added there or it is blocked in production."
+      },
+      {
+        "title": "Not on the design system yet",
+        "level": "info",
+        "text": "The UI uses shadcn/ui (Radix) and lucide-react, not @pongpakbn/*. The Workspace shows it as Not adopted until it moves over."
+      }
+    ]
+  }
+}
