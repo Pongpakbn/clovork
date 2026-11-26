@@ -106,6 +106,27 @@ describe("GET /api/yt-meta", () => {
     expect(statuses[300]).toBe(429)
   })
 
+  it("reads the title from the embed html when oEmbed sends no title (live streams)", async () => {
+    // Shape YouTube returns for e.g. a lofi live stream: no title, no thumbnail, only the iframe html.
+    const html = '<iframe width="200" src="https://www.youtube.com/embed/LIVESTREAM1" title="lofi &amp; chill &quot;radio&quot; &#128218;"></iframe>'
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(oembedResponse({ type: "video", version: "1.0", html }))))
+    const res = await GET(request("https://www.youtube.com/watch?v=LIVESTREAM1"))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      title: 'lofi & chill "radio" 📚',
+      thumbnail_url: "https://i.ytimg.com/vi/LIVESTREAM1/mqdefault.jpg",
+    })
+    expect(res.headers.get("Cache-Control")).toContain("s-maxage=86400")
+  })
+
+  it("caches a title-less answer as a miss instead of failing on every lookup", async () => {
+    const spy = vi.fn(() => Promise.resolve(oembedResponse({ type: "video", version: "1.0" })))
+    vi.stubGlobal("fetch", spy)
+    expect((await GET(request("https://youtu.be/NOTITLEVID1"))).status).toBe(404)
+    expect((await GET(request("https://youtu.be/NOTITLEVID1"))).status).toBe(404)
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
   it("maps upstream 429 to 503 and doesn't cache it", async () => {
     const spy = vi.fn(() => Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({}) }))
     vi.stubGlobal("fetch", spy)
