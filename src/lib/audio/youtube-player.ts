@@ -860,6 +860,12 @@ export function stopYouTube(): void {
   // and forget queue/radio navigation, so the next enable starts from the
   // saved link again.
   yt.userPaused = false
+  // A radio records its seed as the loaded ref, and the seed is usually the
+  // saved video itself — left as is, the next enable would see "same
+  // content" and resume the mix instead of starting the saved link. Forget
+  // it so the saved link reloads. (An override already holds a different
+  // ref, so it reloads on its own.)
+  if (yt.owner.kind === "radio") yt.loadedRef = null
   yt.owner = { kind: "saved" }
   // Pause but keep the player — recreating the iframe takes seconds, so a
   // re-toggle should resume instantly. A not-yet-ready player needs nothing:

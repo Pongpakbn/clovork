@@ -165,6 +165,19 @@ describe("card navigation", () => {
     audio.playSound("youtube", 0.9)
     expect(player.playVideo).toHaveBeenCalled()
   })
+
+  it("re-toggling after a radio mix starts the saved link again, not the mix", async () => {
+    const audio = await boot({ url: A })
+    await startReady(audio)
+    // The radio is seeded from the saved video itself (loaded ref v:aaaaaaaaaaa)
+    expect(audio.startYouTubeRadio()).toBe(true)
+    player.videoId = "radiotrack1"
+    player.loadVideoById.mockClear()
+    audio.stopSound("youtube")
+    audio.playSound("youtube", 0.9)
+    expect(player.loadVideoById).toHaveBeenCalledWith("aaaaaaaaaaa")
+    expect(audio.getYouTubePlayerInfo()!.isPlaylist).toBe(false)
+  })
 })
 
 describe("auto-advance when a track ends", () => {
