@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect } from "react"
 import dynamic from "next/dynamic"
+import Image from "next/image"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { useSettingsQuery } from "@/lib/store"
@@ -128,6 +129,18 @@ export function TimerDashboard() {
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
+      {!focusMode && !isFullscreen && (
+        <div className="absolute top-4 left-4 z-20 sm:top-6 sm:left-6">
+          <Image
+            src="/clovork-f.webp"
+            alt="Clovork"
+            width={48}
+            height={48}
+            unoptimized
+            className="size-12 rounded-xl bg-white object-contain"
+          />
+        </div>
+      )}
       {!focusMode && (mode !== "work" || (isRunning && timeRemaining <= WIND_DOWN_SECONDS)) && (
         <div className="hidden md:block fixed top-8 right-8 z-30">
           <BreakSuggestions mode={(mode === "work" ? upcomingBreak : mode) as "short_break" | "long_break"} />
