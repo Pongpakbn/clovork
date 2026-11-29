@@ -31,12 +31,6 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "Clovork",
   },
-  icons: {
-    icon: [
-      { url: "/clovork.png", type: "image/png" },
-    ],
-    apple: "/clovork.png",
-  },
   other: {
     "mobile-web-app-capable": "yes",
   },

@@ -8,6 +8,10 @@ const STATIC_ASSETS = [
   "/timer",
   "/manifest.json",
   "/clovork.png",
+  "/clovork-f.webp",
+  "/favicon.ico",
+  "/icon.png",
+  "/apple-icon.png",
 ]
 
 // Install: cache static shell (tolerate individual failures)
