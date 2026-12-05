@@ -12,9 +12,6 @@ const TIMER_THEME_IDS = Object.keys(TIMER_THEMES) as [TimerThemeType, ...TimerTh
 const MASCOT_IDS = MASCOT_OPTIONS.map((m) => m.id) as [MascotType, ...MascotType[]]
 const ALARM_IDS = ALARM_SOUNDS.map((a) => a.id) as [AlarmType, ...AlarmType[]]
 
-export const TIMER_POSITIONS = ["center", "top-left", "top-right", "bottom-left"] as const
-export type TimerPosition = (typeof TIMER_POSITIONS)[number]
-
 const volume = (fallback: number) => z.number().min(0).max(100).catch(fallback)
 
 export const settingsSchema = z.object({
@@ -56,7 +53,8 @@ export const settingsSchema = z.object({
   notifyIdleReminder: z.boolean().catch(DEFAULT_SETTINGS.notifyIdleReminder),
   mascot: z.enum(MASCOT_IDS).catch(DEFAULT_SETTINGS.mascot),
   autoBreathingAfterBreak: z.boolean().catch(DEFAULT_SETTINGS.autoBreathingAfterBreak),
-  timerPosition: z.enum(TIMER_POSITIONS).catch(DEFAULT_SETTINGS.timerPosition),
+  timerX: z.number().catch(0),
+  timerY: z.number().catch(0),
   timerOpacity: z.number().min(15).max(100).catch(DEFAULT_SETTINGS.timerOpacity),
 })
 

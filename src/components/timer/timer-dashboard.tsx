@@ -1,10 +1,12 @@
 "use client"
 
-import { useState, useMemo, useCallback, useEffect } from "react"
+import { useState, useMemo, useCallback, useEffect, useRef } from "react"
+import { motion, useDragControls, useMotionValue } from "framer-motion"
 import dynamic from "next/dynamic"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { useSettingsQuery } from "@/lib/store"
+import { useSettings } from "@/hooks/use-settings"
 
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipTimer } from "@/components/timer/flip-timer"
@@ -25,14 +27,7 @@ import { useIdleReminder } from "@/hooks/use-idle-reminder"
 import { useWakeLock } from "@/hooks/use-wake-lock"
 import { getNextMode } from "@/lib/timer-persistence"
 import type { TimerThemeType } from "@/lib/themes"
-import type { TimerPosition } from "@/lib/store/types"
 
-const POSITION_CLASS: Record<TimerPosition, string> = {
-  center: "justify-center items-center",
-  "top-left": "justify-start items-start pt-24",
-  "top-right": "justify-start items-end pt-24",
-  "bottom-left": "justify-end items-start pb-24",
-}
 
 // The break card already rides the tail of the work session (see its render
 // gate) — this is how long before the alarm it appears.
@@ -50,8 +45,38 @@ export function TimerDashboard() {
 
   const { data: settings } = useSettingsQuery()
   const timerTheme = (settings?.timerTheme as TimerThemeType | undefined) ?? "default"
-  const timerPosition = settings?.timerPosition ?? "center"
   const timerOpacity = settings?.timerOpacity ?? 100
+
+  // Drag-to-move: the cluster drifts from its centred home by tx/ty (px),
+  // saved in settings. Offsets are trusted only at apply time, so each drop
+  // and each restore nudges the cluster back inside the viewport.
+  const prefs = useSettings()
+  const tx = useMotionValue(0)
+  const ty = useMotionValue(0)
+  const dragControls = useDragControls()
+  const clusterRef = useRef<HTMLDivElement | null>(null)
+  const draggingRef = useRef(false)
+  const commitTimerPos = useCallback(() => {
+    const el = clusterRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    let dx = 0
+    let dy = 0
+    if (r.left < 4) dx = 4 - r.left
+    else if (r.right > window.innerWidth - 4) dx = window.innerWidth - 4 - r.right
+    if (r.top < 4) dy = 4 - r.top
+    else if (r.bottom > window.innerHeight - 4) dy = window.innerHeight - 4 - r.bottom
+    if (dx) tx.set(tx.get() + dx)
+    if (dy) ty.set(ty.get() + dy)
+  }, [tx, ty])
+  useEffect(() => {
+    if (draggingRef.current) return
+    tx.set(prefs.timerX ?? 0)
+    ty.set(prefs.timerY ?? 0)
+    if (!prefs.timerX && !prefs.timerY) return
+    const id = requestAnimationFrame(commitTimerPos)
+    return () => cancelAnimationFrame(id)
+  }, [prefs.timerX, prefs.timerY, tx, ty, commitTimerPos])
 
   const {
     timeRemaining, mode, setMode,
@@ -145,9 +170,21 @@ export function TimerDashboard() {
       )}
 
       {!focusMode && (
-        <div
-          className={`flex flex-col gap-6 sm:gap-10 md:gap-14 p-4 sm:p-8 min-h-screen transition-opacity duration-300 ${POSITION_CLASS[timerPosition]}`}
-          style={{ opacity: timerOpacity / 100 }}
+        <div className="flex items-center justify-center p-4 sm:p-8 min-h-screen">
+        <motion.div
+          ref={clusterRef}
+          drag
+          dragListener={false}
+          dragControls={dragControls}
+          dragMomentum={false}
+          onDragStart={() => { draggingRef.current = true }}
+          onDragEnd={() => {
+            draggingRef.current = false
+            commitTimerPos()
+            prefs.setTimerPos(Math.round(tx.get()), Math.round(ty.get()))
+          }}
+          style={{ x: tx, y: ty, opacity: timerOpacity / 100 }}
+          className="flex flex-col items-center gap-6 sm:gap-10 md:gap-14 transition-opacity duration-300"
         >
           <TimerModeSelector
             mode={mode}
@@ -157,7 +194,14 @@ export function TimerDashboard() {
             onModeChange={handleModeChange}
           />
 
-          <div>
+          {/* Drag surface: the digits only, so the mode pills and buttons stay
+              plain controls. The whole cluster moves with it. */}
+          <div
+            onPointerDown={e => dragControls.start(e)}
+            onDoubleClick={() => { tx.set(0); ty.set(0); prefs.setTimerPos(0, 0) }}
+            title="Drag to move · double-click to reset"
+            className="cursor-grab touch-none active:cursor-grabbing"
+          >
             {displayStyle === "circle" ? (
               <TimerDisplay timeRemaining={timeRemaining} />
             ) : (
@@ -181,6 +225,7 @@ export function TimerDashboard() {
               onSkip={skip}
             />
           </div>
+        </motion.div>
         </div>
       )}
 
