@@ -43,4 +43,8 @@ export const DEFAULT_SETTINGS = {
   notifyIdleReminder: true,
   mascot: "mario_yoshi" as const,
   autoBreathingAfterBreak: false,
+  // Where the timer cluster sits, and how visible it is (percent) — lets a
+  // busy video background show through instead of fighting the digits.
+  timerPosition: "center" as const,
+  timerOpacity: 100,
 }

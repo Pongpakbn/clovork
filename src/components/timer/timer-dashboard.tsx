@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useCallback, useEffect } from "react"
 import dynamic from "next/dynamic"
-import Image from "next/image"
 import { useTimer } from "@/hooks/use-timer"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { useSettingsQuery } from "@/lib/store"
@@ -26,6 +25,14 @@ import { useIdleReminder } from "@/hooks/use-idle-reminder"
 import { useWakeLock } from "@/hooks/use-wake-lock"
 import { getNextMode } from "@/lib/timer-persistence"
 import type { TimerThemeType } from "@/lib/themes"
+import type { TimerPosition } from "@/lib/store/types"
+
+const POSITION_CLASS: Record<TimerPosition, string> = {
+  center: "justify-center items-center",
+  "top-left": "justify-start items-start pt-24",
+  "top-right": "justify-start items-end pt-24",
+  "bottom-left": "justify-end items-start pb-24",
+}
 
 // The break card already rides the tail of the work session (see its render
 // gate) — this is how long before the alarm it appears.
@@ -43,6 +50,8 @@ export function TimerDashboard() {
 
   const { data: settings } = useSettingsQuery()
   const timerTheme = (settings?.timerTheme as TimerThemeType | undefined) ?? "default"
+  const timerPosition = settings?.timerPosition ?? "center"
+  const timerOpacity = settings?.timerOpacity ?? 100
 
   const {
     timeRemaining, mode, setMode,
@@ -129,18 +138,6 @@ export function TimerDashboard() {
 
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
-      {!focusMode && !isFullscreen && (
-        <div className="absolute top-4 left-4 z-20 sm:top-6 sm:left-6">
-          <Image
-            src="/clovork-f.webp"
-            alt="Clovork"
-            width={48}
-            height={48}
-            unoptimized
-            className="size-12 rounded-xl bg-white object-contain"
-          />
-        </div>
-      )}
       {!focusMode && (mode !== "work" || (isRunning && timeRemaining <= WIND_DOWN_SECONDS)) && (
         <div className="hidden md:block fixed top-8 right-8 z-30">
           <BreakSuggestions mode={(mode === "work" ? upcomingBreak : mode) as "short_break" | "long_break"} />
@@ -148,7 +145,10 @@ export function TimerDashboard() {
       )}
 
       {!focusMode && (
-        <div className="flex flex-col items-center justify-center gap-6 sm:gap-10 md:gap-14 p-4 sm:p-8 min-h-screen">
+        <div
+          className={`flex flex-col gap-6 sm:gap-10 md:gap-14 p-4 sm:p-8 min-h-screen transition-opacity duration-300 ${POSITION_CLASS[timerPosition]}`}
+          style={{ opacity: timerOpacity / 100 }}
+        >
           <TimerModeSelector
             mode={mode}
             workDuration={settings?.workDuration ?? 25}
