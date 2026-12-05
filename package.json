@@ -17,6 +17,7 @@
     "test:e2e": "next build && playwright test"
   },
   "dependencies": {
+    "@pongpakbn/auth": "0.15.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-popover": "^1.1.15",
