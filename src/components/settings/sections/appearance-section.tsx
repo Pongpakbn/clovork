@@ -10,6 +10,7 @@ import Image from "next/image"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
+import type { TimerPosition } from "@/lib/store/types"
 import { Play, Upload, FlipHorizontal } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
 import { useSessionState } from "@/hooks/use-session-state"
@@ -243,10 +244,46 @@ function BackgroundSection() {
   )
 }
 
+const POSITION_OPTIONS: { id: TimerPosition; label: string }[] = [
+  { id: "top-left", label: "Top left" },
+  { id: "center", label: "Center" },
+  { id: "top-right", label: "Top right" },
+  { id: "bottom-left", label: "Bottom left" },
+]
+
+function TimerPlacementSection() {
+  const { timerPosition, setTimerPosition, timerOpacity, setTimerOpacity } = useSettings()
+
+  return (
+    <SettingsGroup title="Timer Placement">
+      <div className="grid grid-cols-2 gap-2">
+        {POSITION_OPTIONS.map(opt => (
+          <button
+            key={opt.id}
+            onClick={() => setTimerPosition(opt.id)}
+            className={cn(
+              "p-2.5 rounded-xl border transition-all text-xs",
+              timerPosition === opt.id ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
+            )}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center justify-between pt-1">
+        <span className="text-xs text-muted-foreground">Timer Opacity</span>
+        <span className="text-xs text-muted-foreground font-mono">{timerOpacity}%</span>
+      </div>
+      <Slider value={[timerOpacity]} onValueChange={v => setTimerOpacity(v[0])} min={15} max={100} step={5} />
+    </SettingsGroup>
+  )
+}
+
 export function AppearanceSection() {
   return (
     <div className="space-y-8 pb-8">
       <DisplayStyleSection />
+      <TimerPlacementSection />
       <AlarmSoundSection />
       <TimerThemeSection />
       <MascotSection />
