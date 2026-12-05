@@ -6,7 +6,11 @@
   "brand": "default",
   "appUrl": "https://clovork.vercel.app/",
   "pages": [
-    { "id": "timer", "title": "Timer", "path": "/timer" }
+    {
+      "id": "timer",
+      "title": "Timer",
+      "path": "/timer"
+    }
   ],
   "project": {
     "lang": "en",
@@ -18,7 +22,12 @@
       "Before a PR, run npx tsc --noEmit, npx eslint, npm test and npm run test:e2e; CI runs the same plus npm audit"
     ],
     "environments": [
-      { "name": "Production", "host": "Vercel", "url": "https://clovork.vercel.app/", "notes": "A push to main deploys. Open a PR and wait for CI (unit, build, e2e, audit) first." }
+      {
+        "name": "Production",
+        "host": "Vercel",
+        "url": "https://clovork.vercel.app/",
+        "notes": "A push to main deploys. Open a PR and wait for CI (unit, build, e2e, audit) first."
+      }
     ],
     "notes": [
       {
@@ -40,7 +49,17 @@
         "title": "Not on the design system yet",
         "level": "info",
         "text": "The UI uses shadcn/ui (Radix) and lucide-react, not @pongpakbn/*. The Workspace shows it as Not adopted until it moves over."
+      },
+      {
+        "title": "Sign-in goes through the Workspace",
+        "level": "info",
+        "text": "src/proxy.ts requires a Workspace session for every page and API route except /auth/*, /api/health and the PWA files. WDS_AUTH_* not set: development is open, production answers 503. The e2e only covers the signed-out behaviour; the timer e2e (e2e/timer.spec.ts) is skipped in playwright.config.ts because a test server cannot get a Workspace session."
       }
-    ]
+    ],
+    "envNotes": {
+      "WDS_AUTH_CLIENT_ID": "Clovork OAuth client at the Workspace (public). Set together with WDS_AUTH_APP_URL, WDS_AUTH_HUB_URL and WDS_AUTH_ISSUER_URL.",
+      "WDS_AUTH_CLIENT_SECRET": "Server-only secret of the OAuth client. Never commit it and never prefix it with NEXT_PUBLIC_.",
+      "WDS_AUTH_ALLOWED_USER_IDS": "Optional comma-separated user ids that may use the app. Not set = any Workspace account."
+    }
   }
 }
