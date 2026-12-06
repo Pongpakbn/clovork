@@ -10,6 +10,8 @@ import Image from "next/image"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
+import { PLAYER_SKINS } from "@/lib/store/types"
+import { SKIN_LABELS } from "@/components/timer/player-skins"
 import type { TimerPosition } from "@/lib/store/types"
 import { Play, Upload, FlipHorizontal } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
@@ -279,10 +281,37 @@ function TimerPlacementSection() {
   )
 }
 
+function PlayerStyleSection() {
+  const { playerSkin, setPlayerSkin, playerLyrics, setPlayerLyrics } = useSettings()
+  return (
+    <SettingsGroup title="YouTube Player Style">
+      <div className="grid grid-cols-2 gap-2">
+        {PLAYER_SKINS.map(id => (
+          <button
+            key={id}
+            onClick={() => setPlayerSkin(id)}
+            className={cn(
+              "p-2.5 rounded-xl border transition-all text-xs",
+              playerSkin === id ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
+            )}
+          >
+            {SKIN_LABELS[id]}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
+        Show lyrics (matched from the video title, may be wrong)
+        <input type="checkbox" checked={playerLyrics} onChange={e => setPlayerLyrics(e.target.checked)} />
+      </label>
+    </SettingsGroup>
+  )
+}
+
 export function AppearanceSection() {
   return (
     <div className="space-y-8 pb-8">
       <DisplayStyleSection />
+      <PlayerStyleSection />
       <TimerPlacementSection />
       <AlarmSoundSection />
       <TimerThemeSection />

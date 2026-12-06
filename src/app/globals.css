@@ -123,3 +123,8 @@ body {
 }
 
 
+
+/* Now-playing skins: reels and records turn while the track plays. */
+@keyframes clovork-spin {
+  to { transform: rotate(360deg); }
+}

@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, Reorder, useDragControls, useMotionValue } from "framer-motion"
-import { ChevronDown, GripVertical, Music, Pause, Play, Plus, SkipBack, SkipForward, X } from "lucide-react"
+import { ChevronDown, GripVertical, Mic2, Music, Palette, Pause, Play, Plus, SkipBack, SkipForward, X } from "lucide-react"
 import Image from "next/image"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
@@ -24,6 +24,8 @@ import { splitClock } from "@/lib/utils"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
+import { LyricsPanel, SKIN_LABELS, SkinArt } from "@/components/timer/player-skins"
+import { PLAYER_SKINS } from "@/lib/store/types"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
 
@@ -298,6 +300,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // can never start anything.
   const broken = !!info && !info.title && !info.videoId
   const duration = info?.duration ?? 0
+  const skin = s.playerSkin ?? "classic"
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
 
   // ── Drag-to-move ────────────────────────────────────────────────────────
@@ -490,6 +493,31 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
               variant="ghost"
               size="icon"
               className="h-7 w-7 shrink-0"
+              aria-label={`Style: ${SKIN_LABELS[skin]} (click to change)`}
+              title={`Style: ${SKIN_LABELS[skin]}`}
+              onClick={() => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])}
+              onPointerDown={e => e.stopPropagation()}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <Palette className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`h-7 w-7 shrink-0 ${s.playerLyrics ? "text-foreground" : "text-muted-foreground"}`}
+              aria-pressed={!!s.playerLyrics}
+              aria-label={s.playerLyrics ? "Hide lyrics" : "Show lyrics"}
+              title="Lyrics (best effort, matched from the video title)"
+              onClick={() => s.setPlayerLyrics(!s.playerLyrics)}
+              onPointerDown={e => e.stopPropagation()}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <Mic2 className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0"
               aria-expanded={queueOpen}
               aria-label={queueOpen ? "Hide queue" : "Show queue"}
               onClick={() => setQueueOpen(o => !o)}
@@ -506,7 +534,17 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
           {/* The real player (YouTube's policy asks for at least 200×200 and
               an unobstructed view). The permanent host div is pinned over this
               slot — see the effect above. */}
+          {skin !== "classic" && (
+            <SkinArt
+              skin={skin}
+              title={info?.title ?? ""}
+              cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
+              playing={!!info?.playing}
+              progress={duration > 0 ? Math.min(1, position / duration) : 0}
+            />
+          )}
           <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />
+          {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
           <div className="space-y-1.5 px-3 pb-3">
             <div

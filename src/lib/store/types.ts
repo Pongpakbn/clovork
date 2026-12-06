@@ -15,6 +15,9 @@ const ALARM_IDS = ALARM_SOUNDS.map((a) => a.id) as [AlarmType, ...AlarmType[]]
 export const TIMER_POSITIONS = ["center", "top-left", "top-right", "bottom-left"] as const
 export type TimerPosition = (typeof TIMER_POSITIONS)[number]
 
+export const PLAYER_SKINS = ["classic", "cassette", "vinyl", "spotify"] as const
+export type PlayerSkin = (typeof PLAYER_SKINS)[number]
+
 const volume = (fallback: number) => z.number().min(0).max(100).catch(fallback)
 
 export const settingsSchema = z.object({
@@ -56,6 +59,8 @@ export const settingsSchema = z.object({
   notifyIdleReminder: z.boolean().catch(DEFAULT_SETTINGS.notifyIdleReminder),
   mascot: z.enum(MASCOT_IDS).catch(DEFAULT_SETTINGS.mascot),
   autoBreathingAfterBreak: z.boolean().catch(DEFAULT_SETTINGS.autoBreathingAfterBreak),
+  playerSkin: z.enum(PLAYER_SKINS).catch(DEFAULT_SETTINGS.playerSkin),
+  playerLyrics: z.boolean().catch(DEFAULT_SETTINGS.playerLyrics),
   timerPosition: z.enum(TIMER_POSITIONS).catch(DEFAULT_SETTINGS.timerPosition),
   timerOpacity: z.number().min(15).max(100).catch(DEFAULT_SETTINGS.timerOpacity),
 })

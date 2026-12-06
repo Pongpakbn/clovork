@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import type { AlarmType } from "@/lib/audio"
 import type { MascotType } from "@/lib/mascots"
 import type { TimerThemeType } from "@/lib/themes"
+import type { PlayerSkin } from "@/lib/store/types"
 import type { TimerPosition } from "@/lib/store/types"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
 import { isUnsupportedShareUrl, isValidHttpUrl } from "@/lib/media-url"
@@ -276,6 +277,8 @@ export function useSettings() {
     setMascot: (v: MascotType) => set("mascot", v),
     setAutoBreathingAfterBreak: (v: boolean) => set("autoBreathingAfterBreak", v),
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
+    setPlayerSkin: (v: PlayerSkin) => set("playerSkin", v),
+    setPlayerLyrics: (v: boolean) => set("playerLyrics", v),
     setTimerPosition: (v: TimerPosition) => set("timerPosition", v),
     setTimerOpacity: (v: number) => set("timerOpacity", v),
     setMasterVolume: (v: number) => set("masterVolume", v),
