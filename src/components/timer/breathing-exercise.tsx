@@ -6,6 +6,7 @@ import { Play, Pause, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 import { playAlarm, playBreathCue } from "@/lib/audio"
 import { cn } from "@/lib/utils"
+import { BreathingCat } from "@/components/timer/breathing-cat"
 
 type BreathPhase = "inhale" | "hold" | "exhale" | "idle"
 
@@ -60,6 +61,8 @@ export function BreathingExercise({
   const runPhaseRef = useRef<((phaseIndex: number, cycleNum: number, startSeconds?: number) => void) | undefined>(undefined)
 
   const currentPhaseDef = PHASES.find(p => p.phase === phase)
+  // 0 = exhaled, 1 = fully inhaled: the circle's old size, normalised.
+  const breath = scale > 0 ? (scale - CIRCLE_MIN) / (CIRCLE_MAX - CIRCLE_MIN) : 0
 
   // Keep refs in sync with props
   useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
@@ -203,43 +206,27 @@ export function BreathingExercise({
         {isPaused ? "Paused" : phase === "idle" ? "Ready" : currentPhaseDef?.label}
       </p>
 
-      {/* Animated circle */}
-      <div className="relative flex items-center justify-center w-52 h-52">
-        {/* Outer ring glow */}
+      {/* The cat breathes with the exercise: its body follows the same 0..1 curve the circle used. */}
+      <div className="relative flex w-64 flex-col items-center justify-center">
         {phase !== "idle" && (
           <div
-            className="absolute rounded-full transition-all duration-1000 ease-in-out"
+            className="absolute top-1/2 left-1/2 h-60 w-60 -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-1000"
             style={{
-              width: scale + 20,
-              height: scale + 20,
-              background: `radial-gradient(circle, ${currentPhaseDef?.color}22, transparent)`,
-              opacity: isPaused ? 0.3 : 0.5,
+              background: `radial-gradient(circle, ${currentPhaseDef?.color}26, transparent 70%)`,
+              opacity: isPaused ? 0.3 : 0.4 + 0.6 * breath,
             }}
           />
         )}
-        {/* Main circle */}
-        <div
-          className="rounded-full flex items-center justify-center transition-all duration-1000 ease-in-out"
-          style={{
-            width: scale || CIRCLE_MIN,
-            height: scale || CIRCLE_MIN,
-            background: phase === "idle"
-              ? "var(--muted)"
-              : `radial-gradient(circle, ${currentPhaseDef?.color}33, ${currentPhaseDef?.color}11)`,
-            border: `3px solid ${phase === "idle" ? "var(--border)" : currentPhaseDef?.color}`,
-            minWidth: CIRCLE_MIN,
-            minHeight: CIRCLE_MIN,
-          }}
+        <BreathingCat
+          breath={breath}
+          className="relative h-56 w-56 text-foreground"
+        />
+        <span
+          className="relative -mt-2 h-8 text-2xl font-light tabular-nums"
+          style={{ color: currentPhaseDef?.color }}
         >
-          {phase !== "idle" && (
-            <span
-              className="text-2xl font-light tabular-nums"
-              style={{ color: currentPhaseDef?.color }}
-            >
-              {secondsLeft}
-            </span>
-          )}
-        </div>
+          {phase !== "idle" ? secondsLeft : ""}
+        </span>
       </div>
 
       {/* Cycle counter */}

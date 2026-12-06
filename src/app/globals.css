@@ -137,3 +137,46 @@ body {
     animation-iteration-count: infinite !important;
   }
 }
+
+/* Breathing cat: every part is a function of --breath (0 exhaled .. 1 inhaled), set by
+   BreathingCat. The exercise is the point of the screen, so the slow, small movement keeps
+   running under "reduce motion" too (the global rule above would flatten it to jumps). */
+.clovork-breathing-cat .cat-air { opacity: 0; }
+
+  .clovork-breathing-cat .cat-motion {
+    transition: transform 1s linear, opacity 1s linear;
+  }
+  .clovork-breathing-cat .cat-torso {
+    transform-origin: 50px 95px;
+    transform: scale(calc(1 + var(--breath, 0) * .05), calc(1 + var(--breath, 0) * .105));
+  }
+  .clovork-breathing-cat .cat-chest {
+    transform-origin: 88px 93px;
+    transform: scaleY(calc(1 + var(--breath, 0) * .1));
+  }
+  .clovork-breathing-cat .cat-head {
+    transform: translateY(calc(var(--breath, 0) * -3px));
+  }
+  .clovork-breathing-cat .cat-ruff {
+    transform: translateY(calc(var(--breath, 0) * -.45px));
+  }
+  .clovork-breathing-cat .cat-tail-tip {
+    transform-origin: 38px 94px;
+    transform: rotate(calc(var(--breath, 0) * -2deg));
+  }
+  .clovork-breathing-cat .cat-tag {
+    transform-origin: 70.7px 74px;
+    transform: rotate(calc(var(--breath, 0) * -6deg));
+  }
+  .clovork-breathing-cat .cat-whiskers {
+    transform: translateY(calc(var(--breath, 0) * -.45px));
+  }
+  .clovork-breathing-cat .cat-air {
+    opacity: calc(var(--breath, 0) * .23);
+    transform: translateY(calc(var(--breath, 0) * -3.7px));
+  }
+@media (prefers-reduced-motion: reduce) {
+  .clovork-breathing-cat .cat-motion {
+    transition-duration: 1s !important;
+  }
+}
