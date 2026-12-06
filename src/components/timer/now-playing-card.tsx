@@ -440,6 +440,88 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     toast.success("Added to queue")
   }
 
+  // Cassette, vinyl and cover are free-standing objects, not a card: no frame,
+  // controls and toolbar appear on hover.
+  const frameless = skin === "cassette" || skin === "vinyl" || skin === "spotify"
+
+  const controlsEl = (
+    <div
+className={frameless
+  ? "absolute inset-x-2 bottom-2 space-y-1.5 rounded-xl bg-black/60 px-3 py-2 text-white opacity-0 backdrop-blur-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+  : `space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
+    >
+      <div
+        onPointerDownCapture={e => {
+          pointersRef.current.add(e.pointerId)
+          holdingRef.current = true
+        }}
+        onPointerUpCapture={e => {
+          pointersRef.current.delete(e.pointerId)
+          if (pointersRef.current.size === 0) holdingRef.current = false
+        }}
+        onPointerCancelCapture={e => {
+          pointersRef.current.delete(e.pointerId)
+          if (pointersRef.current.size === 0) holdingRef.current = false
+        }}
+        onLostPointerCapture={e => {
+          pointersRef.current.delete(e.pointerId)
+          if (pointersRef.current.size === 0) holdingRef.current = false
+        }}
+      >
+        <Slider
+          value={[Math.min(position, Math.max(1, Math.floor(duration)))]}
+          max={Math.max(1, Math.floor(duration))}
+          step={1}
+          disabled={loading || broken || duration <= 0}
+          onValueChange={v => {
+            scrubAtRef.current = Date.now()
+            setScrub(v[0])
+          }}
+          onValueCommit={v => {
+            seekYouTubeTo(v[0])
+            scrubAtRef.current = 0
+            setScrub(null)
+            seekAtRef.current = Date.now()
+            setSeekHold(v[0])
+          }}
+          aria-label="Seek"
+        />
+      </div>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          disabled={loading || broken}
+          onClick={handlePrevious}
+          aria-label="Previous track"
+        >
+          <SkipBack className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          disabled={loading || broken}
+          onClick={() => toggleYouTubePlayback()}
+          aria-label={info?.playing ? "Pause" : "Play"}
+        >
+          {info?.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          disabled={loading || broken}
+          onClick={handleNext}
+          aria-label="Next track"
+        >
+          <SkipForward className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  )
+
   return (
     <>
       {visible && (skin === "island" || !!s.playerLyricsBar) && (
@@ -484,9 +566,9 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
             s.setNowPlayingPos(Math.round(x.get()), Math.round(y.get()))
           }}
           whileDrag={{ cursor: "grabbing" }}
-          className={`fixed z-30 rounded-2xl border border-border bg-background/70 backdrop-blur-2xl shadow-2xl overflow-hidden ${
-            wide ? `top-8 left-8 ${skin === "cassette" || skin === "vinyl" ? "w-80" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"
-          }`}
+          className={`group fixed z-30 ${
+            frameless ? "" : "overflow-hidden rounded-2xl border border-border bg-background/70 shadow-2xl backdrop-blur-2xl"
+          } ${wide ? `left-8 ${frameless ? "top-24 w-[26rem]" : "top-8 w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"}`}
         >
           <div
             onPointerDown={e => wide && dragControls.start(e)}
@@ -498,6 +580,10 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
             title={wide ? "Drag to move · double-click to reset" : undefined}
             className={`flex select-none items-center gap-2.5 p-3 pb-2 ${
               wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
+            } ${
+              frameless
+                ? "absolute inset-x-0 -top-14 z-10 rounded-xl border border-border bg-background/85 pb-3 opacity-0 backdrop-blur-xl transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+                : ""
             }`}
           >
             <div className="min-w-0 flex-1">
@@ -571,91 +657,36 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
           {/* The real player (YouTube's policy asks for at least 200×200 and
               an unobstructed view). The permanent host div is pinned over this
               slot — see the effect above. */}
-          {skin !== "classic" && skin !== "island" && (
-            <SkinArt
-              skin={skin}
-              title={info?.title ?? ""}
-              cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
-              playing={!!info?.playing}
-              progress={duration > 0 ? Math.min(1, position / duration) : 0}
-              duration={duration}
-              position={position}
-            />
+          {frameless && (
+            <div
+              className={`relative ${wide ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
+              onPointerDown={e => wide && dragControls.start(e)}
+              onDoubleClick={() => {
+                x.set(0)
+                y.set(0)
+                s.setNowPlayingPos(0, 0)
+              }}
+              title={wide ? "Drag to move · double-click to reset" : undefined}
+            >
+              <SkinArt
+                skin={skin}
+                title={info?.title ?? ""}
+                cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
+                playing={!!info?.playing}
+                progress={duration > 0 ? Math.min(1, position / duration) : 0}
+                duration={duration}
+                position={position}
+              />
+              {/* stop drag starts from the controls so the seek bar and buttons stay controls */}
+              <div onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+                {controlsEl}
+              </div>
+            </div>
           )}
           {!hideVideo && <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />}
           {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
-          <div className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}>
-            <div
-              onPointerDownCapture={e => {
-                pointersRef.current.add(e.pointerId)
-                holdingRef.current = true
-              }}
-              onPointerUpCapture={e => {
-                pointersRef.current.delete(e.pointerId)
-                if (pointersRef.current.size === 0) holdingRef.current = false
-              }}
-              onPointerCancelCapture={e => {
-                pointersRef.current.delete(e.pointerId)
-                if (pointersRef.current.size === 0) holdingRef.current = false
-              }}
-              onLostPointerCapture={e => {
-                pointersRef.current.delete(e.pointerId)
-                if (pointersRef.current.size === 0) holdingRef.current = false
-              }}
-            >
-              <Slider
-                value={[Math.min(position, Math.max(1, Math.floor(duration)))]}
-                max={Math.max(1, Math.floor(duration))}
-                step={1}
-                disabled={loading || broken || duration <= 0}
-                onValueChange={v => {
-                  scrubAtRef.current = Date.now()
-                  setScrub(v[0])
-                }}
-                onValueCommit={v => {
-                  seekYouTubeTo(v[0])
-                  scrubAtRef.current = 0
-                  setScrub(null)
-                  seekAtRef.current = Date.now()
-                  setSeekHold(v[0])
-                }}
-                aria-label="Seek"
-              />
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                disabled={loading || broken}
-                onClick={handlePrevious}
-                aria-label="Previous track"
-              >
-                <SkipBack className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                disabled={loading || broken}
-                onClick={() => toggleYouTubePlayback()}
-                aria-label={info?.playing ? "Pause" : "Play"}
-              >
-                {info?.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                disabled={loading || broken}
-                onClick={handleNext}
-                aria-label="Next track"
-              >
-                <SkipForward className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+          {!frameless && controlsEl}
 
           <AnimatePresence initial={false}>
             {queueOpen && (
@@ -664,7 +695,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
-                className="overflow-hidden border-t border-border/50"
+                className={frameless ? "mt-2 overflow-hidden rounded-2xl border border-border bg-background/85 backdrop-blur-xl" : "overflow-hidden border-t border-border/50"}
                 // The card may sit near the screen's bottom edge — once the
                 // panel has expanded, nudge the whole card back in bounds.
                 onAnimationComplete={commitPos}

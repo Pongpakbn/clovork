@@ -55,7 +55,7 @@ export function CassetteArt({ title, playing, progress }: ArtProps) {
   const left = 27 - 11 * progress
   const right = 16 + 11 * progress
   return (
-    <div className="relative mx-3 mb-2 aspect-320/204 select-none" role="img" aria-label="Cassette tape">
+    <div className="relative aspect-320/204 select-none" role="img" aria-label="Cassette tape">
       <svg viewBox="0 0 320 204" className="absolute inset-0 h-full w-full drop-shadow-lg">
         <defs>
           <linearGradient id="cs-body" x1="0" y1="0" x2="0" y2="1">
@@ -109,7 +109,7 @@ export function VinylArt({ cover, playing, progress }: ArtProps) {
   // Rest position is off the record; playing, the arm drifts inward with progress.
   const armAngle = playing ? 2 + 10 * progress : -33
   return (
-    <div className="relative mx-3 mb-2 aspect-320/230 select-none" role="img" aria-label="Vinyl record on a turntable">
+    <div className="relative aspect-320/230 select-none" role="img" aria-label="Vinyl record on a turntable">
       <svg viewBox="0 0 320 230" className="absolute inset-0 h-full w-full drop-shadow-lg">
         <defs>
           <linearGradient id="vn-wood" x1="0" y1="0" x2="1" y2="1">
@@ -174,8 +174,8 @@ export function VinylArt({ cover, playing, progress }: ArtProps) {
 
 export function CoverArt({ cover, title, playing }: ArtProps) {
   return (
-    <div className="mx-3 mb-2 flex flex-col items-center gap-2 select-none">
-      <div className={`relative aspect-square w-40 overflow-hidden rounded-xl bg-muted shadow-xl transition-transform duration-500 ${playing ? "scale-100" : "scale-95"}`}>
+    <div className="flex flex-col items-center gap-3 select-none">
+      <div className={`relative aspect-square w-64 overflow-hidden rounded-xl bg-muted shadow-xl transition-transform duration-500 ${playing ? "scale-100" : "scale-95"}`}>
         {cover ? (
           <Image src={cover} alt="" fill sizes="160px" unoptimized className="object-cover" />
         ) : (
@@ -184,7 +184,7 @@ export function CoverArt({ cover, title, playing }: ArtProps) {
           </div>
         )}
       </div>
-      <p className="line-clamp-2 w-full text-center text-sm leading-snug font-semibold">{title}</p>
+      <p className="line-clamp-2 w-full text-center text-base leading-snug font-semibold text-white drop-shadow-md">{title}</p>
     </div>
   )
 }
