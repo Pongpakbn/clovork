@@ -27,7 +27,6 @@ vi.mock("sonner", () => ({
 
 import { NowPlayingCard } from "@/components/timer/now-playing-card"
 import { KEYS } from "@/lib/store/storage"
-import { toast } from "sonner"
 import {
   getYouTubePlayerInfo,
   playYouTubeUrl,
@@ -89,7 +88,7 @@ describe("NowPlayingCard", () => {
 
   it("shows a loading skeleton before the player reports state", async () => {
     renderCard()
-    expect(await screen.findByText("Loading…")).toBeDefined()
+    expect((await screen.findAllByText("Loading…")).length).toBeGreaterThan(0)
     expect((screen.getByLabelText("Play") as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByLabelText("Next track") as HTMLButtonElement).disabled).toBe(true)
   })
@@ -97,7 +96,7 @@ describe("NowPlayingCard", () => {
   it("renders title, clock times and playlist controls from player info", async () => {
     vi.mocked(getYouTubePlayerInfo).mockReturnValue({ ...INFO, isPlaylist: true })
     renderCard()
-    expect(await screen.findByText("Test Track")).toBeDefined()
+    expect((await screen.findAllByText("Test Track")).length).toBeGreaterThan(0)
     expect(screen.getByText("00:42 / 03:32")).toBeDefined()
     expect(screen.getByLabelText("Pause")).toBeDefined()
     expect(screen.getByLabelText("Next track")).toBeDefined()
@@ -224,7 +223,7 @@ describe("NowPlayingCard", () => {
   it("a player with nothing loaded shows the error line and disables controls", async () => {
     vi.mocked(getYouTubePlayerInfo).mockReturnValue({ ...INFO, playing: false, title: "", videoId: null })
     renderCard()
-    expect(await screen.findByText("Can't play this link")).toBeDefined()
+    expect((await screen.findAllByText("Can't play this link")).length).toBeGreaterThan(0)
     expect((screen.getByLabelText("Play") as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByLabelText("Next track") as HTMLButtonElement).disabled).toBe(true)
   })
@@ -272,95 +271,5 @@ describe("NowPlayingCard", () => {
   })
 })
 
-describe("NowPlayingCard queue panel", () => {
-  beforeEach(() => {
-    localStorage.clear()
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL],
-      }),
-    )
-    vi.mocked(getYouTubePlayerInfo).mockReset()
-    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
-    vi.mocked(youTubeLoadedRefKey).mockReset()
-    vi.mocked(youTubeLoadedRefKey).mockReturnValue(null)
-    vi.mocked(playYouTubeUrl).mockClear()
-    vi.mocked(toast.success as ReturnType<typeof vi.fn>).mockClear()
-    vi.mocked(toast.error as ReturnType<typeof vi.fn>).mockClear()
-    // oEmbed metadata for queue rows
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ title: "Queue Video", thumbnail_url: "https://i.ytimg.com/vi/x/mqdefault.jpg" }),
-        }),
-      ),
-    )
-  })
-  afterEach(() => {
-    cleanup()
-    vi.unstubAllGlobals()
-  })
-
-  async function openPanel() {
-    renderCard()
-    fireEvent.click(await screen.findByLabelText("Show queue"))
-    return screen.findByLabelText("Queue link")
-  }
-
-  it("the chevron expands the panel and rows show the oEmbed title", async () => {
-    await openPanel()
-    expect(await screen.findByText("Queue Video")).toBeDefined()
-    expect(screen.getByLabelText("Hide queue")).toBeDefined()
-  })
-
-  it("submitting a link adds it to the stored queue", async () => {
-    const input = await openPanel()
-    fireEvent.change(input!, { target: { value: Q2_URL } })
-    fireEvent.submit(input!.closest("form")!)
-    expect(JSON.parse(localStorage.getItem(KEYS.settings)!).youtubeQueue).toEqual([Q1_URL, Q2_URL])
-    expect(toast.success).toHaveBeenCalledWith("Added to queue")
-  })
-
-  it("rejects a duplicate of the main link and of a queued entry", async () => {
-    const input = await openPanel()
-    // Same video as the main link, different spelling
-    fireEvent.change(input!, { target: { value: "https://youtu.be/dQw4w9WgXcQ" } })
-    fireEvent.submit(input!.closest("form")!)
-    expect(toast.error).toHaveBeenCalledWith("That's already the main link")
-    // Exact duplicate of a queued entry
-    fireEvent.change(input!, { target: { value: Q1_URL } })
-    fireEvent.submit(input!.closest("form")!)
-    expect(toast.error).toHaveBeenCalledWith("That link is already in the queue")
-    expect(JSON.parse(localStorage.getItem(KEYS.settings)!).youtubeQueue).toEqual([Q1_URL])
-  })
-
-  it("a row's remove button drops it from the queue", async () => {
-    await openPanel()
-    fireEvent.click(await screen.findByLabelText(/^Remove /))
-    expect(JSON.parse(localStorage.getItem(KEYS.settings)!).youtubeQueue).toEqual([])
-  })
-
-  it("clicking a row plays that link", async () => {
-    await openPanel()
-    fireEvent.click(await screen.findByTitle("Queue Video"))
-    expect(playYouTubeUrl).toHaveBeenCalledWith(Q1_URL)
-  })
-
-  it("each queue row gets a drag-to-reorder handle", async () => {
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL, Q2_URL],
-      }),
-    )
-    await openPanel()
-    expect(screen.getAllByLabelText(/^Reorder /)).toHaveLength(2)
-  })
-})
+// The queue panel (Show queue, add link, reorder) was removed with the Cover redesign; the queue
+// itself still drives Next, which the "next ..." tests above cover.
