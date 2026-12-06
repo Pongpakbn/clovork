@@ -504,29 +504,12 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   const controlsEl = (
     <div
-className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
+className={`${cover ? "space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin === "island" ? "hidden" : ""}`}
     >
       {cover && (
-        <div
-          className={`flex items-center gap-3 pb-1 ${wide ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
-          onPointerDown={e => wide && dragControls.start(e)}
-          onDoubleClick={() => {
-            x.set(0)
-            y.set(0)
-            s.setNowPlayingPos(0, 0)
-          }}
-          title={wide ? "Drag to move · double-click to reset" : undefined}
-        >
-          {info?.videoId ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={youTubeThumbnailUrl(info.videoId)} alt="" className="h-14 w-14 shrink-0 rounded-md object-cover shadow-lg" draggable={false} />
-          ) : (
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-muted/50"><Music className="h-5 w-5 text-muted-foreground" /></div>
-          )}
-          <p className={`line-clamp-2 min-w-0 text-sm font-semibold leading-tight ${broken ? "text-destructive" : ""}`} title={info?.title || undefined}>
-            {broken ? "Can't play this link" : info?.title || "Loading…"}
-          </p>
-        </div>
+        <p className={`line-clamp-2 pb-1 text-lg font-bold leading-snug ${broken ? "text-destructive" : ""}`} title={info?.title || undefined}>
+          {broken ? "Can't play this link" : info?.title || "Loading…"}
+        </p>
       )}
       <div
         onPointerDownCapture={e => {
@@ -571,8 +554,7 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
           <span>{duration > 0 ? clock(duration) : "—"}</span>
         </div>
       )}
-      <div className={`flex items-center gap-1 ${cover ? "gap-3" : ""}`}>
-        {cover && <div className="flex-1" />}
+      <div className={`flex items-center ${cover ? "justify-center gap-8 pt-1" : "gap-1"}`}>
         <Button
           variant="ghost"
           size="icon"
@@ -586,7 +568,7 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
         <Button
           variant={cover ? "default" : "ghost"}
           size="icon"
-          className={cover ? "h-10 w-10 rounded-full" : "h-8 w-8"}
+          className={cover ? "h-14 w-14 rounded-full [&_svg]:size-6" : "h-8 w-8"}
           disabled={loading || broken}
           onClick={() => toggleYouTubePlayback()}
           aria-label={info?.playing ? "Pause" : "Play"}
@@ -603,7 +585,6 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
         >
           <SkipForward className="h-4 w-4" />
         </Button>
-        {cover && <div className="flex flex-1 justify-end">{toolbarEl}</div>}
       </div>
     </div>
   )
@@ -664,13 +645,14 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
               s.setNowPlayingPos(0, 0)
             }}
             title={wide ? "Drag to move · double-click to reset" : undefined}
-            className={`${cover ? "hidden" : "flex"} select-none items-center gap-2.5 p-3 pb-2 ${
+            className={`flex select-none items-center gap-2.5 p-3 pb-2 ${
               wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
             } ${
               ""
             }`}
           >
-            <div className="min-w-0 flex-1">
+            {cover && <span className="flex-1 text-xs font-medium text-muted-foreground">Now playing</span>}
+            <div className={`min-w-0 flex-1 ${cover ? "hidden" : ""}`}>
               <p
                 className={`truncate text-xs font-medium ${broken ? "text-destructive" : ""}`}
                 title={info?.title || undefined}
@@ -687,7 +669,7 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
           {/* The real player (YouTube's policy asks for at least 200×200 and
               an unobstructed view). The permanent host div is pinned over this
               slot — see the effect above. */}
-          {!hideVideo && <div ref={slotRef} className={cover ? "mb-3 h-45 bg-black" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"} aria-hidden />}
+          {!hideVideo && <div ref={slotRef} className={cover ? "mx-4 mb-4 h-[10.125rem] rounded-xl bg-black shadow-xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"} aria-hidden />}
           {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
           {controlsEl}
