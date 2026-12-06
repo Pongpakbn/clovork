@@ -690,7 +690,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           {!hideVideo && (
             <div
               ref={slotRef}
-              className={cover ? "absolute inset-0 rounded-2xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"}
+              className={cover ? "pointer-events-none absolute inset-0 rounded-2xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"}
               aria-hidden
             />
           )}
