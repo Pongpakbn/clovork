@@ -58,7 +58,7 @@ export function SoundMixer({ muted }: SoundMixerProps) {
   const anyEnabled = SOUNDS.some(key => isEnabled(key))
 
   return (
-    <div className="bg-card border rounded-xl p-4 shadow-sm space-y-3">
+    <div className="bg-card/35 border border-white/10 rounded-xl p-4 shadow-sm space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Ambient Sounds</h3>
         {muted && <Badge variant="secondary">Muted</Badge>}

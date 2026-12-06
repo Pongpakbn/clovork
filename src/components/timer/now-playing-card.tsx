@@ -568,7 +568,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           }}
           whileDrag={{ cursor: "grabbing" }}
           className={`group fixed overflow-hidden rounded-2xl shadow-2xl ${
-            cover ? `z-[45] flex flex-col text-white ${collapsed ? "bg-black/80 backdrop-blur-xl" : ""}` : "z-30 border border-border bg-background/70 backdrop-blur-2xl"
+            cover ? `z-[45] flex flex-col text-white ${collapsed ? "bg-black/35 backdrop-blur-2xl" : ""}` : "z-30 border border-border bg-background/35 backdrop-blur-2xl"
           } ${wide ? `left-8 top-8 ${cover ? "" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"}`}
         >
           {collapsed ? (

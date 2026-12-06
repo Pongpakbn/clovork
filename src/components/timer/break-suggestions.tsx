@@ -90,7 +90,7 @@ export const BreakSuggestions = memo(function BreakSuggestions({ mode }: BreakSu
           transition={{ duration: 0.3, ease: "easeOut" }}
           className="w-72"
         >
-          <div className="rounded-2xl border backdrop-blur-2xl bg-background/70 border-border shadow-2xl overflow-hidden">
+          <div className="rounded-2xl border backdrop-blur-2xl bg-background/35 border-border shadow-2xl overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-1">
               <div className="flex items-center gap-2">
