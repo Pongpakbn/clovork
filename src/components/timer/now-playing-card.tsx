@@ -361,8 +361,10 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
         // fill it (like a phone's looping canvas) and clipped to the card's rounded rect.
         let css: string
         if (cover) {
-          const w = Math.max(r.width, (r.height * 16) / 9)
-          const h = Math.max(r.height, (r.width * 9) / 16)
+          // Overscan so YouTube's own chrome (title strip, logo, end-of-video suggestions)
+          // lands outside the clip and only the picture shows.
+          const w = Math.max(r.width, (r.height * 16) / 9) * 1.35
+          const h = Math.max(r.height, (r.width * 9) / 16) * 1.35
           const ox = (w - r.width) / 2
           const oy = (h - r.height) / 2
           css = `position:fixed;z-index:40;display:block;left:${r.left - ox}px;top:${r.top - oy}px;width:${w}px;height:${h}px;clip-path:inset(${oy}px ${ox}px ${oy}px ${ox}px round 16px);`
