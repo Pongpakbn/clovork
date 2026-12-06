@@ -24,7 +24,7 @@ import { splitClock } from "@/lib/utils"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { LyricsPanel, SKIN_LABELS, SkinArt } from "@/components/timer/player-skins"
+import { LyricsPanel, LyricsStrip, SKIN_LABELS, SkinArt } from "@/components/timer/player-skins"
 import { PLAYER_SKINS } from "@/lib/store/types"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
@@ -439,6 +439,17 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   }
 
   return (
+    <>
+      {visible && skin === "island" && (
+        <LyricsStrip
+          title={info?.title ?? ""}
+          cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
+          playing={!!info?.playing}
+          progress={0}
+          duration={duration}
+          position={position}
+        />
+      )}
     <AnimatePresence>
       {visible && (
         <motion.div
@@ -463,7 +474,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
           }}
           whileDrag={{ cursor: "grabbing" }}
           className={`fixed z-30 rounded-2xl border border-border bg-background/70 backdrop-blur-2xl shadow-2xl overflow-hidden ${
-            wide ? "top-8 left-8 w-64" : "inset-x-3 bottom-3 mx-auto max-w-sm"
+            wide ? `top-8 left-8 ${skin === "island" ? "w-96" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"
           }`}
         >
           <div
@@ -541,10 +552,12 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
               cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
               playing={!!info?.playing}
               progress={duration > 0 ? Math.min(1, position / duration) : 0}
+              duration={duration}
+              position={position}
             />
           )}
           <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />
-          {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
+          {s.playerLyrics && skin !== "island" && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
           <div className="space-y-1.5 px-3 pb-3">
             <div
@@ -683,5 +696,6 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
         </motion.div>
       )}
     </AnimatePresence>
+    </>
   )
 })

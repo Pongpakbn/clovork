@@ -15,7 +15,7 @@ const ALARM_IDS = ALARM_SOUNDS.map((a) => a.id) as [AlarmType, ...AlarmType[]]
 export const TIMER_POSITIONS = ["center", "top-left", "top-right", "bottom-left"] as const
 export type TimerPosition = (typeof TIMER_POSITIONS)[number]
 
-export const PLAYER_SKINS = ["classic", "cassette", "vinyl", "spotify"] as const
+export const PLAYER_SKINS = ["classic", "cassette", "vinyl", "spotify", "island"] as const
 export type PlayerSkin = (typeof PLAYER_SKINS)[number]
 
 const volume = (fallback: number) => z.number().min(0).max(100).catch(fallback)

@@ -128,3 +128,8 @@ body {
 @keyframes clovork-spin {
   to { transform: rotate(360deg); }
 }
+
+@keyframes clovork-eq {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
