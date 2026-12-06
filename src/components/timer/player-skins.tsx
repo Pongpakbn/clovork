@@ -156,13 +156,8 @@ function useLyricWindow(title: string, duration: number, position: number, enabl
 // Big white synced lyric lines laid over the video, like a phone's lyrics-on-canvas view.
 export function CoverLyrics({ title, duration, position }: { title: string; duration: number; position: number }) {
   const { state, index } = useLyricWindow(title, duration, position, true)
-  if (state.status !== "synced") {
-    return (
-      <p className="text-sm font-medium text-white/70">
-        {state.status === "loading" ? "Looking for lyrics…" : "No synced lyrics for this track."}
-      </p>
-    )
-  }
+  // Only tracks that actually have synced lyrics get an overlay; otherwise stay clean.
+  if (state.status !== "synced") return null
   const cur = index >= 0 ? state.lines[index]?.text : ""
   const next = state.lines[index + 1]?.text
   return (

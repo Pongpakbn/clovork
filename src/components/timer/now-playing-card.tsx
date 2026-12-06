@@ -483,7 +483,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
                 {s.playerShowVideo ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </Button>
             )}
-            <Button
+            {!cover && (<Button
               variant="ghost"
               size="icon"
               className={`h-7 w-7 shrink-0 ${s.playerLyrics ? "text-foreground" : "text-muted-foreground"}`}
@@ -495,7 +495,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
               onDoubleClick={e => e.stopPropagation()}
             >
               <Mic2 className="h-4 w-4" />
-            </Button>
+            </Button>)}
             <Button
               variant="ghost"
               size="icon"
@@ -697,7 +697,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           {cover && <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/0 to-black/90" aria-hidden />}
           {cover ? (
             <div className="relative flex min-h-48 flex-1 items-end px-4 pb-3">
-              {s.playerLyrics && <CoverLyrics title={info?.title ?? ""} duration={duration} position={position} />}
+              <CoverLyrics title={info?.title ?? ""} duration={duration} position={position} />
             </div>
           ) : (
             s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />
