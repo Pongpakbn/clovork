@@ -676,6 +676,12 @@ className={frameless
                 progress={duration > 0 ? Math.min(1, position / duration) : 0}
                 duration={duration}
                 position={position}
+                controls={{
+                  onPrevious: handlePrevious,
+                  onNext: handleNext,
+                  onToggle: () => toggleYouTubePlayback(),
+                  onSeekBy: d => seekYouTubeTo(Math.max(0, Math.min(duration || Infinity, position + d))),
+                }}
               />
               {/* stop drag starts from the controls so the seek bar and buttons stay controls */}
               <div onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
