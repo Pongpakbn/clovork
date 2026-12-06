@@ -212,7 +212,7 @@ export function BreathingExercise({
         <BreathingCat
           breath={breath}
           phase={isPaused ? "idle" : phase}
-          className="relative h-80 w-80"
+          className="relative h-80 w-80 text-foreground"
         />
         </div>
         <span
