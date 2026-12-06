@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
-import { AnimatePresence, motion, useDragControls, useMotionValue } from "framer-motion"
+import { AnimatePresence, motion, useDragControls, useMotionValue, useTransform } from "framer-motion"
 import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward } from "lucide-react"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
@@ -166,9 +166,18 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // Folded Cover: one compact row, the video hidden (audio keeps playing).
   const collapsed = cover && !!s.playerCollapsed
   // Resizable Cover: drag the bottom-right corner; the height follows the width.
-  const [liveWidth, setLiveWidth] = useState<number | null>(null)
+  // The width is a motion value, so dragging it never re-renders the card (React state per
+  // pointermove made the resize stutter).
+  const widthMV = useMotionValue(s.playerWidth ?? 352)
+  const minHeightMV = useTransform(widthMV, w => `min(${Math.round((w * 34) / 22)}px, calc(100dvh - 4rem))`)
   const resizeRef = useRef<{ x: number; w: number } | null>(null)
-  const coverWidth = liveWidth ?? s.playerWidth ?? 352
+  // While the corner is dragged the live iframe is hidden (resizing a cross-origin player every
+  // frame is what stutters) and the thumbnail stands in; the video returns on release.
+  const [resizing, setResizing] = useState(false)
+  const resizingRef = useRef(false)
+  useEffect(() => {
+    if (!resizeRef.current) widthMV.set(s.playerWidth ?? 352)
+  }, [s.playerWidth, widthMV])
   const clampWidth = (w: number) => Math.round(Math.min(560, Math.max(256, w)))
   const hideVideo = skin === "island" || collapsed
   const cycleSkin = () => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])
@@ -239,6 +248,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
         } else {
           css = `position:fixed;z-index:40;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`
         }
+        if (resizingRef.current) css = `visibility:hidden;${css}`
         // Only touch the style when the slot actually moved — a write per
         // frame forces a style recalc for as long as the music plays.
         if (css !== last) {
@@ -513,7 +523,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           dragListener={false}
           dragControls={dragControls}
           dragMomentum={false}
-          style={wide ? (cover ? { x, y, width: coverWidth, ...(collapsed ? {} : { minHeight: `min(${Math.round((coverWidth * 34) / 22)}px, calc(100dvh - 4rem))` }) } : { x, y }) : undefined}
+          style={wide ? (cover ? (collapsed ? { x, y, width: widthMV } : { x, y, width: widthMV, minHeight: minHeightMV }) : { x, y }) : undefined}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
@@ -613,9 +623,14 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
             {!hideVideo && (
               <div
                 ref={slotRef}
-                className={cover ? "pointer-events-none absolute inset-0 rounded-2xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"}
+                className={cover ? "pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"}
                 aria-hidden
-              />
+              >
+                {resizing && info?.videoId && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={youTubeThumbnailUrl(info.videoId)} alt="" className="h-full w-full bg-black object-cover" draggable={false} />
+                )}
+              </div>
             )}
             {cover && <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/0 to-black/90" aria-hidden />}
             {cover ? (
@@ -638,21 +653,26 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
               onPointerDown={e => {
                 e.stopPropagation()
                 e.currentTarget.setPointerCapture(e.pointerId)
-                resizeRef.current = { x: e.clientX, w: coverWidth }
+                resizeRef.current = { x: e.clientX, w: widthMV.get() }
+                resizingRef.current = true
+                setResizing(true)
               }}
               onPointerMove={e => {
                 const r = resizeRef.current
-                if (r) setLiveWidth(clampWidth(r.w + e.clientX - r.x))
+                if (r) widthMV.set(clampWidth(r.w + e.clientX - r.x))
               }}
               onPointerUp={() => {
-                if (resizeRef.current && liveWidth !== null) s.setPlayerWidth(liveWidth)
+                if (resizeRef.current) s.setPlayerWidth(Math.round(widthMV.get()))
                 resizeRef.current = null
-                setLiveWidth(null)
+                resizingRef.current = false
+                setResizing(false)
                 requestAnimationFrame(commitPos)
               }}
               onPointerCancel={() => {
                 resizeRef.current = null
-                setLiveWidth(null)
+                resizingRef.current = false
+                setResizing(false)
+                widthMV.set(s.playerWidth ?? 352)
               }}
               onDoubleClick={e => {
                 e.stopPropagation()
