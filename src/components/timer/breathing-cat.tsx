@@ -8,7 +8,7 @@ import { useId } from "react"
  * (rules in globals.css under .clovork-breathing-cat). Ink is currentColor, so the caller
  * tints it per phase. Drawn from our own cat; source art in icon-drafts/gpt-cat/loading-breathe.
  */
-export function BreathingCat({ breath, className }: { breath: number; className?: string }) {
+export function BreathingCat({ breath, phase = "idle", className }: { breath: number; phase?: "inhale" | "hold" | "exhale" | "idle"; className?: string }) {
   const maskId = useId().replace(/:/g, "")
   return (
     <svg
@@ -16,6 +16,7 @@ export function BreathingCat({ breath, className }: { breath: number; className?
       viewBox="0 0 120 120"
       fill="currentColor"
       role="img"
+      data-phase={phase}
       aria-label="Sleeping cat breathing"
       className={`clovork-breathing-cat ${className ?? ""}`}
       style={{ "--breath": Math.min(1, Math.max(0, breath)) } as React.CSSProperties}
@@ -84,10 +85,28 @@ export function BreathingCat({ breath, className }: { breath: number; className?
       <path d="M17 50.6C17.9 49.4 19.6 48.6 20.5 48.9C21.1 49.4 18.8 50.8 17.5 51.1C16.9 51.3 16.8 51 17 50.6Z
                M31 40.9C30.9 39.9 32.4 39.6 32.7 40.5C33 41.6 31.3 41.9 31 40.9Z
                M107.6 75C107.7 74 109.2 74 109.3 75C109.4 76.1 107.5 76.2 107.6 75Z"/>
-      <g className="cat-motion cat-air">
-        <path d="M72.2 36.4C72.2 35.3 73 33.9 73.5 34.1C74 34.3 73.4 35.7 72.7 36.6C72.4 37 72.2 36.8 72.2 36.4Z
-                 M76.7 30.9C76.6 30 78.1 29.7 78.3 30.7C78.5 31.7 76.8 31.9 76.7 30.9Z
-                 M79.4 36C80 34.6 81.6 33.5 82 34.1C82.3 34.7 80.6 35.8 79.8 36.3C79.4 36.5 79.2 36.3 79.4 36Z"/>
+      {/* Breath you can see, kept in the free space beside the head so it never crosses the face:
+          dashes drift in towards the cat on the inhale and away from it on the exhale (CSS,
+          switched by data-phase). */}
+      <g className="cat-motion cat-head" aria-hidden="true">
+        {[
+          { y: 50, w: 7, i: 0 },
+          { y: 59, w: 9, i: 1 },
+          { y: 68, w: 6, i: 2 },
+        ].map(l => (
+          <g key={l.y} transform={`translate(112 ${l.y})`}>
+            <path
+              className="cat-wisp cat-wisp-in"
+              style={{ "--i": l.i } as React.CSSProperties}
+              d={`M${-l.w / 2} 0C${-l.w / 4} -1.5 ${l.w / 4} -1.5 ${l.w / 2} 0C${l.w / 4} .8 ${-l.w / 4} .8 ${-l.w / 2} 0Z`}
+            />
+            <path
+              className="cat-wisp cat-wisp-out"
+              style={{ "--i": l.i } as React.CSSProperties}
+              d={`M${-l.w / 2} 0C${-l.w / 4} -1.5 ${l.w / 4} -1.5 ${l.w / 2} 0C${l.w / 4} .8 ${-l.w / 4} .8 ${-l.w / 2} 0Z`}
+            />
+          </g>
+        ))}
       </g>
     </svg>
   )
