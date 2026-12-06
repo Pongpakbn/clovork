@@ -24,7 +24,7 @@ import { splitClock } from "@/lib/utils"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { LyricsPanel, LyricsStrip, SKIN_LABELS, SkinArt } from "@/components/timer/player-skins"
+import { LyricsPanel, SKIN_LABELS, SkinArt, SongIsland } from "@/components/timer/player-skins"
 import { PLAYER_SKINS } from "@/lib/store/types"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
@@ -441,13 +441,22 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   return (
     <>
       {visible && (skin === "island" || !!s.playerLyricsBar) && (
-        <LyricsStrip
+        <SongIsland
           title={info?.title ?? ""}
           cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
           playing={!!info?.playing}
           progress={0}
           duration={duration}
           position={position}
+          disabled={loading || broken}
+          onPrevious={handlePrevious}
+          onToggle={() => toggleYouTubePlayback()}
+          onNext={handleNext}
+          onSeek={t => {
+            seekYouTubeTo(t)
+            seekAtRef.current = Date.now()
+            setSeekHold(t)
+          }}
         />
       )}
     <AnimatePresence>
@@ -559,7 +568,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
           <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />
           {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
-          <div className="space-y-1.5 px-3 pb-3">
+          <div className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}>
             <div
               onPointerDownCapture={e => {
                 pointersRef.current.add(e.pointerId)
