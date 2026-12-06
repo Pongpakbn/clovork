@@ -24,7 +24,7 @@ import { splitClock } from "@/lib/utils"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { LyricsPanel, SKIN_LABELS, SongIsland } from "@/components/timer/player-skins"
+import { CoverLyrics, LyricsPanel, SKIN_LABELS, SongIsland } from "@/components/timer/player-skins"
 import { PLAYER_SKINS } from "@/lib/store/types"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
@@ -302,6 +302,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const duration = info?.duration ?? 0
   const skin = s.playerSkin ?? "classic"
   // A styled skin stands in for the video; the eye button on the card brings it back.
+  const cover = skin === "spotify"
   const hideVideo = skin === "island" && !s.playerShowVideo
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
 
@@ -356,7 +357,18 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     const sync = () => {
       const r = slotRef.current?.getBoundingClientRect()
       if (r) {
-        const css = `position:fixed;z-index:40;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`
+        // Cover mode: the slot is the whole portrait card, so the 16:9 player is scaled to
+        // fill it (like a phone's looping canvas) and clipped to the card's rounded rect.
+        let css: string
+        if (cover) {
+          const w = Math.max(r.width, (r.height * 16) / 9)
+          const h = Math.max(r.height, (r.width * 9) / 16)
+          const ox = (w - r.width) / 2
+          const oy = (h - r.height) / 2
+          css = `position:fixed;z-index:40;display:block;left:${r.left - ox}px;top:${r.top - oy}px;width:${w}px;height:${h}px;clip-path:inset(${oy}px ${ox}px ${oy}px ${ox}px round 16px);`
+        } else {
+          css = `position:fixed;z-index:40;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`
+        }
         // Only touch the style when the slot actually moved — a write per
         // frame forces a style recalc for as long as the music plays.
         if (css !== last) {
@@ -371,7 +383,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
       cancelAnimationFrame(raf)
       host.style.display = "none"
     }
-  }, [visible, hideVideo])
+  }, [visible, hideVideo, cover])
 
   const handleNext = () => {
     if (info?.isPlaylist) {
@@ -440,8 +452,6 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     toast.success("Added to queue")
   }
 
-  const cover = skin === "spotify"
-
   const toolbarEl = (
     <>
             <Button
@@ -504,12 +514,18 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   const controlsEl = (
     <div
-className={`${cover ? "space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin === "island" ? "hidden" : ""}`}
+className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin === "island" ? "hidden" : ""}`}
     >
       {cover && (
-        <p className={`line-clamp-2 pb-1 text-lg font-bold leading-snug ${broken ? "text-destructive" : ""}`} title={info?.title || undefined}>
-          {broken ? "Can't play this link" : info?.title || "Loading…"}
-        </p>
+        <div className="flex items-center gap-3 pb-1">
+          {info?.videoId && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={youTubeThumbnailUrl(info.videoId)} alt="" className="h-12 w-12 shrink-0 rounded-md object-cover shadow-lg" draggable={false} />
+          )}
+          <p className={`line-clamp-2 min-w-0 text-lg font-bold leading-snug ${broken ? "text-destructive" : ""}`} title={info?.title || undefined}>
+            {broken ? "Can't play this link" : info?.title || "Loading…"}
+          </p>
+        </div>
       )}
       <div
         onPointerDownCapture={e => {
@@ -633,9 +649,9 @@ className={`${cover ? "space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin ==
             s.setNowPlayingPos(Math.round(x.get()), Math.round(y.get()))
           }}
           whileDrag={{ cursor: "grabbing" }}
-          className={`group fixed z-30 overflow-hidden rounded-2xl border border-border bg-background/70 shadow-2xl backdrop-blur-2xl ${
-            wide ? `left-8 top-8 ${cover ? "w-80" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"
-          }`}
+          className={`group fixed overflow-hidden rounded-2xl shadow-2xl ${
+            cover ? "z-[45] flex min-h-[min(34rem,calc(100dvh-4rem))] flex-col text-white" : "z-30 border border-border bg-background/70 backdrop-blur-2xl"
+          } ${wide ? `left-8 top-8 ${cover ? "w-[22rem]" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"}`}
         >
           <div
             onPointerDown={e => wide && dragControls.start(e)}
@@ -645,7 +661,7 @@ className={`${cover ? "space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin ==
               s.setNowPlayingPos(0, 0)
             }}
             title={wide ? "Drag to move · double-click to reset" : undefined}
-            className={`flex select-none items-center gap-2.5 p-3 pb-2 ${
+            className={`relative flex select-none items-center gap-2.5 p-3 pb-2 ${cover ? "[&_button]:text-white [&_span]:text-white/80 " : ""}${
               wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
             } ${
               ""
@@ -669,8 +685,21 @@ className={`${cover ? "space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin ==
           {/* The real player (YouTube's policy asks for at least 200×200 and
               an unobstructed view). The permanent host div is pinned over this
               slot — see the effect above. */}
-          {!hideVideo && <div ref={slotRef} className={cover ? "mx-4 mb-4 h-[10.125rem] rounded-xl bg-black shadow-xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"} aria-hidden />}
-          {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
+          {!hideVideo && (
+            <div
+              ref={slotRef}
+              className={cover ? "absolute inset-0 rounded-2xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"}
+              aria-hidden
+            />
+          )}
+          {cover && <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/0 to-black/90" aria-hidden />}
+          {cover ? (
+            <div className="relative flex min-h-48 flex-1 items-end px-4 pb-3">
+              {s.playerLyrics && <CoverLyrics title={info?.title ?? ""} duration={duration} position={position} />}
+            </div>
+          ) : (
+            s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />
+          )}
 
           {controlsEl}
 
@@ -681,7 +710,7 @@ className={`${cover ? "space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin ==
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
-                className="overflow-hidden border-t border-border/50"
+                className={`relative overflow-hidden border-t ${cover ? "border-white/10 bg-black/70 backdrop-blur-xl" : "border-border/50"}`}
                 // The card may sit near the screen's bottom edge — once the
                 // panel has expanded, nudge the whole card back in bounds.
                 onAnimationComplete={commitPos}

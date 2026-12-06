@@ -153,6 +153,26 @@ function useLyricWindow(title: string, duration: number, position: number, enabl
   return { state, index: activeLyricIndex(state.lines, position) }
 }
 
+// Big white synced lyric lines laid over the video, like a phone's lyrics-on-canvas view.
+export function CoverLyrics({ title, duration, position }: { title: string; duration: number; position: number }) {
+  const { state, index } = useLyricWindow(title, duration, position, true)
+  if (state.status !== "synced") {
+    return (
+      <p className="text-sm font-medium text-white/70">
+        {state.status === "loading" ? "Looking for lyrics…" : "No synced lyrics for this track."}
+      </p>
+    )
+  }
+  const cur = index >= 0 ? state.lines[index]?.text : ""
+  const next = state.lines[index + 1]?.text
+  return (
+    <div className="space-y-1 drop-shadow-lg" aria-label="Lyrics">
+      <p className="text-2xl leading-tight font-bold text-white">{cur || " "}</p>
+      {next && <p className="text-base leading-snug font-semibold text-white/50">{next}</p>}
+    </div>
+  )
+}
+
 export interface IslandProps extends ArtProps {
   duration: number
   position: number
