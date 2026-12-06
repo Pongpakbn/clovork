@@ -134,13 +134,13 @@ export function CassettePlayer3D({ title, playing, progress, position, onPreviou
       <div className="absolute left-1/2 top-[78%] h-10 w-[300px] -translate-x-1/2 rounded-[50%] bg-black/45 blur-xl" aria-hidden />
       <div
         className="absolute top-1/2 left-1/2"
-        style={{ transformStyle: "preserve-3d", transform: "translate(-50%, -50%) rotateX(-26deg) rotateY(-30deg)" }}
+        style={{ transformStyle: "preserve-3d", transform: "translate(-50%, -50%) rotateX(-30deg) rotateY(0deg)" }}
       >
         {/* front */}
         <Face w={W} h={H} transform={`translateZ(${D / 2}px)`} style={{ background: BRUSHED, borderRadius: 10, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.25)" }}>
           <div className="absolute top-3 left-5 text-[15px] font-black tracking-tight text-[#2d3036] italic">CLOVORK</div>
           <div className="absolute top-4 left-[108px] text-[7px] tracking-[0.18em] text-[#4a4e57]">POCKET STEREO</div>
-          <div className="absolute top-6 left-5 text-[9px] font-bold text-[#2d3036]">PS-2</div>
+          <div className="absolute top-[30px] left-5 text-[9px] font-bold text-[#2d3036]">PS-2</div>
           <div className="absolute top-3.5 right-5 flex gap-px rounded bg-black px-1.5 py-1 font-mono text-[11px] leading-none text-white" aria-label="Tape counter">{counter}</div>
           {/* window with the cassette in it */}
           <div className="absolute top-[48px] left-[22px] h-[106px] w-[256px] overflow-hidden rounded-[10px] bg-[#201d1a] shadow-[inset_0_2px_6px_rgba(0,0,0,.8)]">
@@ -197,7 +197,7 @@ export function Turntable3D({ cover, playing, progress, onToggle }: Player3DProp
       <div className="absolute left-1/2 top-[80%] h-12 w-[340px] -translate-x-1/2 rounded-[50%] bg-black/45 blur-xl" aria-hidden />
       <div
         className="absolute top-[56%] left-1/2"
-        style={{ transformStyle: "preserve-3d", transform: "translate(-50%, -50%) rotateX(-50deg) rotateY(-14deg)" }}
+        style={{ transformStyle: "preserve-3d", transform: "translate(-50%, -50%) rotateX(-48deg) rotateY(0deg)" }}
       >
         {/* plinth: front and right wood, top deck */}
         <Face w={TW} h={TH} transform={`translateZ(${TD / 2}px)`} style={{ background: "linear-gradient(180deg, #8d5a35, #5a341d)", borderRadius: 4 }} />
