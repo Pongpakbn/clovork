@@ -68,8 +68,10 @@
   --accent-foreground: 0 0% 98%;
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 14.9%;
-  --input: 0 0% 14.9%;
+  /* Borders are a faint see-through white so they sit softly on the glass panels and
+     dialogs instead of drawing dark outlines over the background. */
+  --border: 0 0% 100% / 0.12;
+  --input: 0 0% 100% / 0.14;
   --ring: 0 0% 83.1%;
   --radius: 0.5rem;
 }

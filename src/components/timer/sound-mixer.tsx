@@ -8,15 +8,16 @@ import { parseYouTubeUrl } from "@/lib/youtube"
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { CloudRain, Coffee, Flame, Music, MonitorPlay, type LucideIcon } from "lucide-react"
 
 const SOUNDS: SoundKey[] = ["rain", "cafe", "fire", "lofi", "youtube"]
 
-const SOUND_META: Record<SoundKey, { icon: string; label: string }> = {
-  rain:  { icon: "🌧️", label: "Rain" },
-  cafe:  { icon: "☕", label: "Cafe" },
-  fire:  { icon: "🔥", label: "Fireplace" },
-  lofi:  { icon: "🎵", label: "Lofi Music" },
-  youtube: { icon: "📺", label: "YouTube" },
+const SOUND_META: Record<SoundKey, { icon: LucideIcon; label: string }> = {
+  rain:  { icon: CloudRain, label: "Rain" },
+  cafe:  { icon: Coffee, label: "Cafe" },
+  fire:  { icon: Flame, label: "Fireplace" },
+  lofi:  { icon: Music, label: "Lofi Music" },
+  youtube: { icon: MonitorPlay, label: "YouTube" },
 }
 
 interface SoundMixerProps {
@@ -99,7 +100,7 @@ export function SoundMixer({ muted }: SoundMixerProps) {
               aria-label={`Toggle ${SOUND_META[key].label}`}
               aria-pressed={isEnabled(key)}
             >
-              <span>{SOUND_META[key].icon}</span>
+              {(() => { const Icon = SOUND_META[key].icon; return <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden /> })()}
               <span className="font-medium">{SOUND_META[key].label}</span>
             </button>
             <span className="text-xs text-muted-foreground font-mono">{getVolume(key)}%</span>
