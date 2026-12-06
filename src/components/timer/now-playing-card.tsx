@@ -440,9 +440,9 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     toast.success("Added to queue")
   }
 
-  // Cassette, vinyl and cover are free-standing objects, not a card: no frame,
-  // controls and toolbar appear on hover.
-  const frameless = skin === "cassette" || skin === "vinyl" || skin === "spotify"
+  // The cover is a free-standing object, not a card: no frame, and the
+  // toolbar and controls appear on hover.
+  const frameless = skin === "spotify"
 
   const controlsEl = (
     <div
@@ -676,12 +676,6 @@ className={frameless
                 progress={duration > 0 ? Math.min(1, position / duration) : 0}
                 duration={duration}
                 position={position}
-                controls={{
-                  onPrevious: handlePrevious,
-                  onNext: handleNext,
-                  onToggle: () => toggleYouTubePlayback(),
-                  onSeekBy: d => seekYouTubeTo(Math.max(0, Math.min(duration || Infinity, position + d))),
-                }}
               />
               {/* stop drag starts from the controls so the seek bar and buttons stay controls */}
               <div onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>

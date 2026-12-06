@@ -7,7 +7,6 @@ import { Disc3, Pause, Play, SkipBack, SkipForward } from "lucide-react"
 import { splitClock } from "@/lib/utils"
 import { activeLyricIndex, parseLrc, type LyricLine } from "@/lib/lyrics"
 import type { PlayerSkin } from "@/lib/store/types"
-import { CassettePlayer3D, Turntable3D, type Player3DProps } from "@/components/timer/player-3d"
 
 // Artwork for the now-playing card. These are decoration only: the real
 // YouTube player stays mounted, visible and unobstructed in the card's own
@@ -16,8 +15,6 @@ import { CassettePlayer3D, Turntable3D, type Player3DProps } from "@/components/
 
 export const SKIN_LABELS: Record<PlayerSkin, string> = {
   classic: "Classic",
-  cassette: "Cassette",
-  vinyl: "Vinyl",
   spotify: "Cover",
   island: "Island",
 }
@@ -48,9 +45,7 @@ export function CoverArt({ cover, title, playing }: ArtProps) {
   )
 }
 
-export function SkinArt({ skin, controls, ...props }: ArtProps & { skin: PlayerSkin; controls?: Pick<Player3DProps, "onPrevious" | "onNext" | "onToggle" | "onSeekBy"> }) {
-  if (skin === "cassette") return <CassettePlayer3D {...props} position={props.position ?? 0} {...controls} />
-  if (skin === "vinyl") return <Turntable3D {...props} position={props.position ?? 0} {...controls} />
+export function SkinArt({ skin, ...props }: ArtProps & { skin: PlayerSkin }) {
   if (skin === "spotify") return <CoverArt {...props} />
   return null
 }
