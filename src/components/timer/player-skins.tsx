@@ -186,6 +186,24 @@ export interface IslandProps extends ArtProps {
 
 const clock = (t: number) => splitClock(Math.max(0, Math.floor(t))).join(":")
 
+
+// Shape of the top bar's glass: a 20px concave corner on each side where it meets the page edge,
+// the bar between them, and 24px rounded bottom corners (matching rounded-b-3xl).
+const NOTCH_LAYERS: [string, string, string][] = [
+  ["radial-gradient(circle at 0 100%, transparent 19.5px, #000 20px)", "0 0", "20px 20px"],
+  ["radial-gradient(circle at 100% 100%, transparent 19.5px, #000 20px)", "100% 0", "20px 20px"],
+  ["linear-gradient(#000, #000)", "20px 0", "calc(100% - 40px) calc(100% - 24px)"],
+  ["linear-gradient(#000, #000)", "44px 100%", "calc(100% - 88px) 24px"],
+  ["radial-gradient(circle at 100% 0, #000 23.5px, transparent 24px)", "20px 100%", "24px 24px"],
+  ["radial-gradient(circle at 0 0, #000 23.5px, transparent 24px)", "calc(100% - 20px) 100%", "24px 24px"],
+]
+const NOTCH_MASK: React.CSSProperties = {
+  maskImage: NOTCH_LAYERS.map(l => l[0]).join(", "),
+  maskPosition: NOTCH_LAYERS.map(l => l[1]).join(", "),
+  maskSize: NOTCH_LAYERS.map(l => l[2]).join(", "),
+  maskRepeat: "no-repeat",
+}
+
 /**
  * The top bar: the whole player lives in one notch on the top edge. Collapsed it
  * is one line (cover tile, play bars, the lyric being sung). Hover, keyboard focus
@@ -204,9 +222,6 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
   const lines = state.status === "synced" ? state.lines : []
   const line = index >= 0 && index < lines.length ? lines[index].text : ""
   const shown = scrub ?? position
-  // Concave flares where the notch meets the page edge.
-  // The notch's concave top corners: the same see-through glass as the bar, cut to shape by a mask.
-  const flare = "absolute top-0 size-5 bg-black/35 backdrop-blur-2xl"
   const iconBtn = "flex size-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 disabled:opacity-40"
   const smallBtn = "flex size-7 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
 
@@ -334,9 +349,10 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
     >
-      <div className={`${flare} -left-5`} style={{ maskImage: "radial-gradient(circle at 0 100%, transparent 19.5px, #000 20px)" }} aria-hidden />
-      <div className={`${flare} -right-5`} style={{ maskImage: "radial-gradient(circle at 100% 100%, transparent 19.5px, #000 20px)" }} aria-hidden />
-      <div className={`${large ? "w-[min(92vw,26rem)]" : "w-[min(92vw,44rem)]"} overflow-hidden rounded-b-3xl bg-black/35 backdrop-blur-2xl text-white shadow-lg transition-[width] duration-300`}>
+      {/* One glass layer for the whole notch: the bar plus its two concave top corners, cut to
+          shape by a mask, so the corners can never differ in tone from the bar. */}
+      <div className="pointer-events-none absolute inset-y-0 -inset-x-5 bg-black/35 backdrop-blur-2xl" style={NOTCH_MASK} aria-hidden />
+      <div className={`${large ? "w-[min(92vw,26rem)]" : "w-[min(92vw,44rem)]"} relative overflow-hidden rounded-b-3xl text-white transition-[width] duration-300`}>
         {!large && (
           <button
             type="button"
