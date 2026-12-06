@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { AnimatePresence, motion } from "framer-motion"
-import { Disc3, Pause, Play, SkipBack, SkipForward } from "lucide-react"
+import { Pause, Play, SkipBack, SkipForward } from "lucide-react"
 import { splitClock } from "@/lib/utils"
 import { activeLyricIndex, parseLrc, type LyricLine } from "@/lib/lyrics"
 import type { PlayerSkin } from "@/lib/store/types"
@@ -26,28 +26,6 @@ interface ArtProps {
   progress: number // 0..1
   duration?: number
   position?: number
-}
-
-export function CoverArt({ cover, title, playing }: ArtProps) {
-  return (
-    <div className="flex flex-col items-center gap-3 select-none">
-      <div className={`relative aspect-square w-64 overflow-hidden rounded-xl bg-muted shadow-xl transition-transform duration-500 ${playing ? "scale-100" : "scale-95"}`}>
-        {cover ? (
-          <Image src={cover} alt="" fill sizes="160px" unoptimized className="object-cover" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-            <Disc3 className="size-10" />
-          </div>
-        )}
-      </div>
-      <p className="line-clamp-2 w-full text-center text-base leading-snug font-semibold text-white drop-shadow-md">{title}</p>
-    </div>
-  )
-}
-
-export function SkinArt({ skin, ...props }: ArtProps & { skin: PlayerSkin }) {
-  if (skin === "spotify") return <CoverArt {...props} />
-  return null
 }
 
 // ── Lyrics ──────────────────────────────────────────────────────────────────

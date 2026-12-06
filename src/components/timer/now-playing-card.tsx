@@ -24,7 +24,7 @@ import { splitClock } from "@/lib/utils"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { LyricsPanel, SKIN_LABELS, SkinArt, SongIsland } from "@/components/timer/player-skins"
+import { LyricsPanel, SKIN_LABELS, SongIsland } from "@/components/timer/player-skins"
 import { PLAYER_SKINS } from "@/lib/store/types"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
@@ -302,7 +302,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const duration = info?.duration ?? 0
   const skin = s.playerSkin ?? "classic"
   // A styled skin stands in for the video; the eye button on the card brings it back.
-  const hideVideo = skin !== "classic" && !s.playerShowVideo
+  const hideVideo = skin === "island" && !s.playerShowVideo
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
 
   // ── Drag-to-move ────────────────────────────────────────────────────────
@@ -440,16 +440,25 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     toast.success("Added to queue")
   }
 
-  // The cover is a free-standing object, not a card: no frame, and the
-  // toolbar and controls appear on hover.
-  const frameless = skin === "spotify"
+  const cover = skin === "spotify"
 
   const controlsEl = (
     <div
-className={frameless
-  ? "absolute inset-x-2 bottom-2 space-y-1.5 rounded-xl bg-black/60 px-3 py-2 text-white opacity-0 backdrop-blur-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-  : `space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
+className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
     >
+      {cover && (
+        <div className="flex items-center gap-3 pb-1">
+          {info?.videoId ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={youTubeThumbnailUrl(info.videoId)} alt="" className="h-14 w-14 shrink-0 rounded-md object-cover shadow-lg" draggable={false} />
+          ) : (
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-muted/50"><Music className="h-5 w-5 text-muted-foreground" /></div>
+          )}
+          <p className={`line-clamp-2 min-w-0 text-sm font-semibold leading-tight ${broken ? "text-destructive" : ""}`} title={info?.title || undefined}>
+            {broken ? "Can't play this link" : info?.title || "Loading…"}
+          </p>
+        </div>
+      )}
       <div
         onPointerDownCapture={e => {
           pointersRef.current.add(e.pointerId)
@@ -487,7 +496,13 @@ className={frameless
           aria-label="Seek"
         />
       </div>
-      <div className="flex items-center gap-1">
+      {cover && (
+        <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
+          <span>{clock(position)}</span>
+          <span>{duration > 0 ? clock(duration) : "—"}</span>
+        </div>
+      )}
+      <div className={`flex items-center gap-1 ${cover ? "justify-center gap-3" : ""}`}>
         <Button
           variant="ghost"
           size="icon"
@@ -499,9 +514,9 @@ className={frameless
           <SkipBack className="h-4 w-4" />
         </Button>
         <Button
-          variant="ghost"
+          variant={cover ? "default" : "ghost"}
           size="icon"
-          className="h-8 w-8"
+          className={cover ? "h-10 w-10 rounded-full" : "h-8 w-8"}
           disabled={loading || broken}
           onClick={() => toggleYouTubePlayback()}
           aria-label={info?.playing ? "Pause" : "Play"}
@@ -566,9 +581,9 @@ className={frameless
             s.setNowPlayingPos(Math.round(x.get()), Math.round(y.get()))
           }}
           whileDrag={{ cursor: "grabbing" }}
-          className={`group fixed z-30 ${
-            frameless ? "" : "overflow-hidden rounded-2xl border border-border bg-background/70 shadow-2xl backdrop-blur-2xl"
-          } ${wide ? `left-8 ${frameless ? "top-24 w-[26rem]" : "top-8 w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"}`}
+          className={`group fixed z-30 overflow-hidden rounded-2xl border border-border bg-background/70 shadow-2xl backdrop-blur-2xl ${
+            wide ? `left-8 top-8 ${cover ? "w-80" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"
+          }`}
         >
           <div
             onPointerDown={e => wide && dragControls.start(e)}
@@ -581,12 +596,10 @@ className={frameless
             className={`flex select-none items-center gap-2.5 p-3 pb-2 ${
               wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
             } ${
-              frameless
-                ? "absolute inset-x-0 -top-14 z-10 rounded-xl border border-border bg-background/85 pb-3 opacity-0 backdrop-blur-xl transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-                : ""
+              ""
             }`}
           >
-            <div className="min-w-0 flex-1">
+            <div className={`min-w-0 flex-1 ${cover ? "hidden" : ""}`}>
               <p
                 className={`truncate text-xs font-medium ${broken ? "text-destructive" : ""}`}
                 title={info?.title || undefined}
@@ -609,7 +622,8 @@ className={frameless
             >
               <Palette className="h-4 w-4" />
             </Button>
-            {skin !== "classic" && (
+            {cover && <span className="flex-1 text-xs font-medium text-muted-foreground">Now playing</span>}
+            {skin === "island" && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -657,36 +671,10 @@ className={frameless
           {/* The real player (YouTube's policy asks for at least 200×200 and
               an unobstructed view). The permanent host div is pinned over this
               slot — see the effect above. */}
-          {frameless && (
-            <div
-              className={`relative ${wide ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
-              onPointerDown={e => wide && dragControls.start(e)}
-              onDoubleClick={() => {
-                x.set(0)
-                y.set(0)
-                s.setNowPlayingPos(0, 0)
-              }}
-              title={wide ? "Drag to move · double-click to reset" : undefined}
-            >
-              <SkinArt
-                skin={skin}
-                title={info?.title ?? ""}
-                cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
-                playing={!!info?.playing}
-                progress={duration > 0 ? Math.min(1, position / duration) : 0}
-                duration={duration}
-                position={position}
-              />
-              {/* stop drag starts from the controls so the seek bar and buttons stay controls */}
-              <div onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-                {controlsEl}
-              </div>
-            </div>
-          )}
           {!hideVideo && <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />}
           {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
-          {!frameless && controlsEl}
+          {controlsEl}
 
           <AnimatePresence initial={false}>
             {queueOpen && (
@@ -695,7 +683,7 @@ className={frameless
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
-                className={frameless ? "mt-2 overflow-hidden rounded-2xl border border-border bg-background/85 backdrop-blur-xl" : "overflow-hidden border-t border-border/50"}
+                className="overflow-hidden border-t border-border/50"
                 // The card may sit near the screen's bottom edge — once the
                 // panel has expanded, nudge the whole card back in bounds.
                 onAnimationComplete={commitPos}
