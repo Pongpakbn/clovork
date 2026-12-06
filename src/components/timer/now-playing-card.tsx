@@ -440,7 +440,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   return (
     <>
-      {visible && !!s.playerLyricsBar && (
+      {visible && (skin === "island" || !!s.playerLyricsBar) && (
         <LyricsStrip
           title={info?.title ?? ""}
           cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
@@ -474,7 +474,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
           }}
           whileDrag={{ cursor: "grabbing" }}
           className={`fixed z-30 rounded-2xl border border-border bg-background/70 backdrop-blur-2xl shadow-2xl overflow-hidden ${
-            wide ? `top-8 left-8 ${skin === "island" ? "w-96" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"
+            wide ? "top-8 left-8 w-64" : "inset-x-3 bottom-3 mx-auto max-w-sm"
           }`}
         >
           <div
@@ -545,7 +545,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
           {/* The real player (YouTube's policy asks for at least 200×200 and
               an unobstructed view). The permanent host div is pinned over this
               slot — see the effect above. */}
-          {skin !== "classic" && (
+          {skin !== "classic" && skin !== "island" && (
             <SkinArt
               skin={skin}
               title={info?.title ?? ""}
@@ -557,7 +557,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
             />
           )}
           <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />
-          {s.playerLyrics && skin !== "island" && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
+          {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
           <div className="space-y-1.5 px-3 pb-3">
             <div

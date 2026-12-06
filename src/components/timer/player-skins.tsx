@@ -134,7 +134,6 @@ export function SkinArt({ skin, ...props }: ArtProps & { skin: PlayerSkin }) {
   if (skin === "cassette") return <CassetteArt {...props} />
   if (skin === "vinyl") return <VinylArt {...props} />
   if (skin === "spotify") return <CoverArt {...props} />
-  if (skin === "island") return <IslandArt {...props} />
   return null
 }
 
@@ -230,25 +229,23 @@ export function LyricsPanel({ title, duration, position }: { title: string; dura
   )
 }
 
-// ── Island skin ─────────────────────────────────────────────────────────────
-// A black pill in the style of a phone's "dynamic island": cover and title on
-// the left, three lines of lyrics on the right. The same lyrics also ride in
-// LyricsStrip, a one-line bar at the top of the page, so a song can stay in
-// view while the card itself is parked or tucked away.
+// ── Island display ──────────────────────────────────────────────────────────
+// A black notch hanging from the top edge of the page, in the style of a
+// desktop "info island": cover tile, play bars, the line being sung in large
+// type, and page dots. Display only: it ignores the pointer, and the card
+// keeps the real player and every control.
 
-function Bars({ playing }: { playing: boolean }) {
+function PlayBars({ playing }: { playing: boolean }) {
+  // Playing: bars dance. Paused: two still, tall bars (a pause mark).
   return (
-    <span className="flex h-3.5 items-end gap-0.5" aria-hidden>
-      {[0, 0.25, 0.5, 0.15].map(d => (
+    <span className="flex h-6 items-center gap-1" aria-hidden>
+      {[0, 0.3].map(d => (
         <span
           key={d}
-          className="w-0.5 rounded-full bg-white"
+          className="h-full w-1.5 rounded-full bg-white"
           style={{
-            height: "100%",
-            transformOrigin: "bottom",
-            animation: `clovork-eq 0.9s ease-in-out ${d}s infinite alternate`,
-            animationPlayState: playing ? "running" : "paused",
-            transform: playing ? undefined : "scaleY(0.3)",
+            transformOrigin: "center",
+            animation: playing ? `clovork-eq 0.8s ease-in-out ${d}s infinite alternate` : "none",
           }}
         />
       ))}
@@ -262,53 +259,36 @@ function useLyricWindow(title: string, duration: number, position: number, enabl
   return { state, index: activeLyricIndex(state.lines, position) }
 }
 
-export function IslandArt({ title, cover, playing, duration = 0, position = 0 }: ArtProps) {
-  const { state, index } = useLyricWindow(title, duration, position, true)
-  const lines = state.status === "synced" ? state.lines : []
-  const at = (i: number) => (i >= 0 && i < lines.length ? lines[i].text : "")
-  return (
-    <div className="mx-3 mb-2 flex min-h-24 items-stretch gap-3 rounded-3xl bg-black p-3 text-white select-none" role="img" aria-label="Now playing">
-      <div className="flex w-24 shrink-0 flex-col justify-between gap-2">
-        <div className="relative aspect-square w-14 overflow-hidden rounded-2xl bg-linear-to-br from-violet-500 to-pink-500">
-          {cover && <Image src={cover} alt="" fill sizes="56px" unoptimized className="object-cover" />}
-        </div>
-        <div className="flex items-center gap-2">
-          <Bars playing={playing} />
-        </div>
-      </div>
-      <div className="w-px shrink-0 bg-white/15" />
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-        {state.status === "synced" ? (
-          <>
-            <p className="truncate text-[11px] text-white/45">{at(index - 1) || "\u00A0"}</p>
-            <p className="line-clamp-2 text-sm leading-snug font-semibold">{index >= 0 ? at(index) || "\u266A" : title}</p>
-            <p className="truncate text-[11px] text-white/45">{at(index + 1) || "\u00A0"}</p>
-          </>
-        ) : (
-          <>
-            <p className="line-clamp-3 text-sm leading-snug font-semibold">{title || "Loading…"}</p>
-            <p className="text-[11px] text-white/45">{state.status === "loading" ? "Looking for lyrics…" : "No synced lyrics"}</p>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** One lyric line pinned to the top of the page (Island skin). */
+/** One lyric line on a notch pinned to the top of the page (Island display). */
 export function LyricsStrip({ title, cover, playing, duration, position }: ArtProps & { duration: number; position: number }) {
   const { state, index } = useLyricWindow(title, duration, position, true)
   const line = state.status === "synced" && index >= 0 ? state.lines[index].text : ""
+  // Concave flares where the notch meets the page edge.
+  const flare = "absolute top-0 size-5"
   return (
-    <div
-      className="pointer-events-none fixed top-3 left-1/2 z-30 flex max-w-[min(92vw,44rem)] -translate-x-1/2 items-center gap-3 rounded-full bg-black px-3 py-2 pr-5 text-white shadow-lg"
-      aria-live="off"
-    >
-      <span className="relative size-7 shrink-0 overflow-hidden rounded-lg bg-linear-to-br from-violet-500 to-pink-500">
-        {cover && <Image src={cover} alt="" fill sizes="28px" unoptimized className="object-cover" />}
-      </span>
-      <Bars playing={playing} />
-      <span className="min-w-0 truncate text-sm font-semibold">{line || title || "\u266A"}</span>
+    <div className="pointer-events-none fixed top-0 left-1/2 z-30 -translate-x-1/2" aria-live="off">
+      <div
+        className={`${flare} -left-5`}
+        style={{ background: "radial-gradient(circle at 0 100%, transparent 19px, #000 20px)" }}
+        aria-hidden
+      />
+      <div
+        className={`${flare} -right-5`}
+        style={{ background: "radial-gradient(circle at 100% 100%, transparent 19px, #000 20px)" }}
+        aria-hidden
+      />
+      <div className="flex h-16 w-[min(86vw,40rem)] items-center gap-4 rounded-b-3xl bg-black px-4 text-white shadow-lg">
+        <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-linear-to-br from-violet-500 to-pink-500">
+          {cover && <Image src={cover} alt="" fill sizes="40px" unoptimized className="object-cover" />}
+        </span>
+        <PlayBars playing={playing} />
+        <span className="min-w-0 flex-1 truncate text-lg leading-none font-bold">{line || title || "♪"}</span>
+        <span className="flex shrink-0 items-center gap-1" aria-hidden>
+          {[0, 1, 2, 3, 4].map(i => (
+            <span key={i} className={`size-1 rounded-full ${i === 0 ? "w-3 bg-white" : "bg-white/40"}`} />
+          ))}
+        </span>
+      </div>
     </div>
   )
 }
