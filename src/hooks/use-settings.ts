@@ -278,7 +278,7 @@ export function useSettings() {
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
     setPlayerSkin: (v: PlayerSkin) => set("playerSkin", v),
     setPlayerLyrics: (v: boolean) => set("playerLyrics", v),
-    setPlayerShowVideo: (v: boolean) => set("playerShowVideo", v),
+    setPlayerCollapsed: (v: boolean) => set("playerCollapsed", v),
     setTimerOpacity: (v: number) => set("timerOpacity", v),
     setMasterVolume: (v: number) => set("masterVolume", v),
     setAlarmVolume: (v: number) => set("alarmVolume", v),

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { AnimatePresence, motion } from "framer-motion"
-import { Maximize2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward } from "lucide-react"
+import { Maximize2, Mic2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward } from "lucide-react"
 import { splitClock } from "@/lib/utils"
 import { activeLyricIndex, parseLrc, type LyricLine } from "@/lib/lyrics"
 import type { PlayerSkin } from "@/lib/store/types"
@@ -196,6 +196,8 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
   const [pinned, setPinned] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
   const [large, setLarge] = useState(false)
+  // Lyrics only: the open panel is just the line being sung, filling the space.
+  const [lyricsOnly, setLyricsOnly] = useState(false)
   const open = hover || focused || pinned || large
   const lines = state.status === "synced" ? state.lines : []
   const line = index >= 0 && index < lines.length ? lines[index].text : ""
@@ -295,6 +297,16 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
             >
               <div className="px-4 pb-4">
                 <div className="flex justify-end gap-1 pb-1">
+                  <button
+                    type="button"
+                    className={`${smallBtn} ${lyricsOnly ? "bg-white/20 text-white" : ""}`}
+                    aria-pressed={lyricsOnly}
+                    onClick={() => setLyricsOnly(v => !v)}
+                    aria-label={lyricsOnly ? "Show controls" : "Show only lyrics"}
+                    title={lyricsOnly ? "Show controls" : "Show only lyrics"}
+                  >
+                    <Mic2 className="size-4" />
+                  </button>
                   <button type="button" className={smallBtn} onClick={onSearch} aria-label="Search YouTube" title="Search YouTube">
                     <Search className="size-4" />
                   </button>
@@ -311,7 +323,11 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
                     {large ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                   </button>
                 </div>
-                {large ? (
+                {lyricsOnly ? (
+                  <div className={`flex items-center ${large ? "min-h-48" : "min-h-24"}`}>
+                    {current(`${large ? "text-3xl" : "text-2xl"} leading-tight font-bold`)}
+                  </div>
+                ) : large ? (
                   <div className="space-y-3">
                     <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-linear-to-br from-violet-500 to-pink-500">
                       {cover && <Image src={cover} alt="" fill sizes="26rem" unoptimized className="object-cover" />}
@@ -329,7 +345,7 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
                       {transport}
                     </div>
                     <div className="flex min-w-0 flex-col justify-center border-white/15 sm:border-l sm:pl-4">
-                      {current("line-clamp-3 text-base leading-snug font-semibold")}
+                      {current("line-clamp-3 text-xl leading-snug font-bold")}
                     </div>
                   </div>
                 )}

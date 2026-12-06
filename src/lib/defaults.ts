@@ -46,8 +46,8 @@ export const DEFAULT_SETTINGS = {
   // Look of the YouTube now-playing card, and whether it shows synced lyrics.
   playerSkin: "spotify" as const,
   playerLyrics: false,
-  // Styled skins replace the video with their own art; this brings the video back.
-  playerShowVideo: false,
+  // The Cover card folded down to one compact row (the video is hidden while folded).
+  playerCollapsed: false,
   // Timer drag offsets from its centred home (px), and how visible it is (percent) — lets a
   // busy video background show through instead of fighting the digits.
   timerX: 0,

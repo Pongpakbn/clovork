@@ -1,9 +1,8 @@
 "use client"
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
-import { AnimatePresence, motion, Reorder, useDragControls, useMotionValue } from "framer-motion"
-import { ChevronDown, GripVertical, Mic2, Music, Palette, Pause, Play, Plus, Search, SkipBack, SkipForward, X } from "lucide-react"
-import Image from "next/image"
+import { AnimatePresence, motion, useDragControls, useMotionValue } from "framer-motion"
+import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward } from "lucide-react"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
 import { useYouTubeMediaSession } from "@/hooks/use-media-session"
@@ -29,129 +28,6 @@ import { SearchDialog } from "@/components/timer/search-dialog"
 import { PLAYER_SKINS } from "@/lib/store/types"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
-
-// Compact row label for a queued link — strip the scheme so "youtu.be/…"
-// fits the narrow card column (same treatment the mixer used).
-const shortUrl = (u: string) => {
-  const bare = u.replace(/^https?:\/\/(www\.)?/i, "")
-  return bare.length > 42 ? `${bare.slice(0, 41)}…` : bare
-}
-
-// ── Queue panel metadata ────────────────────────────────────────────────────
-// Titles for queued links come from YouTube's public oEmbed endpoint (no
-// key, called once per link and cached for the session). A failed fetch —
-// offline, dead video, blocked — caches null and the row falls back to the
-// short URL over a placeholder icon.
-interface YtMeta {
-  title: string
-  thumb?: string
-}
-
-const metaCache = new Map<string, Promise<YtMeta | null>>()
-function fetchQueueMeta(url: string): Promise<YtMeta | null> {
-  const hit = metaCache.get(url)
-  if (hit) return hit
-  // youtube.com's oEmbed sends no CORS headers, so this goes through our
-  // own /api/yt-meta proxy — a direct call here would always fail.
-  const p = fetch(`/api/yt-meta?url=${encodeURIComponent(url)}`)
-    .then(r => {
-      // Only a 404 is a lasting answer; throttling/outages may recover, so
-      // forget them and let the next mount try again.
-      if (!r.ok && r.status !== 404) metaCache.delete(url)
-      return r.ok ? r.json() : null
-    })
-    .then((d): YtMeta | null =>
-      d && typeof d.title === "string"
-        ? { title: d.title, thumb: typeof d.thumbnail_url === "string" ? d.thumbnail_url : undefined }
-        : null,
-    )
-    .catch(() => {
-      metaCache.delete(url)
-      return null
-    })
-  metaCache.set(url, p)
-  return p
-}
-
-function useQueueMeta(url: string): YtMeta | null {
-  const [meta, setMeta] = useState<YtMeta | null>(null)
-  useEffect(() => {
-    let alive = true
-    fetchQueueMeta(url).then(m => {
-      if (alive) setMeta(m)
-    })
-    return () => {
-      alive = false
-    }
-  }, [url])
-  return meta
-}
-
-// One row of the expanded queue: cover thumbnail (direct from i.ytimg.com
-// for videos, oEmbed's for playlists), oEmbed title or short-URL fallback,
-// click to play, X to remove, grip to drag-reorder (handle-only — the row
-// body must stay a click target). The currently loaded entry is highlighted.
-function QueueRow({ url, active, onPlay, onRemove, onDragEnd }: {
-  url: string
-  active: boolean
-  onPlay: () => void
-  onRemove: () => void
-  onDragEnd: () => void
-}) {
-  const meta = useQueueMeta(url)
-  const [imgFailed, setImgFailed] = useState(false)
-  const rowControls = useDragControls()
-  const videoId = parseYouTubeUrl(url)?.videoId
-  const src = videoId ? youTubeThumbnailUrl(videoId) : meta?.thumb ?? null
-  const label = meta?.title ?? shortUrl(url)
-  return (
-    <Reorder.Item
-      value={url}
-      dragListener={false}
-      dragControls={rowControls}
-      onDragEnd={onDragEnd}
-      className="flex items-center gap-0.5"
-    >
-      <button
-        type="button"
-        onPointerDown={e => rowControls.start(e)}
-        aria-label={`Reorder ${label}`}
-        title="Drag to reorder"
-        className="shrink-0 cursor-grab touch-none select-none text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing"
-      >
-        <GripVertical className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={onPlay}
-        title={label}
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-foreground/5 ${active ? "bg-foreground/10" : ""}`}
-      >
-        <span className="relative h-8 w-14 shrink-0 overflow-hidden rounded bg-muted/50">
-          {src && !imgFailed ? (
-            <Image
-              src={src}
-              alt=""
-              fill
-              sizes="56px"
-              className="object-cover"
-              draggable={false}
-              onError={() => setImgFailed(true)}
-            />
-          ) : (
-            <Music className="absolute inset-0 m-auto h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          )}
-        </span>
-        <span className={`min-w-0 flex-1 truncate text-[11px] ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}>
-          {label}
-        </span>
-      </button>
-      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onRemove} aria-label={`Remove ${label}`}>
-        <X className="h-3.5 w-3.5" />
-      </Button>
-    </Reorder.Item>
-  )
-}
 
 // Viewport gate for a desktop-only card — matches the lg breakpoint so JS
 // stops polling (and the card unmounts) on the device classes where the CSS
@@ -207,27 +83,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // player actually landed there — clearing immediately would flash the thumb
   // back to the pre-seek position for up to one poll interval.
   const [seekHold, setSeekHold] = useState<number | null>(null)
-  // The queue panel behind the header chevron, and its link input.
-  const [queueOpen, setQueueOpen] = useState(false)
-  const [queueInput, setQueueInput] = useState("")
   // The YouTube search dialog (opened from the search button on the card).
   const [searchOpen, setSearchOpen] = useState(false)
-  // Order while a row is being dragged. onReorder fires on every swap
-  // mid-drag; persisting each one wrote the whole settings blob to storage
-  // over and over, so the draft lives here and is saved once on drop.
-  const [draftQueue, setDraftQueue] = useState<string[] | null>(null)
-  const draftQueueRef = useRef<string[] | null>(null)
-  const queue = draftQueue ?? s.youtubeQueue ?? []
-  const updateDraft = (q: string[]) => {
-    draftQueueRef.current = q
-    setDraftQueue(q)
-  }
-  const commitDraft = () => {
-    const q = draftQueueRef.current
-    draftQueueRef.current = null
-    setDraftQueue(null)
-    if (q) s.setYouTubeQueue(q)
-  }
 
   // Mirror state for the interval closure + release tracking (refs read in
   // the poll; states drive the render). Active pointers are tracked by id —
@@ -306,7 +163,9 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const skin = s.playerSkin ?? "spotify"
   // A styled skin stands in for the video; the eye button on the card brings it back.
   const cover = skin === "spotify"
-  const hideVideo = skin === "island"
+  // Folded Cover: one compact row, the video hidden (audio keeps playing).
+  const collapsed = cover && !!s.playerCollapsed
+  const hideVideo = skin === "island" || collapsed
   const cycleSkin = () => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
 
@@ -428,8 +287,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // the card only renders once one is set, so every link pasted here joins
   // the queue. Same validation rules the queue always had: parseable, not a
   // dupe of the main link or of another entry, 50 max.
-  const addToQueue = (link?: string) => {
-    const trimmed = (link ?? queueInput).trim()
+  const addToQueue = (link: string) => {
+    const trimmed = link.trim()
     if (!trimmed) {
       toast.error("Please enter a YouTube link")
       return
@@ -454,7 +313,6 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
       return
     }
     s.setYouTubeQueue([...(s.youtubeQueue ?? []), trimmed])
-    if (!link) setQueueInput("")
     toast.success("Added to queue")
   }
 
@@ -497,21 +355,20 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
             >
               <Mic2 className="h-4 w-4" />
             </Button>)}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 shrink-0"
-              aria-expanded={queueOpen}
-              aria-label={queueOpen ? "Hide queue" : "Show queue"}
-              onClick={() => setQueueOpen(o => !o)}
-              // The chevron lives on the drag surface but must behave as a
-              // plain button — no drag from its presses, no position reset
-              // from a double-click.
-              onPointerDown={e => e.stopPropagation()}
-              onDoubleClick={e => e.stopPropagation()}
-            >
-              <ChevronDown className={`h-4 w-4 transition-transform ${queueOpen ? "rotate-180" : ""}`} />
-            </Button>
+            {cover && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 shrink-0"
+                aria-label="Minimize player"
+                title="Minimize"
+                onClick={() => s.setPlayerCollapsed(true)}
+                onPointerDown={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}
+              >
+                <Minimize2 className="h-4 w-4" />
+              </Button>
+            )}
     </>
   )
 
@@ -662,121 +519,107 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           }}
           whileDrag={{ cursor: "grabbing" }}
           className={`group fixed overflow-hidden rounded-2xl shadow-2xl ${
-            cover ? "z-[45] flex min-h-[min(34rem,calc(100dvh-4rem))] flex-col text-white" : "z-30 border border-border bg-background/70 backdrop-blur-2xl"
+            cover ? `z-[45] flex flex-col text-white ${collapsed ? "bg-black/80 backdrop-blur-xl" : "min-h-[min(34rem,calc(100dvh-4rem))]"}` : "z-30 border border-border bg-background/70 backdrop-blur-2xl"
           } ${wide ? `left-8 top-8 ${cover ? "w-[22rem]" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"}`}
         >
-          <div
-            onPointerDown={e => wide && dragControls.start(e)}
-            onDoubleClick={() => {
-              x.set(0)
-              y.set(0)
-              s.setNowPlayingPos(0, 0)
-            }}
-            title={wide ? "Drag to move · double-click to reset" : undefined}
-            className={`relative flex select-none items-center gap-2.5 p-3 pb-2 ${cover ? "[&_button]:text-white [&_span]:text-white/80 " : ""}${
-              wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
-            } ${
-              ""
-            }`}
-          >
-            {cover && <span className="flex-1 text-xs font-medium text-muted-foreground">Now playing</span>}
-            <div className={`min-w-0 flex-1 ${cover ? "hidden" : ""}`}>
-              <p
-                className={`truncate text-xs font-medium ${broken ? "text-destructive" : ""}`}
-                title={info?.title || undefined}
-              >
+          {collapsed ? (
+            <div
+              className={`flex select-none items-center gap-3 p-3 ${wide ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
+              onPointerDown={e => wide && dragControls.start(e)}
+              onDoubleClick={() => {
+                x.set(0)
+                y.set(0)
+                s.setNowPlayingPos(0, 0)
+              }}
+              title={wide ? "Drag to move · double-click to reset" : undefined}
+            >
+              {info?.videoId ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={youTubeThumbnailUrl(info.videoId)} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" draggable={false} />
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted/50"><Music className="h-4 w-4" /></div>
+              )}
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold" title={info?.title || undefined}>
                 {broken ? "Can't play this link" : info?.title || "Loading…"}
               </p>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                {clock(position)} / {duration > 0 ? clock(duration) : "—"}
-              </p>
-            </div>
-            {toolbarEl}
-          </div>
-
-          {/* The real player (YouTube's policy asks for at least 200×200 and
-              an unobstructed view). The permanent host div is pinned over this
-              slot — see the effect above. */}
-          {!hideVideo && (
-            <div
-              ref={slotRef}
-              className={cover ? "pointer-events-none absolute inset-0 rounded-2xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"}
-              aria-hidden
-            />
-          )}
-          {cover && <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/0 to-black/90" aria-hidden />}
-          {cover ? (
-            <div className="relative flex min-h-48 flex-1 items-end px-4 pb-3">
-              <CoverLyrics title={info?.title ?? ""} duration={duration} position={position} />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-white"
+                disabled={loading || broken}
+                onClick={() => toggleYouTubePlayback()}
+                onPointerDown={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}
+                aria-label={info?.playing ? "Pause" : "Play"}
+              >
+                {info?.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-white"
+                onClick={() => s.setPlayerCollapsed(false)}
+                onPointerDown={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}
+                aria-label="Expand player"
+                title="Expand"
+              >
+                <Maximize2 className="h-4 w-4" />
+              </Button>
             </div>
           ) : (
-            s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />
-          )}
+            <>
+            <div
+              onPointerDown={e => wide && dragControls.start(e)}
+              onDoubleClick={() => {
+                x.set(0)
+                y.set(0)
+                s.setNowPlayingPos(0, 0)
+              }}
+              title={wide ? "Drag to move · double-click to reset" : undefined}
+              className={`relative flex select-none items-center gap-2.5 p-3 pb-2 ${cover ? "[&_button]:text-white [&_span]:text-white/80 " : ""}${
+                wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
+              } ${
+                ""
+              }`}
+            >
+              {cover && <span className="flex-1 text-xs font-medium text-muted-foreground">Now playing</span>}
+              <div className={`min-w-0 flex-1 ${cover ? "hidden" : ""}`}>
+                <p
+                  className={`truncate text-xs font-medium ${broken ? "text-destructive" : ""}`}
+                  title={info?.title || undefined}
+                >
+                  {broken ? "Can't play this link" : info?.title || "Loading…"}
+                </p>
+                <p className="font-mono text-[11px] text-muted-foreground">
+                  {clock(position)} / {duration > 0 ? clock(duration) : "—"}
+                </p>
+              </div>
+              {toolbarEl}
+            </div>
 
-          {controlsEl}
-
-          <AnimatePresence initial={false}>
-            {queueOpen && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.25, ease: "easeOut" }}
-                className={`relative overflow-hidden border-t ${cover ? "border-white/10 bg-black/70 backdrop-blur-xl" : "border-border/50"}`}
-                // The card may sit near the screen's bottom edge — once the
-                // panel has expanded, nudge the whole card back in bounds.
-                onAnimationComplete={commitPos}
-              >
-                <div className="space-y-2 p-3 pt-2.5">
-                  <form
-                    className="flex gap-1.5"
-                    onSubmit={e => {
-                      e.preventDefault()
-                      addToQueue()
-                    }}
-                  >
-                    <input
-                      type="text"
-                      inputMode="url"
-                      value={queueInput}
-                      onChange={e => setQueueInput(e.target.value)}
-                      placeholder="Add a link to the queue…"
-                      aria-label="Queue link"
-                      className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-border/50 bg-transparent text-xs focus:outline-none focus:border-foreground/20"
-                    />
-                    <Button type="submit" size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label="Add to queue">
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                  </form>
-                  {queue.length > 0 ? (
-                    <Reorder.Group
-                      axis="y"
-                      as="ul"
-                      values={queue}
-                      onReorder={updateDraft}
-                      className="max-h-48 space-y-0.5 overflow-y-auto scrollbar-hide"
-                      aria-label="YouTube queue"
-                    >
-                      {queue.map(u => (
-                        <QueueRow
-                          key={u}
-                          url={u}
-                          active={youTubeRefKey(u) === (youTubeLoadedRefKey() ?? info?.loadedRefKey)}
-                          onPlay={() => playYouTubeUrl(u)}
-                          onRemove={() => s.setYouTubeQueue((s.youtubeQueue ?? []).filter(q => q !== u))}
-                          onDragEnd={commitDraft}
-                        />
-                      ))}
-                    </Reorder.Group>
-                  ) : (
-                    <p className="text-[11px] text-muted-foreground">
-                      Queue is empty — Next hands off to YouTube&apos;s radio mix.
-                    </p>
-                  )}
-                </div>
-              </motion.div>
+            {/* The real player (YouTube's policy asks for at least 200×200 and
+                an unobstructed view). The permanent host div is pinned over this
+                slot — see the effect above. */}
+            {!hideVideo && (
+              <div
+                ref={slotRef}
+                className={cover ? "pointer-events-none absolute inset-0 rounded-2xl" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"}
+                aria-hidden
+              />
             )}
-          </AnimatePresence>
+            {cover && <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/0 to-black/90" aria-hidden />}
+            {cover ? (
+              <div className="relative flex min-h-48 flex-1 items-end px-4 pb-3">
+                <CoverLyrics title={info?.title ?? ""} duration={duration} position={position} />
+              </div>
+            ) : (
+              s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />
+            )}
+
+            {controlsEl}
+            </>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
