@@ -553,7 +553,9 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           dragListener={false}
           dragControls={dragControls}
           dragMomentum={false}
-          style={wide ? (cover ? (collapsed ? { x, y, width: 352 } : { x, y, width: widthMV, minHeight: minHeightMV }) : { x, y }) : undefined}
+          // minHeight: 0 when folded: framer-motion keeps a removed MotionValue style inline, so the
+          // open card's video height would otherwise stay on the folded row.
+          style={wide ? (cover ? (collapsed ? { x, y, width: 352, minHeight: 0 } : { x, y, width: widthMV, minHeight: minHeightMV }) : { x, y }) : undefined}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
