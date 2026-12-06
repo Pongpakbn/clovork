@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { AnimatePresence, motion } from "framer-motion"
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react"
+import { Maximize2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward } from "lucide-react"
 import { splitClock } from "@/lib/utils"
 import { activeLyricIndex, parseLrc, type LyricLine } from "@/lib/lyrics"
 import type { PlayerSkin } from "@/lib/store/types"
@@ -175,31 +175,88 @@ export interface IslandProps extends ArtProps {
   onToggle: () => void
   onNext: () => void
   onSeek: (seconds: number) => void
+  onSearch: () => void
+  onStyle: () => void
+  styleLabel: string
 }
 
 const clock = (t: number) => splitClock(Math.max(0, Math.floor(t))).join(":")
 
 /**
- * The Island: a notch on the top edge. Collapsed it is one line (cover tile,
- * play bars, the lyric being sung, page dots). Hover, keyboard focus or a click
- * on the line expands it into the control surface: title, seek bar, previous /
- * play-pause / next, and three lines of lyrics. The real YouTube player stays
- * in the card.
+ * The top bar: the whole player lives in one notch on the top edge. Collapsed it
+ * is one line (cover tile, play bars, the lyric being sung). Hover, keyboard focus
+ * or a click expands it into the control surface (title, seek bar, previous /
+ * play-pause / next, search, style); the expand button makes it large: cover on
+ * top and only the line being sung below. The real YouTube player stays hidden.
  */
-export function SongIsland({ title, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek }: IslandProps) {
+export function SongIsland({ title, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel }: IslandProps) {
   const { state, index } = useLyricWindow(title, duration, position, true)
   const [hover, setHover] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
-  const open = hover || focused || pinned
+  const [large, setLarge] = useState(false)
+  const open = hover || focused || pinned || large
   const lines = state.status === "synced" ? state.lines : []
-  const at = (i: number) => (i >= 0 && i < lines.length ? lines[i].text : "")
-  const line = index >= 0 ? at(index) : ""
+  const line = index >= 0 && index < lines.length ? lines[index].text : ""
   const shown = scrub ?? position
   // Concave flares where the notch meets the page edge.
   const flare = "absolute top-0 size-5"
   const iconBtn = "flex size-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 disabled:opacity-40"
+  const smallBtn = "flex size-7 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+
+  const seek = (
+    <>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(1, Math.floor(duration))}
+        step={1}
+        value={Math.min(shown, Math.max(1, Math.floor(duration)))}
+        disabled={disabled || duration <= 0}
+        aria-label="Seek"
+        className="h-1 w-full cursor-pointer accent-white"
+        onChange={e => setScrub(Number(e.target.value))}
+        onPointerUp={() => { if (scrub !== null) { onSeek(scrub); setScrub(null) } }}
+        onKeyUp={() => { if (scrub !== null) { onSeek(scrub); setScrub(null) } }}
+      />
+      <div className="flex justify-between font-mono text-[11px] text-white/60">
+        <span>{clock(shown)}</span>
+        <span>{duration > 0 ? "-" + clock(duration - shown) : "—"}</span>
+      </div>
+    </>
+  )
+  const transport = (
+    <div className="flex items-center justify-center gap-2">
+      <button type="button" className={iconBtn} disabled={disabled} onClick={onPrevious} aria-label="Previous track">
+        <SkipBack className="size-5" />
+      </button>
+      <button type="button" className={iconBtn} disabled={disabled} onClick={onToggle} aria-label={playing ? "Pause" : "Play"}>
+        {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
+      </button>
+      <button type="button" className={iconBtn} disabled={disabled} onClick={onNext} aria-label="Next track">
+        <SkipForward className="size-5" />
+      </button>
+    </div>
+  )
+  // Only the line being sung, held in place; it fades to the next one rather than scrolling.
+  const current = (cls: string) =>
+    state.status === "synced" ? (
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p
+          key={index}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className={cls}
+        >
+          {line || "♪"}
+        </motion.p>
+      </AnimatePresence>
+    ) : (
+      <p className="text-xs text-white/50">{state.status === "loading" ? "Looking for lyrics…" : "No synced lyrics for this track"}</p>
+    )
 
   return (
     <div
@@ -211,20 +268,22 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
     >
       <div className={`${flare} -left-5`} style={{ background: "radial-gradient(circle at 0 100%, transparent 19px, #000 20px)" }} aria-hidden />
       <div className={`${flare} -right-5`} style={{ background: "radial-gradient(circle at 100% 100%, transparent 19px, #000 20px)" }} aria-hidden />
-      <div className={`w-[min(92vw,44rem)] overflow-hidden rounded-b-3xl bg-black text-white shadow-lg transition-[width] duration-300`}>
-        <button
-          type="button"
-          className="flex h-16 w-full items-center gap-4 px-4 text-left"
-          aria-expanded={open}
-          aria-label={open ? "Collapse song island" : "Expand song island"}
-          onClick={() => setPinned(p => !p)}
-        >
-          <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-linear-to-br from-violet-500 to-pink-500">
-            {cover && <Image src={cover} alt="" fill sizes="40px" unoptimized className="object-cover" />}
-          </span>
-          <PlayBars playing={playing} />
-          <span className="min-w-0 flex-1 truncate text-lg leading-none font-bold">{line || title || "\u266A"}</span>
-        </button>
+      <div className={`${large ? "w-[min(92vw,26rem)]" : "w-[min(92vw,44rem)]"} overflow-hidden rounded-b-3xl bg-black text-white shadow-lg transition-[width] duration-300`}>
+        {!large && (
+          <button
+            type="button"
+            className="flex h-16 w-full items-center gap-4 px-4 text-left"
+            aria-expanded={open}
+            aria-label={open ? "Collapse song island" : "Expand song island"}
+            onClick={() => setPinned(p => !p)}
+          >
+            <span className="relative size-10 shrink-0 overflow-hidden rounded-xl bg-linear-to-br from-violet-500 to-pink-500">
+              {cover && <Image src={cover} alt="" fill sizes="40px" unoptimized className="object-cover" />}
+            </span>
+            <PlayBars playing={playing} />
+            <span className="min-w-0 flex-1 truncate text-lg leading-none font-bold">{line || title || "♪"}</span>
+          </button>
+        )}
         <AnimatePresence initial={false}>
           {open && (
             <motion.div
@@ -234,49 +293,46 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
               transition={{ duration: 0.25, ease: "easeOut" }}
               className="overflow-hidden"
             >
-              <div className="grid gap-4 px-4 pb-4 sm:grid-cols-2">
-                <div className="min-w-0 space-y-2">
-                  <p className="truncate text-sm font-semibold" title={title}>{title || "Loading…"}</p>
-                  <input
-                    type="range"
-                    min={0}
-                    max={Math.max(1, Math.floor(duration))}
-                    step={1}
-                    value={Math.min(shown, Math.max(1, Math.floor(duration)))}
-                    disabled={disabled || duration <= 0}
-                    aria-label="Seek"
-                    className="h-1 w-full cursor-pointer accent-white"
-                    onChange={e => setScrub(Number(e.target.value))}
-                    onPointerUp={() => { if (scrub !== null) { onSeek(scrub); setScrub(null) } }}
-                    onKeyUp={() => { if (scrub !== null) { onSeek(scrub); setScrub(null) } }}
-                  />
-                  <div className="flex justify-between font-mono text-[11px] text-white/60">
-                    <span>{clock(shown)}</span>
-                    <span>{duration > 0 ? "-" + clock(duration - shown) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-center gap-2">
-                    <button type="button" className={iconBtn} disabled={disabled} onClick={onPrevious} aria-label="Previous track">
-                      <SkipBack className="size-5" />
-                    </button>
-                    <button type="button" className={iconBtn} disabled={disabled} onClick={onToggle} aria-label={playing ? "Pause" : "Play"}>
-                      {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
-                    </button>
-                    <button type="button" className={iconBtn} disabled={disabled} onClick={onNext} aria-label="Next track">
-                      <SkipForward className="size-5" />
-                    </button>
-                  </div>
+              <div className="px-4 pb-4">
+                <div className="flex justify-end gap-1 pb-1">
+                  <button type="button" className={smallBtn} onClick={onSearch} aria-label="Search YouTube" title="Search YouTube">
+                    <Search className="size-4" />
+                  </button>
+                  <button type="button" className={smallBtn} onClick={onStyle} aria-label={`Style: ${styleLabel} (click to change)`} title={`Style: ${styleLabel}`}>
+                    <Palette className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className={smallBtn}
+                    onClick={() => setLarge(l => !l)}
+                    aria-label={large ? "Make smaller" : "Make larger"}
+                    title={large ? "Make smaller" : "Make larger"}
+                  >
+                    {large ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+                  </button>
                 </div>
-                <div className="flex min-w-0 flex-col justify-center gap-1 border-white/15 sm:border-l sm:pl-4">
-                  {state.status === "synced" ? (
-                    <>
-                      <p className="truncate text-xs text-white/45">{at(index - 1) || "\u00A0"}</p>
-                      <p className="line-clamp-2 text-sm leading-snug font-semibold">{index >= 0 ? at(index) || "\u266A" : "\u266A"}</p>
-                      <p className="truncate text-xs text-white/45">{at(index + 1) || "\u00A0"}</p>
-                    </>
-                  ) : (
-                    <p className="text-xs text-white/50">{state.status === "loading" ? "Looking for lyrics…" : "No synced lyrics for this track"}</p>
-                  )}
-                </div>
+                {large ? (
+                  <div className="space-y-3">
+                    <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-linear-to-br from-violet-500 to-pink-500">
+                      {cover && <Image src={cover} alt="" fill sizes="26rem" unoptimized className="object-cover" />}
+                    </div>
+                    <p className="truncate text-sm font-semibold" title={title}>{title || "Loading…"}</p>
+                    <div className="flex min-h-20 items-center">{current("text-2xl leading-tight font-bold")}</div>
+                    <div className="space-y-2">{seek}</div>
+                    {transport}
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-2">
+                      <p className="truncate text-sm font-semibold" title={title}>{title || "Loading…"}</p>
+                      {seek}
+                      {transport}
+                    </div>
+                    <div className="flex min-w-0 flex-col justify-center border-white/15 sm:border-l sm:pl-4">
+                      {current("line-clamp-3 text-base leading-snug font-semibold")}
+                    </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           )}

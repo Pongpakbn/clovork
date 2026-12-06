@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, Reorder, useDragControls, useMotionValue } from "framer-motion"
-import { ChevronDown, Eye, EyeOff, GripVertical, Mic2, Music, Palette, Pause, Play, Plus, Search, SkipBack, SkipForward, X } from "lucide-react"
+import { ChevronDown, GripVertical, Mic2, Music, Palette, Pause, Play, Plus, Search, SkipBack, SkipForward, X } from "lucide-react"
 import Image from "next/image"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
@@ -306,7 +306,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const skin = s.playerSkin ?? "spotify"
   // A styled skin stands in for the video; the eye button on the card brings it back.
   const cover = skin === "spotify"
-  const hideVideo = skin === "island" && !s.playerShowVideo
+  const hideVideo = skin === "island"
+  const cycleSkin = () => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
 
   // ── Drag-to-move ────────────────────────────────────────────────────────
@@ -477,28 +478,13 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
               className="h-7 w-7 shrink-0"
               aria-label={`Style: ${SKIN_LABELS[skin]} (click to change)`}
               title={`Style: ${SKIN_LABELS[skin]}`}
-              onClick={() => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])}
+              onClick={cycleSkin}
               onPointerDown={e => e.stopPropagation()}
               onDoubleClick={e => e.stopPropagation()}
             >
               <Palette className="h-4 w-4" />
             </Button>
-            {skin === "island" && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`h-7 w-7 shrink-0 ${s.playerShowVideo ? "text-foreground" : "text-muted-foreground"}`}
-                aria-pressed={!!s.playerShowVideo}
-                aria-label={s.playerShowVideo ? "Hide video" : "Show video"}
-                title={s.playerShowVideo ? "Hide the YouTube video" : "Show the YouTube video"}
-                onClick={() => s.setPlayerShowVideo(!s.playerShowVideo)}
-                onPointerDown={e => e.stopPropagation()}
-                onDoubleClick={e => e.stopPropagation()}
-              >
-                {s.playerShowVideo ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              </Button>
-            )}
-            {!cover && (<Button
+                        {!cover && (<Button
               variant="ghost"
               size="icon"
               className={`h-7 w-7 shrink-0 ${s.playerLyrics ? "text-foreground" : "text-muted-foreground"}`}
@@ -647,10 +633,13 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
             seekAtRef.current = Date.now()
             setSeekHold(t)
           }}
+          onSearch={() => setSearchOpen(true)}
+          onStyle={cycleSkin}
+          styleLabel={SKIN_LABELS[skin]}
         />
       )}
     <AnimatePresence>
-      {visible && (
+      {visible && skin !== "island" && (
         <motion.div
           key="now-playing"
           ref={cardRef}
