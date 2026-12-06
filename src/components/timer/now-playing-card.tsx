@@ -300,7 +300,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // can never start anything.
   const broken = !!info && !info.title && !info.videoId
   const duration = info?.duration ?? 0
-  const skin = s.playerSkin ?? "classic"
+  const skin = s.playerSkin ?? "spotify"
   // A styled skin stands in for the video; the eye button on the card brings it back.
   const cover = skin === "spotify"
   const hideVideo = skin === "island" && !s.playerShowVideo
@@ -609,7 +609,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
 
   return (
     <>
-      {visible && (skin === "island" || !!s.playerLyricsBar) && (
+      {visible && skin === "island" && (
         <SongIsland
           title={info?.title ?? ""}
           cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}

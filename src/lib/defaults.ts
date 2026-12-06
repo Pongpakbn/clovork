@@ -44,10 +44,8 @@ export const DEFAULT_SETTINGS = {
   mascot: "mario_yoshi" as const,
   autoBreathingAfterBreak: false,
   // Look of the YouTube now-playing card, and whether it shows synced lyrics.
-  playerSkin: "classic" as const,
+  playerSkin: "spotify" as const,
   playerLyrics: false,
-  // Optional one-line lyrics bar pinned to the top of the page (off: one song display at a time).
-  playerLyricsBar: false,
   // Styled skins replace the video with their own art; this brings the video back.
   playerShowVideo: false,
   // Timer drag offsets from its centred home (px), and how visible it is (percent) — lets a

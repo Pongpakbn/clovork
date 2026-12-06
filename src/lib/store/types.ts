@@ -12,7 +12,7 @@ const TIMER_THEME_IDS = Object.keys(TIMER_THEMES) as [TimerThemeType, ...TimerTh
 const MASCOT_IDS = MASCOT_OPTIONS.map((m) => m.id) as [MascotType, ...MascotType[]]
 const ALARM_IDS = ALARM_SOUNDS.map((a) => a.id) as [AlarmType, ...AlarmType[]]
 
-export const PLAYER_SKINS = ["classic", "spotify", "island"] as const
+export const PLAYER_SKINS = ["spotify", "island"] as const
 export type PlayerSkin = (typeof PLAYER_SKINS)[number]
 
 const volume = (fallback: number) => z.number().min(0).max(100).catch(fallback)
@@ -58,7 +58,6 @@ export const settingsSchema = z.object({
   autoBreathingAfterBreak: z.boolean().catch(DEFAULT_SETTINGS.autoBreathingAfterBreak),
   playerSkin: z.enum(PLAYER_SKINS).catch(DEFAULT_SETTINGS.playerSkin),
   playerLyrics: z.boolean().catch(DEFAULT_SETTINGS.playerLyrics),
-  playerLyricsBar: z.boolean().catch(DEFAULT_SETTINGS.playerLyricsBar),
   playerShowVideo: z.boolean().catch(DEFAULT_SETTINGS.playerShowVideo),
   timerX: z.number().catch(0),
   timerY: z.number().catch(0),

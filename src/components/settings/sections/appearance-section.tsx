@@ -266,7 +266,7 @@ function TimerPlacementSection() {
 }
 
 function PlayerStyleSection() {
-  const { playerSkin, setPlayerSkin, playerLyrics, setPlayerLyrics, playerLyricsBar, setPlayerLyricsBar } = useSettings()
+  const { playerSkin, setPlayerSkin } = useSettings()
   return (
     <SettingsGroup title="YouTube Player Style">
       <div className="grid grid-cols-2 gap-2">
@@ -283,14 +283,6 @@ function PlayerStyleSection() {
           </button>
         ))}
       </div>
-      <label className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
-        Show lyrics (matched from the video title, may be wrong)
-        <input type="checkbox" checked={playerLyrics} onChange={e => setPlayerLyrics(e.target.checked)} />
-      </label>
-      <label className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
-        One-line lyrics bar at the top of the page
-        <input type="checkbox" checked={playerLyricsBar} onChange={e => setPlayerLyricsBar(e.target.checked)} />
-      </label>
     </SettingsGroup>
   )
 }
