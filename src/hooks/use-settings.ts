@@ -279,6 +279,7 @@ export function useSettings() {
     setPlayerSkin: (v: PlayerSkin) => set("playerSkin", v),
     setPlayerLyrics: (v: boolean) => set("playerLyrics", v),
     setPlayerLyricsOnly: (v: boolean) => set("playerLyricsOnly", v),
+    setPlayerWidth: (v: number) => set("playerWidth", v),
     setPlayerCollapsed: (v: boolean) => set("playerCollapsed", v),
     setTimerOpacity: (v: number) => set("timerOpacity", v),
     setMasterVolume: (v: number) => set("masterVolume", v),

@@ -165,6 +165,11 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const cover = skin === "spotify"
   // Folded Cover: one compact row, the video hidden (audio keeps playing).
   const collapsed = cover && !!s.playerCollapsed
+  // Resizable Cover: drag the bottom-right corner; the height follows the width.
+  const [liveWidth, setLiveWidth] = useState<number | null>(null)
+  const resizeRef = useRef<{ x: number; w: number } | null>(null)
+  const coverWidth = liveWidth ?? s.playerWidth ?? 352
+  const clampWidth = (w: number) => Math.round(Math.min(560, Math.max(256, w)))
   const hideVideo = skin === "island" || collapsed
   const cycleSkin = () => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
@@ -508,7 +513,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           dragListener={false}
           dragControls={dragControls}
           dragMomentum={false}
-          style={wide ? { x, y } : undefined}
+          style={wide ? (cover ? { x, y, width: coverWidth, ...(collapsed ? {} : { minHeight: `min(${Math.round((coverWidth * 34) / 22)}px, calc(100dvh - 4rem))` }) } : { x, y }) : undefined}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
@@ -523,8 +528,8 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           }}
           whileDrag={{ cursor: "grabbing" }}
           className={`group fixed overflow-hidden rounded-2xl shadow-2xl ${
-            cover ? `z-[45] flex flex-col text-white ${collapsed ? "bg-black/80 backdrop-blur-xl" : "min-h-[min(34rem,calc(100dvh-4rem))]"}` : "z-30 border border-border bg-background/70 backdrop-blur-2xl"
-          } ${wide ? `left-8 top-8 ${cover ? "w-[22rem]" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"}`}
+            cover ? `z-[45] flex flex-col text-white ${collapsed ? "bg-black/80 backdrop-blur-xl" : ""}` : "z-30 border border-border bg-background/70 backdrop-blur-2xl"
+          } ${wide ? `left-8 top-8 ${cover ? "" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"}`}
         >
           {collapsed ? (
             <div
@@ -623,6 +628,41 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
 
             {controlsEl}
             </>
+          )}
+          {cover && !collapsed && wide && (
+            <div
+              role="separator"
+              aria-label="Resize player"
+              title="Drag to resize · double-click to reset"
+              className="absolute right-0 bottom-0 z-20 flex size-6 cursor-nwse-resize touch-none items-end justify-end p-1.5 text-white/60 hover:text-white"
+              onPointerDown={e => {
+                e.stopPropagation()
+                e.currentTarget.setPointerCapture(e.pointerId)
+                resizeRef.current = { x: e.clientX, w: coverWidth }
+              }}
+              onPointerMove={e => {
+                const r = resizeRef.current
+                if (r) setLiveWidth(clampWidth(r.w + e.clientX - r.x))
+              }}
+              onPointerUp={() => {
+                if (resizeRef.current && liveWidth !== null) s.setPlayerWidth(liveWidth)
+                resizeRef.current = null
+                setLiveWidth(null)
+                requestAnimationFrame(commitPos)
+              }}
+              onPointerCancel={() => {
+                resizeRef.current = null
+                setLiveWidth(null)
+              }}
+              onDoubleClick={e => {
+                e.stopPropagation()
+                s.setPlayerWidth(352)
+              }}
+            >
+              <svg viewBox="0 0 10 10" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+                <path d="M9 3 3 9M9 7 7 9" />
+              </svg>
+            </div>
           )}
         </motion.div>
       )}
