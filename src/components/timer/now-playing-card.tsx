@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, Reorder, useDragControls, useMotionValue } from "framer-motion"
-import { ChevronDown, GripVertical, Mic2, Music, Palette, Pause, Play, Plus, SkipBack, SkipForward, X } from "lucide-react"
+import { ChevronDown, Eye, EyeOff, GripVertical, Mic2, Music, Palette, Pause, Play, Plus, SkipBack, SkipForward, X } from "lucide-react"
 import Image from "next/image"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
@@ -301,6 +301,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const broken = !!info && !info.title && !info.videoId
   const duration = info?.duration ?? 0
   const skin = s.playerSkin ?? "classic"
+  // A styled skin stands in for the video; the eye button on the card brings it back.
+  const hideVideo = skin !== "classic" && !s.playerShowVideo
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
 
   // ── Drag-to-move ────────────────────────────────────────────────────────
@@ -346,7 +348,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // Pin the permanent player host over this card's slot (and keep it there
   // through drags, scale animations and resizes) while the card is visible.
   useEffect(() => {
-    if (!visible) return
+    if (!visible || hideVideo) return
     const host = document.getElementById(YT_PLAYER_HOST_ID)
     if (!host) return
     let raf = 0
@@ -369,7 +371,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
       cancelAnimationFrame(raf)
       host.style.display = "none"
     }
-  }, [visible])
+  }, [visible, hideVideo])
 
   const handleNext = () => {
     if (info?.isPlaylist) {
@@ -521,6 +523,21 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
             >
               <Palette className="h-4 w-4" />
             </Button>
+            {skin !== "classic" && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-7 w-7 shrink-0 ${s.playerShowVideo ? "text-foreground" : "text-muted-foreground"}`}
+                aria-pressed={!!s.playerShowVideo}
+                aria-label={s.playerShowVideo ? "Hide video" : "Show video"}
+                title={s.playerShowVideo ? "Hide the YouTube video" : "Show the YouTube video"}
+                onClick={() => s.setPlayerShowVideo(!s.playerShowVideo)}
+                onPointerDown={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}
+              >
+                {s.playerShowVideo ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -565,7 +582,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
               position={position}
             />
           )}
-          <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />
+          {!hideVideo && <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />}
           {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
           <div className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}>

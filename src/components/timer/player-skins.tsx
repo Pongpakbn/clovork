@@ -318,11 +318,6 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
           </span>
           <PlayBars playing={playing} />
           <span className="min-w-0 flex-1 truncate text-lg leading-none font-bold">{line || title || "\u266A"}</span>
-          <span className="flex shrink-0 items-center gap-1" aria-hidden>
-            {[0, 1, 2, 3, 4].map(i => (
-              <span key={i} className={`size-1 rounded-full ${i === 0 ? "w-3 bg-white" : "bg-white/40"}`} />
-            ))}
-          </span>
         </button>
         <AnimatePresence initial={false}>
           {open && (
