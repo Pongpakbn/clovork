@@ -46,8 +46,9 @@ export const DEFAULT_SETTINGS = {
   // Look of the YouTube now-playing card, and whether it shows synced lyrics.
   playerSkin: "classic" as const,
   playerLyrics: false,
-  // Where the timer cluster sits, and how visible it is (percent) — lets a
+  // Timer drag offsets from its centred home (px), and how visible it is (percent) — lets a
   // busy video background show through instead of fighting the digits.
-  timerPosition: "center" as const,
+  timerX: 0,
+  timerY: 0,
   timerOpacity: 100,
 }

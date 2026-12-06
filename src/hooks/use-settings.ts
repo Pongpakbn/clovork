@@ -7,7 +7,6 @@ import type { AlarmType } from "@/lib/audio"
 import type { MascotType } from "@/lib/mascots"
 import type { TimerThemeType } from "@/lib/themes"
 import type { PlayerSkin } from "@/lib/store/types"
-import type { TimerPosition } from "@/lib/store/types"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
 import { isUnsupportedShareUrl, isValidHttpUrl } from "@/lib/media-url"
 import {
@@ -279,13 +278,17 @@ export function useSettings() {
     setTimerTheme: (v: TimerThemeType) => set("timerTheme", v),
     setPlayerSkin: (v: PlayerSkin) => set("playerSkin", v),
     setPlayerLyrics: (v: boolean) => set("playerLyrics", v),
-    setTimerPosition: (v: TimerPosition) => set("timerPosition", v),
     setTimerOpacity: (v: number) => set("timerOpacity", v),
     setMasterVolume: (v: number) => set("masterVolume", v),
     setAlarmVolume: (v: number) => set("alarmVolume", v),
     setYouTubeUrl: (v: string) => set("youtubeUrl", v),
     setYouTubeQueue: (v: string[]) => set("youtubeQueue", v),
     // One drag = one save; both halves go out as a single patch.
+    setTimerPos: (x: number, y: number) => {
+      dispatch({ type: "SET", key: "timerX", value: x })
+      dispatch({ type: "SET", key: "timerY", value: y })
+      persist({ timerX: x, timerY: y })
+    },
     setNowPlayingPos: (x: number, y: number) => {
       dispatch({ type: "SET", key: "nowPlayingX", value: x })
       dispatch({ type: "SET", key: "nowPlayingY", value: y })
