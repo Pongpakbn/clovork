@@ -25,9 +25,8 @@ import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { CoverLyrics, LyricsPanel, SKIN_LABELS, SongIsland } from "@/components/timer/player-skins"
+import { SearchDialog } from "@/components/timer/search-dialog"
 import { PLAYER_SKINS } from "@/lib/store/types"
-
-const startsWithHttp = (s: string) => s.toLowerCase().startsWith("http://") || s.toLowerCase().startsWith("https://")
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
 
@@ -211,9 +210,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // The queue panel behind the header chevron, and its link input.
   const [queueOpen, setQueueOpen] = useState(false)
   const [queueInput, setQueueInput] = useState("")
-  // YouTube search from the queue field: typing words instead of a link searches.
-  const [results, setResults] = useState<{ id: string; title: string; channel: string; thumb: string }[] | null>(null)
-  const [searching, setSearching] = useState(false)
+  // The YouTube search dialog (opened from the search button on the card).
+  const [searchOpen, setSearchOpen] = useState(false)
   // Order while a row is being dragged. onReorder fires on every swap
   // mid-drag; persisting each one wrote the whole settings blob to storage
   // over and over, so the draft lives here and is saved once on drop.
@@ -429,28 +427,6 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // the card only renders once one is set, so every link pasted here joins
   // the queue. Same validation rules the queue always had: parseable, not a
   // dupe of the main link or of another entry, 50 max.
-  // Words (not a link) go to /api/yt-search, which proxies the YouTube Data API.
-  const runSearch = async (q: string) => {
-    setSearching(true)
-    try {
-      const res = await fetch(`/api/yt-search?q=${encodeURIComponent(q)}`)
-      if (res.status === 503) {
-        toast.error("Search isn't set up yet", { description: "The site owner needs to add a YOUTUBE_API_KEY. You can still paste a link." })
-        return
-      }
-      if (!res.ok) {
-        toast.error(res.status === 429 ? "Too many searches — try again in a minute" : "Search failed")
-        return
-      }
-      const data = (await res.json()) as { items?: { id: string; title: string; channel: string; thumb: string }[] }
-      setResults(data.items ?? [])
-    } catch {
-      toast.error("Search failed")
-    } finally {
-      setSearching(false)
-    }
-  }
-
   const addToQueue = (link?: string) => {
     const trimmed = (link ?? queueInput).trim()
     if (!trimmed) {
@@ -483,6 +459,18 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   const toolbarEl = (
     <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7 shrink-0"
+        aria-label="Search YouTube"
+        title="Search YouTube"
+        onClick={() => setSearchOpen(true)}
+        onPointerDown={e => e.stopPropagation()}
+        onDoubleClick={e => e.stopPropagation()}
+      >
+        <Search className="h-4 w-4" />
+      </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -636,6 +624,12 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
 
   return (
     <>
+      <SearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onPlay={id => playYouTubeUrl(`https://www.youtube.com/watch?v=${id}`)}
+        onAdd={id => addToQueue(`https://www.youtube.com/watch?v=${id}`)}
+      />
       {visible && skin === "island" && (
         <SongIsland
           title={info?.title ?? ""}
@@ -749,15 +743,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
                     className="flex gap-1.5"
                     onSubmit={e => {
                       e.preventDefault()
-                      const q = queueInput.trim()
-                      if (!q) {
-                        toast.error("Type a song name or paste a YouTube link")
-                      } else if (parseYouTubeUrl(q) || startsWithHttp(q)) {
-                        setResults(null)
-                        addToQueue()
-                      } else {
-                        runSearch(q)
-                      }
+                      addToQueue()
                     }}
                   >
                     <input
@@ -765,51 +751,14 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
                       inputMode="url"
                       value={queueInput}
                       onChange={e => setQueueInput(e.target.value)}
-                      placeholder="Search YouTube or paste a link…"
-                      aria-label="Search YouTube or add a link"
+                      placeholder="Add a link to the queue…"
+                      aria-label="Queue link"
                       className="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg border border-border/50 bg-transparent text-xs focus:outline-none focus:border-foreground/20"
                     />
                     <Button type="submit" size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label="Add to queue">
-                      {searching ? <Search className="h-3.5 w-3.5 animate-pulse" /> : <Search className="h-3.5 w-3.5" />}
+                      <Plus className="h-3.5 w-3.5" />
                     </Button>
                   </form>
-                  {results && (
-                    <ul className="max-h-56 space-y-0.5 overflow-y-auto scrollbar-hide" aria-label="Search results">
-                      {results.length === 0 && <li className="text-[11px] text-muted-foreground">No results.</li>}
-                      {results.map(r => (
-                        <li key={r.id} className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              playYouTubeUrl(`https://www.youtube.com/watch?v=${r.id}`)
-                              setResults(null)
-                              setQueueInput("")
-                            }}
-                            title={`Play: ${r.title}`}
-                            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-foreground/10"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={r.thumb} alt="" className="h-8 w-14 shrink-0 rounded object-cover" draggable={false} />
-                            <span className="min-w-0">
-                              <span className="block truncate text-xs">{r.title}</span>
-                              <span className="block truncate text-[10px] text-muted-foreground">{r.channel}</span>
-                            </span>
-                          </button>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 shrink-0"
-                            aria-label={`Add to queue: ${r.title}`}
-                            title="Add to queue"
-                            onClick={() => addToQueue(`https://www.youtube.com/watch?v=${r.id}`)}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                   {queue.length > 0 ? (
                     <Reorder.Group
                       axis="y"

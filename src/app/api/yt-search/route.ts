@@ -74,6 +74,8 @@ export async function GET(request: Request) {
       key,
     }).toString()
     const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
+    // 403 from the Data API is its daily quota running out (or a bad key).
+    if (res.status === 403) return NextResponse.json({ error: "quota" }, { status: 429 })
     if (!res.ok) return NextResponse.json({ error: "search failed" }, { status: 502 })
     const data = (await res.json()) as { items?: ApiItem[] }
     const items: Item[] = (data.items ?? [])
