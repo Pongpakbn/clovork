@@ -274,21 +274,30 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
       <span className="w-8 text-right font-mono text-[11px] text-white/60">{volume}</span>
     </div>
   )
-  // Only the line being sung, held in place; it fades to the next one rather than scrolling.
-  const current = (cls: string) =>
+  // The line being sung (fades to the next one) with the next couple of lines dimmed below it,
+  // like the Cover card, so you can see what is coming.
+  const current = (cls: string, nextCls = "text-base leading-snug font-semibold text-white/45") =>
     state.status === "synced" ? (
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.p
-          key={index}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className={cls}
-        >
-          {line || "♪"}
-        </motion.p>
-      </AnimatePresence>
+      <div className="min-w-0 space-y-1">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.p
+            key={index}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className={cls}
+          >
+            {line || "♪"}
+          </motion.p>
+        </AnimatePresence>
+        {[1, 2].map(n => {
+          const text = lines[index + n]?.text
+          return text ? (
+            <p key={n} className={`line-clamp-1 ${nextCls}${n === 2 ? " opacity-60" : ""}`}>{text}</p>
+          ) : null
+        })}
+      </div>
     ) : (
       <p className="text-xs text-white/50">{state.status === "loading" ? "Looking for lyrics…" : "No synced lyrics for this track"}</p>
     )
@@ -299,7 +308,7 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
     return (
       <div className="group fixed top-6 left-1/2 z-30 w-[min(92vw,56rem)] -translate-x-1/2 pb-10 text-center">
         <div className="drop-shadow-[0_2px_14px_rgba(0,0,0,0.75)]">
-          {current("text-4xl leading-tight font-bold text-white")}
+          {current("text-4xl leading-tight font-bold text-white", "text-xl leading-snug font-semibold text-white/50")}
         </div>
         <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 gap-1 rounded-full bg-black/60 p-1 opacity-0 backdrop-blur-md transition-opacity focus-within:opacity-100 group-hover:opacity-100">
           <button type="button" className={smallBtn} onClick={() => onLyricsOnly(false)} aria-label="Show the player bar" title="Show the player bar">
@@ -378,7 +387,7 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
                       {cover && <Image src={cover} alt="" fill sizes="26rem" unoptimized className="object-cover" />}
                     </div>
                     <p className="truncate text-sm font-semibold" title={title}>{title || "Loading…"}</p>
-                    <div className="flex min-h-20 items-center">{current("text-2xl leading-tight font-bold")}</div>
+                    <div className="flex min-h-28 items-center">{current("text-2xl leading-tight font-bold")}</div>
                     <div className="space-y-2">{seek}</div>
                     {transport}
                     {volumeRow}
@@ -391,7 +400,7 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
                       {volumeRow}
                     </div>
                     <div className="flex min-w-0 flex-col justify-center border-white/15 sm:border-l sm:pl-4">
-                      {current("line-clamp-3 text-xl leading-snug font-bold")}
+                      {current("line-clamp-2 text-xl leading-snug font-bold")}
                     </div>
                   </div>
                 )}
