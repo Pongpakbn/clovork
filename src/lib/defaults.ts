@@ -43,8 +43,18 @@ export const DEFAULT_SETTINGS = {
   notifyIdleReminder: true,
   mascot: "mario_yoshi" as const,
   autoBreathingAfterBreak: false,
-  // Where the timer cluster sits, and how visible it is (percent) — lets a
+  // Look of the YouTube now-playing card, and whether it shows synced lyrics.
+  playerSkin: "spotify" as const,
+  playerLyrics: false,
+  // Top bar shows just the line being sung, floating on the page without the notch.
+  playerLyricsOnly: false,
+  // Width of the open Cover card in px (drag its bottom-right corner); the height follows the video shape (landscape).
+  playerWidth: 640,
+  // The Cover card folded down to one compact row (the video is hidden while folded).
+  playerCollapsed: false,
+  // Timer drag offsets from its centred home (px), and how visible it is (percent) — lets a
   // busy video background show through instead of fighting the digits.
-  timerPosition: "center" as const,
+  timerX: 0,
+  timerY: 0,
   timerOpacity: 100,
 }

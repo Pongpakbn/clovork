@@ -95,7 +95,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   if (isPresetStep) {
     return (
       <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" tabIndex={-1} className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center outline-none">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" tabIndex={-1} className="max-w-sm w-full rounded-2xl border border-white/10 bg-card/35 backdrop-blur-2xl p-8 shadow-2xl space-y-6 text-center outline-none">
           <div>
             <h2 id="onboarding-title" className="text-2xl font-bold">Choose your rhythm</h2>
             <p className="text-muted-foreground mt-2">Pick a timer preset or customize later in Settings</p>
@@ -156,7 +156,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" tabIndex={-1} className="max-w-sm w-full rounded-2xl border bg-card p-8 shadow-2xl space-y-6 text-center outline-none">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" tabIndex={-1} className="max-w-sm w-full rounded-2xl border border-white/10 bg-card/35 backdrop-blur-2xl p-8 shadow-2xl space-y-6 text-center outline-none">
         {/* Progress dots */}
         <div className="flex justify-center gap-2">
           {steps.map((_, i) => (

@@ -49,11 +49,11 @@ export const ControlDock = memo(function ControlDock({
   return (
     <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 sm:bottom-8 sm:w-auto z-40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
       {/* Settings Pills */}
-      <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
+      <div className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-background/35 backdrop-blur-2xl border border-white/10 shadow-2xl">
         <SectionDrawer icon={Timer} label="Timer">
           <TimerSection />
         </SectionDrawer>
-        <SectionDialog icon={Wind} label="Breathing">
+        <SectionDialog icon={Wind} label="Breathing" wide>
           <FocusSection />
         </SectionDialog>
         <SectionDrawer icon={Palette} label="Appearance">
@@ -62,7 +62,7 @@ export const ControlDock = memo(function ControlDock({
       </div>
 
       {/* Actions Pill */}
-      <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/60 backdrop-blur-2xl border border-border shadow-2xl">
+      <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-background/35 backdrop-blur-2xl border border-white/10 shadow-2xl">
         {notificationsBlocked && (
           <div
             role="status"

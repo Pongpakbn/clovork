@@ -68,8 +68,10 @@
   --accent-foreground: 0 0% 98%;
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 14.9%;
-  --input: 0 0% 14.9%;
+  /* Borders are a faint see-through white so they sit softly on the glass panels and
+     dialogs instead of drawing dark outlines over the background. */
+  --border: 0 0% 100% / 0.12;
+  --input: 0 0% 100% / 0.14;
   --ring: 0 0% 83.1%;
   --radius: 0.5rem;
 }
@@ -123,3 +125,106 @@ body {
 }
 
 
+
+@keyframes clovork-eq {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+
+/* Island: keep the equaliser bars moving under a
+   "reduce motion" setting (the rule above would otherwise stop them). */
+@media (prefers-reduced-motion: reduce) {
+  .motion-ok {
+    animation-duration: var(--motion-duration, 1s) !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* Breathing person (niyam-notionaly gallery style, raster layers): every part is a function of
+   --breath (0 exhaled, relaxed, eyes open .. 1 full breath in, eyes closed), set by BreathingCat;
+   data-phase shows the air lines. The layers are ink-only alpha masks painted in currentColor, so
+   the drawing has no fill and sits on the see-through dialog. Its slow movement keeps running
+   under "reduce motion" too (the global rule above would flatten it). */
+.clovork-breathing-cat .yawn-motion {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+  transition: transform 1s linear, opacity 1s linear;
+}
+.clovork-breathing-cat .breath-chest {
+  transform-origin: 60px 74px;
+  transform: scale(calc(1 + var(--breath, 0) * .035), calc(1 + var(--breath, 0) * .05));
+}
+.clovork-breathing-cat .breath-head {
+  transform: translateY(calc(-2.6px * var(--breath, 0)));
+}
+/* Keep the original brushwork continuous where moving layers meet. */
+.clovork-breathing-cat .breath-torso-body {
+  clip-path: path("M0 0 H120 V64 H68 V71 L70.8 75 V120 H49.6 V75 L51 71 L51.5 64 H0 Z") view-box;
+}
+.clovork-breathing-cat .breath-wrist-left {
+  clip-path: path("M0 64 H51.5 L51 71 L49.6 75 V120 H0 Z") view-box;
+}
+.clovork-breathing-cat .breath-wrist-right {
+  clip-path: path("M68 64 H120 V120 H70.8 V75 L68 71 Z") view-box;
+}
+.clovork-breathing-cat .breath-wrist-left .yawn-motion,
+.clovork-breathing-cat .breath-wrist-right .yawn-motion {
+  transform-origin: 60px 64px;
+  transform: skewX(calc(var(--breath, 0) * var(--wrist-skew)));
+}
+.clovork-breathing-cat .breath-head-upper {
+  clip-path: path(evenodd, "M0 0 H120 V120 H0 Z M55 47.1 H67 L70 49 V55 H52 V49 Z") view-box;
+}
+.clovork-breathing-cat .breath-neck-clip {
+  clip-path: path("M51 46.9 H71 V59 H51 Z") view-box;
+}
+.clovork-breathing-cat .breath-neck {
+  clip-path: path("M55 46.9 H67 L70 49 V55 H52 V49 Z") view-box;
+  transform-origin: 60px 47px;
+  transform: scale(calc(1 + var(--breath, 0) * .035), calc(1 + var(--breath, 0) * .46));
+}
+.clovork-breathing-cat .breath-eyes-open {
+  opacity: max(0, calc(1 - var(--breath, 0) * 3));
+}
+.clovork-breathing-cat .breath-eyes-shut {
+  opacity: min(1, calc((var(--breath, 0) - .15) * 3));
+}
+.clovork-breathing-cat .breath-air-in,
+.clovork-breathing-cat .breath-air-out { opacity: 0; visibility: hidden; }
+.clovork-breathing-cat[data-phase="inhale"] .breath-air-in,
+.clovork-breathing-cat[data-phase="exhale"] .breath-air-out {
+  opacity: clamp(0, calc(.72 + var(--breath, 0) * .28), 1);
+  visibility: visible;
+}
+.clovork-breathing-cat .breath-air-in path,
+.clovork-breathing-cat .breath-air-out path {
+  opacity: 0;
+  transform-origin: 60px 42px;
+}
+.clovork-breathing-cat[data-phase="inhale"] .breath-air-in path {
+  animation: clovork-person-v13-air-in 2s ease-in-out var(--delay) infinite both;
+}
+.clovork-breathing-cat[data-phase="exhale"] .breath-air-out path {
+  animation: clovork-person-v13-air-out 2.65s ease-in-out var(--delay) infinite both;
+}
+@keyframes clovork-person-v13-air-in {
+  0% { opacity: 0; transform: translate(calc(-.5 * var(--d)), 1.7px); }
+  30%, 60% { opacity: .72; }
+  100% { opacity: 0; transform: translate(var(--d), -1.1px); }
+}
+@keyframes clovork-person-v13-air-out {
+  0% { opacity: 0; transform: translate(calc(-.3 * var(--d)), -1.5px); }
+  25%, 58% { opacity: .72; }
+  100% { opacity: 0; transform: translate(var(--d), 3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clovork-breathing-cat .yawn-motion {
+    transition: transform 1s linear, opacity 1s linear !important;
+  }
+  .clovork-breathing-cat[data-phase="inhale"] .breath-air-in path {
+    animation: clovork-person-v13-air-in 2s ease-in-out var(--delay) infinite both !important;
+  }
+  .clovork-breathing-cat[data-phase="exhale"] .breath-air-out path {
+    animation: clovork-person-v13-air-out 2.65s ease-in-out var(--delay) infinite both !important;
+  }
+}

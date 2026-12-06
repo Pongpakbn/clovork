@@ -10,7 +10,8 @@ import Image from "next/image"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
-import type { TimerPosition } from "@/lib/store/types"
+import { PLAYER_SKINS } from "@/lib/store/types"
+import { SKIN_LABELS } from "@/components/timer/player-skins"
 import { Play, Upload, FlipHorizontal } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
 import { useSessionState } from "@/hooks/use-session-state"
@@ -244,32 +245,17 @@ function BackgroundSection() {
   )
 }
 
-const POSITION_OPTIONS: { id: TimerPosition; label: string }[] = [
-  { id: "top-left", label: "Top left" },
-  { id: "center", label: "Center" },
-  { id: "top-right", label: "Top right" },
-  { id: "bottom-left", label: "Bottom left" },
-]
-
 function TimerPlacementSection() {
-  const { timerPosition, setTimerPosition, timerOpacity, setTimerOpacity } = useSettings()
+  const { setTimerPos, timerOpacity, setTimerOpacity } = useSettings()
 
   return (
-    <SettingsGroup title="Timer Placement">
-      <div className="grid grid-cols-2 gap-2">
-        {POSITION_OPTIONS.map(opt => (
-          <button
-            key={opt.id}
-            onClick={() => setTimerPosition(opt.id)}
-            className={cn(
-              "p-2.5 rounded-xl border transition-all text-xs",
-              timerPosition === opt.id ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
-            )}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+    <SettingsGroup title="Timer Position">
+      <p className="text-xs text-muted-foreground">
+        Drag the timer digits anywhere on the screen to move it.
+      </p>
+      <Button variant="outline" size="sm" className="text-xs h-8 w-full" onClick={() => setTimerPos(0, 0)}>
+        Reset position
+      </Button>
       <div className="flex items-center justify-between pt-1">
         <span className="text-xs text-muted-foreground">Timer Opacity</span>
         <span className="text-xs text-muted-foreground font-mono">{timerOpacity}%</span>
@@ -279,10 +265,33 @@ function TimerPlacementSection() {
   )
 }
 
+function PlayerStyleSection() {
+  const { playerSkin, setPlayerSkin } = useSettings()
+  return (
+    <SettingsGroup title="YouTube Player Style">
+      <div className="grid grid-cols-2 gap-2">
+        {PLAYER_SKINS.map(id => (
+          <button
+            key={id}
+            onClick={() => setPlayerSkin(id)}
+            className={cn(
+              "p-2.5 rounded-xl border transition-all text-xs",
+              playerSkin === id ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
+            )}
+          >
+            {SKIN_LABELS[id]}
+          </button>
+        ))}
+      </div>
+    </SettingsGroup>
+  )
+}
+
 export function AppearanceSection() {
   return (
     <div className="space-y-8 pb-8">
       <DisplayStyleSection />
+      <PlayerStyleSection />
       <TimerPlacementSection />
       <AlarmSoundSection />
       <TimerThemeSection />

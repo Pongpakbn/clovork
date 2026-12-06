@@ -22,7 +22,7 @@ export const TIMER_THEMES: Record<TimerThemeType, ThemeColors & { name: string; 
     shadow: "rgba(0,0,0,0.3)",
     // Follows the app's own accent, so the default theme's bar looks
     // unchanged from when it was hard-coded to bg-primary.
-    progress: "var(--primary)",
+    progress: "hsl(var(--primary))",
   },
   midnight: {
     name: "Midnight",
