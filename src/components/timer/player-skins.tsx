@@ -205,7 +205,8 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
   const line = index >= 0 && index < lines.length ? lines[index].text : ""
   const shown = scrub ?? position
   // Concave flares where the notch meets the page edge.
-  const flare = "absolute top-0 size-5"
+  // The notch's concave top corners: the same see-through glass as the bar, cut to shape by a mask.
+  const flare = "absolute top-0 size-5 bg-black/35 backdrop-blur-2xl"
   const iconBtn = "flex size-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 disabled:opacity-40"
   const smallBtn = "flex size-7 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
 
@@ -333,8 +334,8 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
     >
-      <div className={`${flare} -left-5`} style={{ background: "radial-gradient(circle at 0 100%, transparent 19px, #000 20px)" }} aria-hidden />
-      <div className={`${flare} -right-5`} style={{ background: "radial-gradient(circle at 100% 100%, transparent 19px, #000 20px)" }} aria-hidden />
+      <div className={`${flare} -left-5`} style={{ maskImage: "radial-gradient(circle at 0 100%, transparent 19.5px, #000 20px)" }} aria-hidden />
+      <div className={`${flare} -right-5`} style={{ maskImage: "radial-gradient(circle at 100% 100%, transparent 19.5px, #000 20px)" }} aria-hidden />
       <div className={`${large ? "w-[min(92vw,26rem)]" : "w-[min(92vw,44rem)]"} overflow-hidden rounded-b-3xl bg-black/35 backdrop-blur-2xl text-white shadow-lg transition-[width] duration-300`}>
         {!large && (
           <button
