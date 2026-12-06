@@ -133,3 +133,12 @@ body {
   from { transform: scaleY(0.25); }
   to { transform: scaleY(1); }
 }
+
+/* Player skins: keep the reels, record and equaliser bars turning under a
+   "reduce motion" setting (the rule above would otherwise stop them). */
+@media (prefers-reduced-motion: reduce) {
+  .motion-ok {
+    animation-duration: var(--motion-duration, 1s) !important;
+    animation-iteration-count: infinite !important;
+  }
+}

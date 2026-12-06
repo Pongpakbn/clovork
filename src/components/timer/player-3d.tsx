@@ -22,10 +22,16 @@ export interface Player3DProps {
   onSeekBy?: (seconds: number) => void
 }
 
-const spin = (playing: boolean, seconds: number): CSSProperties => ({
-  animation: `clovork-spin ${seconds}s linear infinite`,
-  animationPlayState: playing ? "running" : "paused",
-})
+// Reels and the record turn only while the track plays. They carry the
+// motion-ok class: the global reduced-motion rule would otherwise freeze them
+// (many Windows setups report "reduce motion"), and a slow turn tied to
+// play/pause is the state the user asked for, not decoration that runs on its own.
+const spin = (playing: boolean, seconds: number): CSSProperties =>
+  ({
+    animation: `clovork-spin ${seconds}s linear infinite`,
+    animationPlayState: playing ? "running" : "paused",
+    "--motion-duration": `${seconds}s`,
+  }) as CSSProperties
 
 const BRUSHED =
   "repeating-linear-gradient(0deg, rgba(255,255,255,.2) 0 1px, rgba(0,0,0,.05) 1px 2px), linear-gradient(180deg, #dcdee3, #a9adb6)"
@@ -109,7 +115,7 @@ function Reel({ x, y, r, playing }: { x: number; y: number; r: number; playing: 
   return (
     <>
       <div className="absolute rounded-full" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2, background: "radial-gradient(circle, #5a4030 0 55%, #3a281c 100%)" }} />
-      <div className="absolute rounded-full" style={{ left: x - 14, top: y - 14, width: 28, height: 28, background: "#f1ebdc", border: "1px solid #9a9384", ...spin(playing, 2.2) }}>
+      <div className="motion-ok absolute rounded-full" style={{ left: x - 14, top: y - 14, width: 28, height: 28, background: "#f1ebdc", border: "1px solid #9a9384", ...spin(playing, 2.2) }}>
         {[0, 60, 120, 180, 240, 300].map(a => (
           <span key={a} className="absolute top-0.5 left-1/2 h-2 w-0.5 -translate-x-1/2 bg-[#2b2723]" style={{ transformOrigin: "50% 12px", transform: `translateX(-50%) rotate(${a}deg)` }} />
         ))}
@@ -208,7 +214,7 @@ export function Turntable3D({ cover, playing, progress, onToggle }: Player3DProp
           {/* record */}
           <div className="absolute" style={{ left: 120 - 99, top: 125 - 99, width: 198, height: 198, transform: "translateZ(8px)", transformStyle: "preserve-3d" }}>
           <div
-            className="absolute inset-0 rounded-full"
+            className="motion-ok absolute inset-0 rounded-full"
             style={{
               background:
                 "repeating-radial-gradient(circle at center, #0c0c0d 0 1.5px, #19191b 1.5px 3px), conic-gradient(from 30deg, transparent 0 35%, rgba(255,255,255,.18) 50%, transparent 65% 85%, rgba(255,255,255,.1) 92%, transparent)",

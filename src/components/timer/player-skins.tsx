@@ -160,11 +160,14 @@ function PlayBars({ playing }: { playing: boolean }) {
       {[0, 0.3].map(d => (
         <span
           key={d}
-          className="h-full w-1.5 rounded-full bg-white"
-          style={{
-            transformOrigin: "center",
-            animation: playing ? `clovork-eq 0.8s ease-in-out ${d}s infinite alternate` : "none",
-          }}
+          className="motion-ok h-full w-1.5 rounded-full bg-white"
+          style={
+            {
+              "--motion-duration": "0.8s",
+              transformOrigin: "center",
+              animation: playing ? `clovork-eq 0.8s ease-in-out ${d}s infinite alternate` : "none",
+            } as React.CSSProperties
+          }
         />
       ))}
     </span>
