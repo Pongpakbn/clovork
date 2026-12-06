@@ -442,12 +442,81 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   const cover = skin === "spotify"
 
+  const toolbarEl = (
+    <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0"
+              aria-label={`Style: ${SKIN_LABELS[skin]} (click to change)`}
+              title={`Style: ${SKIN_LABELS[skin]}`}
+              onClick={() => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])}
+              onPointerDown={e => e.stopPropagation()}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <Palette className="h-4 w-4" />
+            </Button>
+            {skin === "island" && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-7 w-7 shrink-0 ${s.playerShowVideo ? "text-foreground" : "text-muted-foreground"}`}
+                aria-pressed={!!s.playerShowVideo}
+                aria-label={s.playerShowVideo ? "Hide video" : "Show video"}
+                title={s.playerShowVideo ? "Hide the YouTube video" : "Show the YouTube video"}
+                onClick={() => s.setPlayerShowVideo(!s.playerShowVideo)}
+                onPointerDown={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}
+              >
+                {s.playerShowVideo ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`h-7 w-7 shrink-0 ${s.playerLyrics ? "text-foreground" : "text-muted-foreground"}`}
+              aria-pressed={!!s.playerLyrics}
+              aria-label={s.playerLyrics ? "Hide lyrics" : "Show lyrics"}
+              title="Lyrics (best effort, matched from the video title)"
+              onClick={() => s.setPlayerLyrics(!s.playerLyrics)}
+              onPointerDown={e => e.stopPropagation()}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <Mic2 className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0"
+              aria-expanded={queueOpen}
+              aria-label={queueOpen ? "Hide queue" : "Show queue"}
+              onClick={() => setQueueOpen(o => !o)}
+              // The chevron lives on the drag surface but must behave as a
+              // plain button — no drag from its presses, no position reset
+              // from a double-click.
+              onPointerDown={e => e.stopPropagation()}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <ChevronDown className={`h-4 w-4 transition-transform ${queueOpen ? "rotate-180" : ""}`} />
+            </Button>
+    </>
+  )
+
   const controlsEl = (
     <div
 className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
     >
       {cover && (
-        <div className="flex items-center gap-3 pb-1">
+        <div
+          className={`flex items-center gap-3 pb-1 ${wide ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
+          onPointerDown={e => wide && dragControls.start(e)}
+          onDoubleClick={() => {
+            x.set(0)
+            y.set(0)
+            s.setNowPlayingPos(0, 0)
+          }}
+          title={wide ? "Drag to move · double-click to reset" : undefined}
+        >
           {info?.videoId ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={youTubeThumbnailUrl(info.videoId)} alt="" className="h-14 w-14 shrink-0 rounded-md object-cover shadow-lg" draggable={false} />
@@ -502,7 +571,8 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
           <span>{duration > 0 ? clock(duration) : "—"}</span>
         </div>
       )}
-      <div className={`flex items-center gap-1 ${cover ? "justify-center gap-3" : ""}`}>
+      <div className={`flex items-center gap-1 ${cover ? "gap-3" : ""}`}>
+        {cover && <div className="flex-1" />}
         <Button
           variant="ghost"
           size="icon"
@@ -533,6 +603,7 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
         >
           <SkipForward className="h-4 w-4" />
         </Button>
+        {cover && <div className="flex flex-1 justify-end">{toolbarEl}</div>}
       </div>
     </div>
   )
@@ -593,13 +664,13 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
               s.setNowPlayingPos(0, 0)
             }}
             title={wide ? "Drag to move · double-click to reset" : undefined}
-            className={`flex select-none items-center gap-2.5 p-3 pb-2 ${
+            className={`${cover ? "hidden" : "flex"} select-none items-center gap-2.5 p-3 pb-2 ${
               wide ? "cursor-grab touch-none active:cursor-grabbing" : ""
             } ${
               ""
             }`}
           >
-            <div className={`min-w-0 flex-1 ${cover ? "hidden" : ""}`}>
+            <div className="min-w-0 flex-1">
               <p
                 className={`truncate text-xs font-medium ${broken ? "text-destructive" : ""}`}
                 title={info?.title || undefined}
@@ -610,68 +681,13 @@ className={`space-y-1.5 px-3 pb-3 ${skin === "island" ? "hidden" : ""}`}
                 {clock(position)} / {duration > 0 ? clock(duration) : "—"}
               </p>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 shrink-0"
-              aria-label={`Style: ${SKIN_LABELS[skin]} (click to change)`}
-              title={`Style: ${SKIN_LABELS[skin]}`}
-              onClick={() => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])}
-              onPointerDown={e => e.stopPropagation()}
-              onDoubleClick={e => e.stopPropagation()}
-            >
-              <Palette className="h-4 w-4" />
-            </Button>
-            {cover && <span className="flex-1 text-xs font-medium text-muted-foreground">Now playing</span>}
-            {skin === "island" && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`h-7 w-7 shrink-0 ${s.playerShowVideo ? "text-foreground" : "text-muted-foreground"}`}
-                aria-pressed={!!s.playerShowVideo}
-                aria-label={s.playerShowVideo ? "Hide video" : "Show video"}
-                title={s.playerShowVideo ? "Hide the YouTube video" : "Show the YouTube video"}
-                onClick={() => s.setPlayerShowVideo(!s.playerShowVideo)}
-                onPointerDown={e => e.stopPropagation()}
-                onDoubleClick={e => e.stopPropagation()}
-              >
-                {s.playerShowVideo ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className={`h-7 w-7 shrink-0 ${s.playerLyrics ? "text-foreground" : "text-muted-foreground"}`}
-              aria-pressed={!!s.playerLyrics}
-              aria-label={s.playerLyrics ? "Hide lyrics" : "Show lyrics"}
-              title="Lyrics (best effort, matched from the video title)"
-              onClick={() => s.setPlayerLyrics(!s.playerLyrics)}
-              onPointerDown={e => e.stopPropagation()}
-              onDoubleClick={e => e.stopPropagation()}
-            >
-              <Mic2 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 shrink-0"
-              aria-expanded={queueOpen}
-              aria-label={queueOpen ? "Hide queue" : "Show queue"}
-              onClick={() => setQueueOpen(o => !o)}
-              // The chevron lives on the drag surface but must behave as a
-              // plain button — no drag from its presses, no position reset
-              // from a double-click.
-              onPointerDown={e => e.stopPropagation()}
-              onDoubleClick={e => e.stopPropagation()}
-            >
-              <ChevronDown className={`h-4 w-4 transition-transform ${queueOpen ? "rotate-180" : ""}`} />
-            </Button>
+            {toolbarEl}
           </div>
 
           {/* The real player (YouTube's policy asks for at least 200×200 and
               an unobstructed view). The permanent host div is pinned over this
               slot — see the effect above. */}
-          {!hideVideo && <div ref={slotRef} className="mx-3 mb-2 h-50 rounded-lg bg-muted/50" aria-hidden />}
+          {!hideVideo && <div ref={slotRef} className={cover ? "mb-3 h-45 bg-black" : "mx-3 mb-2 h-50 rounded-lg bg-muted/50"} aria-hidden />}
           {s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />}
 
           {controlsEl}
