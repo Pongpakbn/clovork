@@ -485,7 +485,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
           }}
           whileDrag={{ cursor: "grabbing" }}
           className={`fixed z-30 rounded-2xl border border-border bg-background/70 backdrop-blur-2xl shadow-2xl overflow-hidden ${
-            wide ? "top-8 left-8 w-64" : "inset-x-3 bottom-3 mx-auto max-w-sm"
+            wide ? `top-8 left-8 ${skin === "cassette" || skin === "vinyl" ? "w-80" : "w-64"}` : "inset-x-3 bottom-3 mx-auto max-w-sm"
           }`}
         >
           <div

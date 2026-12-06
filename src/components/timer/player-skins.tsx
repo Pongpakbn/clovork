@@ -35,82 +35,139 @@ const spin = (playing: boolean, seconds: number) => ({
   animationPlayState: playing ? "running" : "paused",
 })
 
-function Reel({ cx, cy, r, playing }: { cx: number; cy: number; r: number; playing: boolean }) {
+const HUB_TEETH = [0, 60, 120, 180, 240, 300]
+
+function Hub({ cx, cy, playing }: { cx: number; cy: number; playing: boolean }) {
   return (
-    <g style={{ transformOrigin: `${cx}px ${cy}px`, transformBox: "view-box", ...spin(playing, 2.4) }}>
-      <circle cx={cx} cy={cy} r={r} className="fill-foreground/80" />
-      <circle cx={cx} cy={cy} r={11} className="fill-background" />
-      {[0, 60, 120, 180, 240, 300].map(a => (
-        <rect
-          key={a}
-          x={cx - 1.5}
-          y={cy - 11}
-          width={3}
-          height={6}
-          className="fill-foreground/70"
-          transform={`rotate(${a} ${cx} ${cy})`}
-        />
+    <g style={{ transformOrigin: `${cx}px ${cy}px`, transformBox: "view-box", ...spin(playing, 2.2) }}>
+      <circle cx={cx} cy={cy} r={13} fill="#efe9da" stroke="#9a9384" strokeWidth="1.2" />
+      {HUB_TEETH.map(a => (
+        <rect key={a} x={cx - 1.6} y={cy - 12} width={3.2} height={6.5} rx={0.8} fill="#2b2723" transform={`rotate(${a} ${cx} ${cy})`} />
       ))}
+      <circle cx={cx} cy={cy} r={4.2} fill="#2b2723" />
     </g>
   )
 }
 
+/** A compact cassette: paper label with the title, reels that wind, gloss on the window. */
 export function CassetteArt({ title, playing, progress }: ArtProps) {
-  // Tape moves from the left reel to the right one as the track plays.
-  const left = 24 - 10 * progress
-  const right = 14 + 10 * progress
+  // Tape moves from the left pack to the right one as the track plays.
+  const left = 27 - 11 * progress
+  const right = 16 + 11 * progress
   return (
-    <div className="relative mx-3 mb-2 aspect-8/5 select-none" role="img" aria-label="Cassette tape">
-      <svg viewBox="0 0 240 150" className="absolute inset-0 h-full w-full">
-        <rect x="2" y="2" width="236" height="146" rx="10" className="fill-muted stroke-foreground/30" strokeWidth="2" />
-        <rect x="18" y="14" width="204" height="62" rx="6" className="fill-background stroke-foreground/25" strokeWidth="1.5" />
-        <rect x="52" y="86" width="136" height="46" rx="8" className="fill-background stroke-foreground/30" strokeWidth="1.5" />
-        <Reel cx={82} cy={109} r={left} playing={playing} />
-        <Reel cx={158} cy={109} r={right} playing={playing} />
-        <circle cx="12" cy="12" r="3" className="fill-foreground/30" />
-        <circle cx="228" cy="12" r="3" className="fill-foreground/30" />
-        <circle cx="12" cy="138" r="3" className="fill-foreground/30" />
-        <circle cx="228" cy="138" r="3" className="fill-foreground/30" />
+    <div className="relative mx-3 mb-2 aspect-320/204 select-none" role="img" aria-label="Cassette tape">
+      <svg viewBox="0 0 320 204" className="absolute inset-0 h-full w-full drop-shadow-lg">
+        <defs>
+          <linearGradient id="cs-body" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ece7da" />
+            <stop offset="1" stopColor="#c9c2b0" />
+          </linearGradient>
+          <linearGradient id="cs-gloss" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity="0.32" />
+            <stop offset="0.5" stopColor="#fff" stopOpacity="0.04" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <rect x="2" y="2" width="316" height="200" rx="14" fill="url(#cs-body)" stroke="#8d8576" strokeWidth="2" />
+        {[[16, 16], [304, 16], [16, 188], [304, 188]].map(([x, y]) => (
+          <g key={`${x}-${y}`}>
+            <circle cx={x} cy={y} r={5} fill="#b8b1a2" stroke="#7a7366" strokeWidth="1" />
+            <path d={`M${x - 3} ${y} H${x + 3}`} stroke="#7a7366" strokeWidth="1.2" />
+          </g>
+        ))}
+        {/* paper label */}
+        <rect x="24" y="24" width="272" height="84" rx="6" fill="#f7f2e4" stroke="#c9c1ac" />
+        <rect x="24" y="24" width="272" height="18" rx="6" fill="#e8702a" />
+        <rect x="24" y="36" width="272" height="6" fill="#e8702a" />
+        <text x="34" y="38" fontSize="11" fontWeight="700" fill="#fff" fontFamily="ui-monospace, monospace">A</text>
+        <text x="286" y="38" fontSize="9" textAnchor="end" fill="#fff" fontFamily="ui-monospace, monospace">C-60 · NORMAL</text>
+        {[62, 76, 90].map(y => (
+          <line key={y} x1="34" x2="286" y1={y} y2={y} stroke="#b9c6d6" strokeWidth="0.8" />
+        ))}
+        {/* reel window */}
+        <rect x="56" y="92" width="208" height="64" rx="32" fill="#25221f" stroke="#6d675b" strokeWidth="1.5" />
+        <circle cx="112" cy="124" r={left} fill="#4a3426" stroke="#2f2018" strokeWidth="1" />
+        <circle cx="208" cy="124" r={right} fill="#4a3426" stroke="#2f2018" strokeWidth="1" />
+        <Hub cx={112} cy={124} playing={playing} />
+        <Hub cx={208} cy={124} playing={playing} />
+        <rect x="56" y="92" width="208" height="64" rx="32" fill="url(#cs-gloss)" />
+        {/* lower trapezoid with the head openings */}
+        <path d="M72 202 L88 164 L232 164 L248 202 Z" fill="#bdb6a4" stroke="#8d8576" strokeWidth="1.5" />
+        <circle cx="112" cy="186" r="6" fill="#8a8373" />
+        <circle cx="208" cy="186" r="6" fill="#8a8373" />
+        <rect x="150" y="178" width="20" height="10" rx="2" fill="#8a8373" />
       </svg>
-      <div className="absolute inset-x-[10%] top-[11%] flex h-[38%] items-center justify-center px-2 text-center">
-        <span className="line-clamp-2 font-mono text-[11px] leading-tight font-semibold">{title || "Side A"}</span>
+      <div className="pointer-events-none absolute top-[33%] right-[10%] left-[10%] flex h-[16%] items-center">
+        <span className="line-clamp-1 w-full font-serif text-[13px] leading-none text-[#1f3a5f] italic">{title || "Side A"}</span>
       </div>
     </div>
   )
 }
 
-export function VinylArt({ cover, playing }: ArtProps) {
+/** A turntable seen from above: plinth, platter, spinning record, a tonearm that swings in. */
+export function VinylArt({ cover, playing, progress }: ArtProps) {
+  // Rest position is off the record; playing, the arm drifts inward with progress.
+  const armAngle = playing ? 2 + 10 * progress : -33
   return (
-    <div className="relative mx-3 mb-2 flex h-40 items-center justify-center select-none" role="img" aria-label="Vinyl record">
-      <div
-        className="relative aspect-square h-full rounded-full shadow-lg"
-        style={{
-          background:
-            "repeating-radial-gradient(circle at center, #111 0 2px, #1c1c1c 2px 3px), conic-gradient(from 30deg, transparent 0 40%, rgba(255,255,255,.12) 50%, transparent 60% 90%, rgba(255,255,255,.08) 95%, transparent)",
-          backgroundBlendMode: "overlay",
-          ...spin(playing, 4),
-        }}
-      >
-        <div className="absolute top-1/2 left-1/2 size-[38%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-muted">
-          {cover && <Image src={cover} alt="" fill sizes="64px" unoptimized className="object-cover" />}
-        </div>
-        <div className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background" />
-      </div>
-      {/* Tonearm: parked off the record, swings in while playing. */}
-      <svg
-        viewBox="0 0 60 120"
-        className="absolute top-0 right-3 h-[88%]"
-        style={{
-          transformOrigin: "46px 12px",
-          transform: `rotate(${playing ? 6 : -22}deg)`,
-          transition: "transform 0.7s ease-in-out",
-        }}
-        aria-hidden
-      >
-        <circle cx="46" cy="12" r="8" className="fill-foreground/60" />
-        <path d="M46 12 L20 92" className="stroke-foreground/70" strokeWidth="3" strokeLinecap="round" fill="none" />
-        <rect x="12" y="88" width="14" height="20" rx="3" className="fill-foreground/80" transform="rotate(-18 19 98)" />
+    <div className="relative mx-3 mb-2 aspect-320/230 select-none" role="img" aria-label="Vinyl record on a turntable">
+      <svg viewBox="0 0 320 230" className="absolute inset-0 h-full w-full drop-shadow-lg">
+        <defs>
+          <linearGradient id="vn-wood" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#8a5632" />
+            <stop offset="1" stopColor="#5a341d" />
+          </linearGradient>
+          <linearGradient id="vn-deck" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#2a2a2f" />
+            <stop offset="1" stopColor="#18181b" />
+          </linearGradient>
+          <radialGradient id="vn-platter" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0.9" stopColor="#3a3a40" />
+            <stop offset="1" stopColor="#8a8a92" />
+          </radialGradient>
+        </defs>
+        <rect x="2" y="2" width="316" height="226" rx="16" fill="url(#vn-wood)" stroke="#3a2112" strokeWidth="2" />
+        <rect x="9" y="9" width="302" height="212" rx="11" fill="url(#vn-deck)" />
+        <circle cx="130" cy="118" r="102" fill="url(#vn-platter)" />
+        {/* controls */}
+        <circle cx="288" cy="196" r="9" fill="#c0392b" stroke="#7b241c" strokeWidth="1.5" />
+        <circle cx="262" cy="200" r="5" fill="#3a3a40" stroke="#888" />
+        <circle cx="288" cy="196" r="2.5" fill={playing ? "#ffd3cf" : "#7b241c"} />
+        {/* tonearm */}
+        <g
+          style={{
+            transformOrigin: "284px 40px",
+            transformBox: "view-box",
+            transform: `rotate(${armAngle}deg)`,
+            transition: "transform 0.8s ease-in-out",
+          }}
+        >
+          <path d="M284 40 L170 185" stroke="#cfd0d6" strokeWidth="5" strokeLinecap="round" fill="none" />
+          <path d="M284 40 L170 185" stroke="#fff" strokeOpacity="0.5" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          <circle cx="305" cy="13" r="9" fill="#8d8d95" stroke="#55555c" />
+          <rect x="160" y="178" width="18" height="12" rx="2.5" fill="#2c2c30" stroke="#999" transform="rotate(-38 169 184)" />
+        </g>
+        <circle cx="284" cy="40" r="15" fill="#b9b9bf" stroke="#6b6b72" strokeWidth="1.5" />
+        <circle cx="284" cy="40" r="6" fill="#55555c" />
       </svg>
+      {/* the record spins in HTML so the cover label can be a real image */}
+      <div
+        className="absolute rounded-full shadow-lg"
+        style={{
+          left: "11.25%",
+          top: "10.4%",
+          width: "58.75%",
+          aspectRatio: "1",
+          background:
+            "repeating-radial-gradient(circle at center, #0c0c0d 0 1.5px, #19191b 1.5px 3px), conic-gradient(from 30deg, transparent 0 35%, rgba(255,255,255,.16) 50%, transparent 65% 85%, rgba(255,255,255,.1) 92%, transparent)",
+          backgroundBlendMode: "overlay",
+          ...spin(playing, 3.6),
+        }}
+      >
+        <div className="absolute top-1/2 left-1/2 size-[36%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-muted ring-2 ring-black/40">
+          {cover && <Image src={cover} alt="" fill sizes="80px" unoptimized className="object-cover" />}
+        </div>
+        <div className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-300 ring-1 ring-black/50" />
+      </div>
     </div>
   )
 }
