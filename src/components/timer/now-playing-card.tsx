@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, useDragControls, useMotionValue, useTransform } from "framer-motion"
-import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward } from "lucide-react"
+import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
 import { useYouTubeMediaSession } from "@/hooks/use-media-session"
@@ -168,17 +168,17 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // Resizable Cover: drag the bottom-right corner; the height follows the width.
   // The width is a motion value, so dragging it never re-renders the card (React state per
   // pointermove made the resize stutter).
-  const widthMV = useMotionValue(s.playerWidth ?? 352)
-  const minHeightMV = useTransform(widthMV, w => `min(${Math.round((w * 34) / 22)}px, calc(100dvh - 4rem))`)
+  const widthMV = useMotionValue(s.playerWidth ?? 640)
+  const minHeightMV = useTransform(widthMV, w => `min(max(${Math.round((w * 9) / 16)}px, 18rem), calc(100dvh - 4rem))`)
   const resizeRef = useRef<{ x: number; w: number } | null>(null)
   // While the corner is dragged the live iframe is hidden (resizing a cross-origin player every
   // frame is what stutters) and the thumbnail stands in; the video returns on release.
   const [resizing, setResizing] = useState(false)
   const resizingRef = useRef(false)
   useEffect(() => {
-    if (!resizeRef.current) widthMV.set(s.playerWidth ?? 352)
+    if (!resizeRef.current) widthMV.set(s.playerWidth ?? 640)
   }, [s.playerWidth, widthMV])
-  const clampWidth = (w: number) => Math.round(Math.min(560, Math.max(256, w)))
+  const clampWidth = (w: number) => Math.round(Math.min(960, Math.max(416, w)))
   const hideVideo = skin === "island" || collapsed
   const cycleSkin = () => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
@@ -387,6 +387,10 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     </>
   )
 
+  const volume = s.youtubeVolume ?? 50
+  const lastVolumeRef = useRef(50)
+  const VolIcon = volume <= 0 ? VolumeX : volume < 50 ? Volume1 : Volume2
+
   const controlsEl = (
     <div
 className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} ${skin === "island" ? "hidden" : ""}`}
@@ -445,7 +449,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           <span>{duration > 0 ? clock(duration) : "—"}</span>
         </div>
       )}
-      <div className={`flex items-center ${cover ? "justify-center gap-8 pt-1" : "gap-1"}`}>
+      <div className={`flex items-center ${cover ? "relative justify-center gap-6 pt-1" : "gap-1"}`}>
         <Button
           variant="ghost"
           size="icon"
@@ -476,6 +480,32 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
         >
           <SkipForward className="h-4 w-4" />
         </Button>
+        {cover && (
+          <div className="absolute left-0 top-1/2 flex w-24 -translate-y-1/2 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 text-white"
+              aria-label={volume <= 0 ? "Unmute" : "Mute"}
+              title={volume <= 0 ? "Unmute" : "Mute"}
+              onClick={() => {
+                if (volume > 0) {
+                  lastVolumeRef.current = volume
+                  s.setSoundVolume("youtube", 0)
+                } else s.setSoundVolume("youtube", lastVolumeRef.current || 50)
+              }}
+            >
+              <VolIcon className="h-4 w-4" />
+            </Button>
+            <Slider
+              value={[volume]}
+              max={100}
+              step={5}
+              onValueChange={v => s.setSoundVolume("youtube", v[0])}
+              aria-label="Volume"
+            />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -523,7 +553,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           dragListener={false}
           dragControls={dragControls}
           dragMomentum={false}
-          style={wide ? (cover ? (collapsed ? { x, y, width: widthMV } : { x, y, width: widthMV, minHeight: minHeightMV }) : { x, y }) : undefined}
+          style={wide ? (cover ? (collapsed ? { x, y, width: 352 } : { x, y, width: widthMV, minHeight: minHeightMV }) : { x, y }) : undefined}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
@@ -672,11 +702,11 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
                 resizeRef.current = null
                 resizingRef.current = false
                 setResizing(false)
-                widthMV.set(s.playerWidth ?? 352)
+                widthMV.set(s.playerWidth ?? 640)
               }}
               onDoubleClick={e => {
                 e.stopPropagation()
-                s.setPlayerWidth(352)
+                s.setPlayerWidth(640)
               }}
             >
               <svg viewBox="0 0 10 10" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>

@@ -48,8 +48,8 @@ export const DEFAULT_SETTINGS = {
   playerLyrics: false,
   // Top bar shows just the line being sung, floating on the page without the notch.
   playerLyricsOnly: false,
-  // Width of the open Cover card in px (drag its bottom-right corner); the height follows.
-  playerWidth: 352,
+  // Width of the open Cover card in px (drag its bottom-right corner); the height follows the video shape (landscape).
+  playerWidth: 640,
   // The Cover card folded down to one compact row (the video is hidden while folded).
   playerCollapsed: false,
   // Timer drag offsets from its centred home (px), and how visible it is (percent) — lets a

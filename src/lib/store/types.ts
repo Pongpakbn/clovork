@@ -59,7 +59,7 @@ export const settingsSchema = z.object({
   playerSkin: z.enum(PLAYER_SKINS).catch(DEFAULT_SETTINGS.playerSkin),
   playerLyrics: z.boolean().catch(DEFAULT_SETTINGS.playerLyrics),
   playerLyricsOnly: z.boolean().catch(DEFAULT_SETTINGS.playerLyricsOnly),
-  playerWidth: z.number().min(256).max(560).catch(DEFAULT_SETTINGS.playerWidth),
+  playerWidth: z.number().min(416).max(960).catch(DEFAULT_SETTINGS.playerWidth),
   playerCollapsed: z.boolean().catch(DEFAULT_SETTINGS.playerCollapsed),
   timerX: z.number().catch(0),
   timerY: z.number().catch(0),
