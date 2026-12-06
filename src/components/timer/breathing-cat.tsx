@@ -1,91 +1,81 @@
 "use client"
 
+import { useId } from "react"
+
 /**
- * A person taking a slow breath, one hand on the chest and one on the belly, drawn with the
- * niyam-notionaly skill (tapered filled-path linework, no background), then coloured: skin, sweater
- * and hair fills come from the CSS variables set below, the linework is near-black ink, and the air
- * lines use currentColor so they show on light and dark dialogs. `breath`
- * is 0 (exhaled, relaxed, eyes open) to 1 (full breath in: chest open, shoulders up, eyes closed);
- * `phase` shows air lines drifting into the nose on the inhale and out of the lips on the exhale.
- * All movement is CSS driven by --breath and data-phase (rules in globals.css under
- * .clovork-breathing-cat). Source art: icon-drafts/gpt-cat/loading-breathe/breathing-person-v11.svg.
+ * A person sitting cross-legged and taking a slow breath, in the niyam-notionaly gallery style:
+ * generated as a raster with the skill, then split into ink-only layers (public/breathing/*.webp)
+ * that are painted in currentColor through alpha masks, so there is no fill or background and the
+ * see-through dialog shows behind it. `breath` is 0 (exhaled, eyes open) to 1 (full breath in:
+ * chest up, head lifted, eyes closed); `phase` shows the air lines. Movement is CSS driven by
+ * --breath and data-phase (rules in globals.css under .clovork-breathing-cat).
+ * Source: icon-drafts/gpt-cat/loading-breathe/v13/.
  */
 export function BreathingCat({ breath, phase = "idle", className }: { breath: number; phase?: "inhale" | "hold" | "exhale" | "idle"; className?: string }) {
+  const uid = useId().replace(/:/g, "")
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 120 120"
-      fill="#231F20"
+      fill="currentColor"
       role="img"
-      aria-label="Person breathing slowly"
+      aria-label="Person sitting cross-legged and breathing slowly"
       data-phase={phase}
       className={`clovork-breathing-cat ${className ?? ""}`}
-      style={{ "--breath": Math.min(1, Math.max(0, breath)), "--skin": "#F2C6A5", "--sweater": "#8DB89A", "--sweater-cuff": "#7AA688", "--hair": "#6E4A3A", "--hair-shine": "#A47A62", "--cheek": "#EE8A8A" } as React.CSSProperties}
+      style={{ "--breath": Math.min(1, Math.max(0, breath)) } as React.CSSProperties}
     >
-{/* The chest, sleeves and both hands share one continuous deformation. */}
+<defs>
+    <mask id={`m-legs-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style={{ maskType: "alpha" }}>
+      <image href="/breathing/legs.webp" width="120" height="120"/>
+    </mask>
+    <mask id={`m-torso-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style={{ maskType: "alpha" }}>
+      <image href="/breathing/torso.webp" width="120" height="120"/>
+    </mask>
+    <mask id={`m-head-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style={{ maskType: "alpha" }}>
+      <image href="/breathing/head.webp" width="120" height="120"/>
+    </mask>
+    <mask id={`m-eyes-open-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style={{ maskType: "alpha" }}>
+      <image href="/breathing/eyes-open.webp" width="120" height="120"/>
+    </mask>
+    <mask id={`m-eyes-shut-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style={{ maskType: "alpha" }}>
+      <image href="/breathing/eyes-shut.webp" width="120" height="120"/>
+    </mask>
+  </defs>
+  <rect width="120" height="120" fill="currentColor" mask={`url(#m-legs-${uid})`}/>
   <g className="breath-chest yawn-motion">
-    <g className="breath-shoulders yawn-motion">
-      <path d="M51.2 51.6 C43.5 52.1 38.5 55.3 35 61.9 C33.3 65.1 31.3 70.1 29.7 75.1 C27.7 80.2 27.6 86.5 30.7 89.8 C33.2 92.5 36.6 91.7 40.2 89.6 C38.8 93.1 38.2 97.2 39.4 100.2 C47.5 101.1 73.5 101.2 80.6 100.2 C81.4 97.4 80.7 93.9 79.4 91.1 C85.3 90 90.3 86.7 91.2 82.3 C92.2 76.8 89 68.6 85.7 62.5 C82.1 55.1 78 52.8 69 51.5 C64.3 55.6 56.1 55.7 51.2 51.6Z" fill="var(--sweater)"/>
-      <path d="M54.7 42 C55.2 47.7 55.1 49.8 50.9 51.6 C54.5 56.1 65.3 56 69.1 51.5 C65 50.2 64.7 47.8 65.2 42Z" fill="var(--skin)"/>
-      <path d="M54.6 43.5 Q54.4 46.4 54.1 47.5 Q53.9 48.6 53.5 49.2 Q53.2 49.8 52.0 50.7 L50.8 51.5 51.0 51.7 Q53.8 50.6 54.4 49.8 Q54.9 49.0 55.1 47.7 Q55.2 46.4 55.0 45.0 L54.8 43.5 Z"/>
-      <path d="M65.0 43.5 Q64.6 46.1 64.8 47.5 Q65.0 48.8 65.6 49.6 Q66.2 50.4 67.6 51.0 L69.1 51.6 69.1 51.4 Q66.8 49.8 66.4 49.1 Q66.0 48.4 65.7 47.2 Q65.4 46.1 65.3 44.8 L65.2 43.5 Z"/>
-      <path d="M50.9 51.6 Q53.4 54.2 55.0 54.9 Q56.6 55.5 58.4 55.7 Q60.2 55.8 62.1 55.6 Q63.9 55.3 65.4 54.6 Q67.0 53.9 68.0 52.7 L69.1 51.5 69.1 51.5 Q66.6 53.5 65.2 54.0 Q63.7 54.5 61.9 54.7 Q60.2 55.0 58.5 54.8 Q56.8 54.7 55.2 54.2 Q53.6 53.8 52.3 52.7 L50.9 51.6 Z"/>
-      <path d="M49.9 51.8 Q45.9 51.8 43.4 52.8 Q40.9 53.9 38.8 55.9 Q36.8 57.8 35.4 60.3 Q34.0 62.8 32.6 66.6 L31.1 70.5 31.1 70.5 Q35.0 63.2 36.5 61.0 Q38.0 58.8 39.9 56.9 Q41.7 55.1 44.0 54.0 Q46.3 52.8 48.1 52.3 L49.9 51.8 Z"/>
-      <path d="M70.2 51.7 Q74.2 52.7 76.5 53.9 Q78.8 55.0 80.7 56.7 Q82.5 58.4 84.0 60.9 Q85.5 63.4 87.0 66.6 L88.5 69.8 88.5 69.8 Q86.5 63.0 85.1 60.3 Q83.7 57.6 81.6 55.7 Q79.6 53.8 77.1 52.7 Q74.6 51.7 72.4 51.7 L70.2 51.7 Z"/>
-      <path d="M30.7 71.9 Q27.8 77.3 27.4 79.6 Q27.1 81.9 27.3 84.0 Q27.4 86.0 28.4 87.9 Q29.3 89.8 30.5 90.8 Q31.6 91.7 33.0 92.0 Q34.4 92.3 36.1 91.9 Q37.7 91.4 39.3 90.4 Q40.9 89.3 42.4 87.9 Q43.9 86.5 45.2 84.5 Q46.4 82.6 47.3 80.0 L48.1 77.5 48.1 77.5 Q45.8 82.2 44.4 84.0 Q43.1 85.7 41.6 87.0 Q40.1 88.3 38.6 89.1 Q37.1 90.0 35.7 90.3 Q34.4 90.7 33.4 90.5 Q32.4 90.3 31.4 89.5 Q30.5 88.8 29.6 87.2 Q28.8 85.6 28.4 83.7 Q28.1 81.9 28.3 79.7 Q28.4 77.5 29.6 74.7 L30.7 71.9 Z"/>
-      <path d="M89.0 71.3 Q90.6 76.6 90.9 78.4 Q91.2 80.2 90.8 82.2 Q90.4 84.1 89.3 85.6 Q88.1 87.1 86.5 88.2 Q84.9 89.3 83.0 90.0 Q81.1 90.8 79.3 91.1 Q77.4 91.5 74.7 91.3 L72.0 91.1 72.0 91.1 Q77.4 92.3 79.4 92.2 Q81.5 92.0 83.5 91.4 Q85.5 90.7 87.4 89.5 Q89.3 88.3 90.5 86.5 Q91.8 84.7 92.2 82.4 Q92.6 80.2 92.0 78.3 Q91.4 76.4 90.2 73.8 L89.0 71.3 Z"/>
-      <path d="M39.7 90.3 Q38.4 93.2 38.1 94.9 Q37.9 96.6 38.6 98.4 L39.4 100.2 39.4 100.2 Q38.7 96.6 39.0 95.0 Q39.2 93.4 39.5 91.8 L39.7 90.3 Z"/>
-      <path d="M79.2 91.2 Q79.9 94.5 80.2 95.9 Q80.6 97.2 80.6 98.7 L80.7 100.2 80.7 100.2 Q81.4 97.2 81.1 95.7 Q80.7 94.3 80.0 92.8 L79.2 91.2 Z"/>
-      <path d="M41.4 63.6 Q41.0 65.7 40.8 66.9 L40.6 68.1 40.6 68.1 Q41.8 65.9 41.6 64.7 L41.4 63.6 Z"/>
-      <path d="M79.0 69.2 Q77.7 72.4 78.0 74.2 L78.3 76.0 78.3 76.0 Q78.7 72.6 78.9 70.9 L79.0 69.2 Z"/>
-      <path d="M33.0 80.3 Q36.2 77.5 38.1 76.3 Q40.0 75.1 41.8 74.0 Q43.6 72.8 45.2 71.1 L46.8 69.3 46.6 69.1 Q42.8 71.8 41.0 72.8 Q39.2 73.9 37.3 75.3 Q35.4 76.7 34.2 78.5 L33.0 80.3 Z"/>
-      <path d="M73.9 84.8 Q78.2 83.1 80.1 81.9 Q82.1 80.7 83.6 80.4 Q85.1 80.1 86.3 80.4 L87.6 80.6 87.6 80.6 Q85.1 79.1 83.3 79.3 Q81.5 79.5 79.6 80.8 Q77.6 82.1 75.7 83.3 L73.7 84.6 Z"/>
-      <path d="M46.7 69.3 C49.5 66.8 50 65.7 51.4 63.3 C52.8 60.9 55.1 59.2 57.3 58 C59.2 57 60.3 58.1 59 59.7 L57.8 60.9 C61.4 59.6 64.8 58.7 66.6 59.2 C68 59.5 68.4 60.3 67.1 61.4 C69.5 61.2 70.1 62.8 68.2 64 C69.2 64.3 68.9 65.5 67.5 66.5 C65.1 68.4 61.1 70.1 57 71.2 C54.9 71.8 53.6 73.2 51 75.6Z" fill="var(--skin)"/>
-      <path d="M46.8 69.4 Q49.9 66.8 50.7 65.2 Q51.6 63.6 52.6 62.4 Q53.7 61.1 55.0 60.1 Q56.4 59.1 57.3 58.6 Q58.3 58.1 58.8 58.1 Q59.3 58.2 59.3 58.5 Q59.2 58.8 58.5 59.9 L57.8 60.9 57.8 60.9 Q59.8 59.2 59.8 58.4 Q59.9 57.6 59.0 57.4 Q58.1 57.1 57.0 57.6 Q55.8 58.1 54.4 59.2 Q52.9 60.3 51.9 61.7 Q50.8 63.2 50.1 64.8 Q49.3 66.4 48.0 67.8 L46.6 69.2 Z"/>
-      <path d="M57.8 61.0 Q61.4 60.0 63.1 59.7 Q64.8 59.4 65.9 59.5 Q67.1 59.6 67.4 59.9 Q67.8 60.1 67.4 60.6 Q67.0 61.2 65.2 61.9 L63.4 62.6 63.4 62.6 Q67.2 61.6 67.9 60.9 Q68.6 60.1 68.0 59.4 Q67.3 58.8 66.1 58.7 Q64.8 58.6 63.0 59.0 Q61.2 59.4 59.5 60.1 L57.8 60.8 Z"/>
-      <path d="M65.9 61.8 Q68.4 61.5 68.8 61.9 Q69.3 62.2 69.0 62.7 Q68.7 63.2 68.0 63.7 Q67.3 64.1 65.5 65.0 L63.8 65.8 63.8 65.8 Q67.5 64.7 68.4 64.2 Q69.3 63.8 69.7 62.9 Q70.1 62.0 69.3 61.4 Q68.4 60.9 67.2 61.3 L65.9 61.8 Z"/>
-      <path d="M68.1 64.1 Q68.6 64.9 67.9 65.6 Q67.3 66.2 66.0 66.9 Q64.8 67.6 62.8 68.6 Q60.8 69.5 58.6 70.2 Q56.3 70.8 55.1 71.6 Q54.0 72.4 52.4 74.0 L50.9 75.5 51.1 75.7 Q54.4 73.0 55.6 72.4 Q56.7 71.8 58.9 71.2 Q61.2 70.7 63.3 69.6 Q65.4 68.6 66.7 67.8 Q67.9 67.0 68.7 66.0 Q69.4 65.1 68.8 64.5 L68.3 63.9 Z"/>
-      <path d="M44 71.9 Q44.8 70.2 46.6 69.1 Q49.5 71.9 52.3 76.5 Q51.3 78.3 48.1 80.2Z" fill="var(--sweater-cuff)"/>
-      <path d="M43.5 72.3 Q45.5 70.6 46.0 70.1 Q46.5 69.6 47.2 70.5 Q47.9 71.5 48.8 72.7 Q49.8 73.9 50.8 75.2 Q51.8 76.5 51.0 77.4 Q50.2 78.2 49.1 79.2 L48.0 80.1 48.2 80.3 Q50.8 78.8 51.8 77.6 Q52.8 76.5 51.8 74.9 Q50.8 73.3 49.8 72.0 Q48.7 70.7 47.7 69.7 Q46.7 68.6 45.8 69.4 Q44.9 70.2 44.2 71.2 L43.5 72.3 Z"/>
-      <path d="M73.9 84.6 C70.7 84.6 70 83.9 68.2 82.7 C65.8 81 62.7 80.6 59.7 80.8 C56.7 81 57.3 82.4 59 83.2 L61.2 83.9 C57.9 83.8 54.8 84.3 53.2 85 C51.7 85.7 52.1 86.7 53.3 86.9 C50.9 87.2 51.2 88.8 53.5 89.2 C52.7 90.3 54.1 91.1 56.4 91.6 C61.6 92.9 65.5 92.6 68.4 91.7 C70.4 91.1 71.7 90.8 74.1 91Z" fill="var(--skin)"/>
-      <path d="M73.9 84.5 Q71.6 84.2 70.7 83.8 Q69.8 83.3 68.5 82.4 Q67.2 81.5 65.3 80.9 Q63.5 80.4 61.5 80.2 Q59.5 80.1 58.3 80.4 Q57.2 80.7 57.2 81.6 Q57.3 82.4 58.1 83.0 Q58.9 83.5 60.0 83.7 L61.2 84.0 61.2 83.8 Q59.1 82.9 58.5 82.4 Q57.9 82.0 57.9 81.7 Q57.8 81.5 58.7 81.3 Q59.5 81.1 61.4 81.3 Q63.3 81.4 65.1 81.9 Q66.8 82.3 68.1 83.2 Q69.4 84.1 70.4 84.4 Q71.4 84.8 72.7 84.7 L73.9 84.7 Z"/>
-      <path d="M61.2 83.8 Q57.5 83.7 55.8 83.9 Q54.1 84.2 53.2 84.6 Q52.3 85.0 52.0 85.8 Q51.6 86.5 52.3 86.8 Q53.1 87.1 55.5 87.0 L57.9 86.9 57.9 86.9 Q53.1 86.5 52.8 86.4 Q52.4 86.3 52.6 86.0 Q52.9 85.8 53.6 85.4 Q54.3 85.0 55.9 84.7 Q57.5 84.3 59.4 84.2 L61.2 84.0 Z"/>
-      <path d="M53.4 86.8 Q51.2 87.0 51.1 87.9 Q51.0 88.8 52.2 89.2 Q53.4 89.6 55.5 89.5 L57.5 89.5 57.5 89.5 Q53.6 88.8 52.6 88.4 Q51.6 88.0 51.6 87.8 Q51.6 87.6 52.5 87.3 L53.4 87.0 Z"/>
-      <path d="M53.4 89.2 Q52.6 90.3 53.5 91.0 Q54.3 91.6 56.2 92.1 Q58.1 92.6 60.4 92.9 Q62.7 93.1 64.6 93.0 Q66.6 92.8 68.3 92.3 Q70.1 91.7 72.1 91.4 L74.1 91.1 74.1 90.9 Q69.9 90.9 68.2 91.2 Q66.4 91.6 64.6 91.7 Q62.7 91.9 60.5 91.6 Q58.3 91.4 56.5 91.0 Q54.7 90.6 54.0 90.2 Q53.4 89.9 53.5 89.6 L53.6 89.2 Z"/>
-      <path d="M73.8 84.5 Q73.9 86.5 74.0 87.7 Q74.1 89.0 74.0 90.1 L74.0 91.2 74.1 91.2 Q75.1 89.0 75.0 87.7 Q74.9 86.3 74.5 85.4 L74.0 84.5 Z"/>
+    <g className="breath-torso-body">
+      <rect width="120" height="120" fill="currentColor" mask={`url(#m-torso-${uid})`}/>
+    </g>
+    <g className="breath-wrist-left" style={{ "--wrist-skew": "3.6deg" } as React.CSSProperties}>
+      <rect className="yawn-motion" width="120" height="120" fill="currentColor" mask={`url(#m-torso-${uid})`}/>
+    </g>
+    <g className="breath-wrist-right" style={{ "--wrist-skew": "-3.6deg" } as React.CSSProperties}>
+      <rect className="yawn-motion" width="120" height="120" fill="currentColor" mask={`url(#m-torso-${uid})`}/>
     </g>
   </g>
-  {/* The face and hair lift together above the overlapping neck. */}
   <g className="breath-head yawn-motion">
-    <path fill="var(--hair)" d="M64.1 22.1 C61.4 19.2 56.9 19.9 53.8 20.7 C48.1 22.3 45.1 25.9 42.3 29 C39.6 32.2 35.8 33.6 36.2 37.2 C36.4 38.8 37.8 39.9 36.6 41.8 C35.2 43.9 34.6 45.4 35.8 48 C37.6 51.3 41.9 51.7 45.5 50.2 C48.5 53 52.9 52.4 55.4 50 C58.3 51 64.2 51 66.4 49.9 C69.1 52.5 74.7 52 77.6 49.8 C81.6 51.2 85.1 48.8 85.1 45.6 C85 43.2 84 42.6 85.8 40.6 C87.7 38.1 85.8 35 83 32.8 C80 30.5 79.3 26.6 74.7 23.4 C71.8 21.4 67 20.7 64.1 22.1Z"/>
-    <path d="M45 33.8 C49.6 31.7 51.5 26.9 55.3 24.5 C58 22.8 60.2 22.7 61.8 24.1 C59.6 23.3 58 24 55.9 25.6 C52.5 28.2 49.5 33 45 33.8Z" fill="var(--hair-shine)"/>
-    <path d="M62.9 27.4 C65.6 27.3 65.2 30.2 66.1 32.9 C67.1 33.6 68.5 34.7 70 35.5 L69.8 38 C72.2 35.5 74.4 38.5 72.8 40.9 Q71.6 42.7 69.7 42.3 C68 46.2 64.6 48 60.7 48.2 C56.2 48.4 52.9 46.1 50.9 42.4 C48.7 43.2 47.1 41.4 47.1 39.6 C47 37.3 48.6 36.8 50.1 38.1 L49.8 35.6 C54 34.9 56.5 32.5 58.6 29.3 C60 27.1 61.5 26.9 62.9 27.4Z" fill="var(--skin)"/>
-    <ellipse cx="53.4" cy="42.3" rx="2.3" ry="1.3" fill="var(--cheek)" opacity=".55"/>
-    <ellipse cx="66.6" cy="42.3" rx="2.3" ry="1.3" fill="var(--cheek)" opacity=".55"/>
-    <path d="M50.7 42.2 Q52.5 45.4 53.7 46.4 Q54.8 47.3 56.3 47.9 Q57.7 48.6 59.3 48.8 Q60.8 48.9 62.4 48.7 Q63.9 48.4 65.3 47.6 Q66.7 46.9 67.6 45.9 Q68.6 44.8 69.2 43.5 L69.8 42.2 69.8 42.2 Q68.2 44.6 67.3 45.4 Q66.3 46.3 65.0 47.0 Q63.7 47.6 62.2 47.8 Q60.8 48.1 59.3 47.9 Q57.9 47.8 56.5 47.3 Q55.2 46.7 54.0 45.9 Q52.9 45.2 51.8 43.7 L50.7 42.2 Z"/>
+    <g className="breath-head-upper">
+      <rect width="120" height="120" fill="currentColor" mask={`url(#m-head-${uid})`}/>
+    </g>
+    <g className="breath-neck-clip">
+      <g className="breath-neck yawn-motion">
+        <rect width="120" height="120" fill="currentColor" mask={`url(#m-head-${uid})`}/>
+      </g>
+    </g>
     <g className="breath-eyes-open yawn-motion">
-      <path d="M54.6 37.1 C54.6 36.46 55.1 36.11 55.54 36.15 C56.05 36.19 56.33 36.63 56.28 37.16 C56.25 37.66 55.9 38.04 55.44 38.02 C54.98 38.01 54.58 37.63 54.6 37.1Z"/>
-      <path d="M64 37.13 C63.97 36.52 64.38 36.13 64.86 36.16 C65.4 36.18 65.72 36.56 65.7 37.09 C65.68 37.63 65.31 38.01 64.86 38.01 C64.39 38.03 64.02 37.65 64 37.13Z"/>
+      <rect width="120" height="120" fill="currentColor" mask={`url(#m-eyes-open-${uid})`}/>
     </g>
     <g className="breath-eyes-shut yawn-motion">
-      <path d="M53.5 36.9 Q54.3 38.0 54.9 38.1 Q55.5 38.3 56.1 38.1 Q56.7 37.8 57.0 37.4 L57.2 36.9 57.2 36.9 Q56.4 37.3 55.9 37.4 Q55.5 37.5 55.1 37.4 Q54.7 37.3 54.1 37.1 L53.5 36.9 Z"/>
-      <path d="M63.0 36.9 Q63.7 38.0 64.4 38.2 Q65.0 38.4 65.5 38.1 Q66.1 37.9 66.4 37.3 L66.7 36.8 66.7 36.8 Q65.7 37.2 65.3 37.3 Q64.9 37.4 64.5 37.4 Q64.1 37.3 63.5 37.1 L63.0 36.9 Z"/>
-    </g>
-    <path d="M60.1 38.6 Q59.2 39.4 59.2 39.9 Q59.1 40.4 59.7 40.5 L60.3 40.6 60.3 40.6 Q59.7 40.0 59.8 39.8 Q59.9 39.6 60.0 39.1 L60.1 38.6 Z"/>
-    <g className="breath-mouth-closed yawn-motion">
-      <path d="M58.3 43.0 Q59.0 43.8 59.6 44.0 Q60.1 44.1 60.7 43.9 Q61.3 43.8 61.6 43.3 L61.9 42.9 61.9 42.9 Q61.1 43.2 60.6 43.2 Q60.1 43.3 59.7 43.3 Q59.2 43.2 58.7 43.1 L58.3 43.0 Z"/>
-    </g>
-    <g className="breath-mouth-soft yawn-motion">
-      <path d="M58.77 43.06 C59.36 42.76 61.02 42.71 61.48 43.06 C61.79 43.42 61.21 44.17 60.31 44.31 C59.4 44.44 58.49 43.58 58.77 43.06Z"/>
+      <rect width="120" height="120" fill="currentColor" mask={`url(#m-eyes-shut-${uid})`}/>
     </g>
   </g>
-  <g className="breath-air-in yawn-motion" fill="currentColor" aria-hidden="true">
+  <g className="breath-air-in yawn-motion" fill="currentColor" aria-hidden>
     <path d="M25.3 35.2 Q27.7 36.1 28.7 36.5 L29.8 36.8 29.8 36.8 Q27.9 35.3 26.6 35.2 L25.3 35.2 Z" style={{ "--d": "3.5px", "--delay": "0s" } as React.CSSProperties}/>
     <path d="M94.7 35.2 Q92.1 35.3 91.1 36.0 L90.2 36.8 90.2 36.8 Q92.3 36.1 93.5 35.7 L94.7 35.2 Z" style={{ "--d": "-3.5px", "--delay": "0s" } as React.CSSProperties}/>
     <path d="M24.1 41.7 Q27.0 41.8 28.3 41.7 L29.6 41.6 29.6 41.6 Q27.0 40.8 25.5 41.3 L24.1 41.7 Z" style={{ "--d": "3.8px", "--delay": ".32s" } as React.CSSProperties}/>
     <path d="M95.9 41.7 Q93.0 40.8 91.7 41.2 L90.4 41.6 90.4 41.6 Q93.0 41.8 94.4 41.7 L95.9 41.7 Z" style={{ "--d": "-3.8px", "--delay": ".32s" } as React.CSSProperties}/>
   </g>
-  <g className="breath-air-out yawn-motion" fill="currentColor" aria-hidden="true">
+  <g className="breath-air-out yawn-motion" fill="currentColor" aria-hidden>
     <path d="M32.2 41.6 Q29.1 42.0 28.3 42.9 L27.4 43.8 27.4 43.8 Q29.5 42.8 30.8 42.2 L32.2 41.6 Z" style={{ "--d": "-4.6px", "--delay": "0s" } as React.CSSProperties}/>
     <path d="M87.8 41.6 Q90.5 42.8 91.6 43.3 L92.6 43.8 92.6 43.8 Q90.9 42.0 89.3 41.8 L87.8 41.6 Z" style={{ "--d": "4.6px", "--delay": "0s" } as React.CSSProperties}/>
     <path d="M31.4 46.7 Q29.0 47.3 28.2 48.4 L27.4 49.4 27.4 49.4 Q29.4 48.1 30.4 47.4 L31.4 46.7 Z" style={{ "--d": "-3.9px", "--delay": ".37s" } as React.CSSProperties}/>
