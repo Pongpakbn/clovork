@@ -145,7 +145,7 @@ body {
   transition: transform 1s linear, opacity 1s linear;
 }
 .clovork-breathing-cat .yawn-head {
-  transform-origin: 60px 65px;
+  transform-origin: 60px 67px;
   transform: translateY(calc(var(--breath, 0) * -3px))
              rotate(calc(var(--breath, 0) * -5deg));
 }
@@ -154,11 +154,11 @@ body {
 }
 .clovork-breathing-cat .yawn-ear-left {
   --ear-turn: -6deg;
-  transform-origin: 29px 35px;
+  transform-origin: 39px 36px;
 }
 .clovork-breathing-cat .yawn-ear-right {
   --ear-turn: 6deg;
-  transform-origin: 90px 34px;
+  transform-origin: 80px 36px;
 }
 .clovork-breathing-cat .yawn-eyes-open {
   opacity: max(0, calc(1 - var(--breath, 0) * 3));
@@ -167,50 +167,48 @@ body {
   opacity: min(1, calc((var(--breath, 0) - .15) * 3));
 }
 .clovork-breathing-cat .yawn-nose {
-  transform-origin: 60px 49px;
-  transform: translateY(calc(var(--breath, 0) * -2px))
-             scale(calc(1 + var(--breath, 0) * .15), calc(1 - var(--breath, 0) * .15));
+  transform-origin: 59px 50px;
+  transform: translateY(calc(var(--breath, 0) * -1px))
+             scale(calc(1 + var(--breath, 0) * .12), calc(1 - var(--breath, 0) * .12));
 }
 .clovork-breathing-cat .yawn-whiskers {
   transform: rotate(calc(var(--breath, 0) * var(--whisker-turn)))
-             scaleY(calc(1 + var(--breath, 0) * .26));
+             scaleY(calc(1 + var(--breath, 0) * .2));
 }
 .clovork-breathing-cat .yawn-whiskers-left {
   --whisker-turn: 8deg;
-  transform-origin: 44px 54px;
+  transform-origin: 46px 54px;
 }
 .clovork-breathing-cat .yawn-whiskers-right {
   --whisker-turn: -8deg;
-  transform-origin: 76px 54px;
+  transform-origin: 72px 54px;
 }
 .clovork-breathing-cat .yawn-mouth-closed {
   opacity: max(0, calc(1 - var(--breath, 0) * 6));
 }
 .clovork-breathing-cat .yawn-mouth-open {
-  transform-origin: 60px 52px;
+  transform-origin: 59px 53px;
   opacity: min(1, calc(var(--breath, 0) * 6));
-  transform: translateY(calc(var(--breath, 0) * -2px))
-             scale(calc(.48 + var(--breath, 0) * .52), calc(.025 + var(--breath, 0) * .975));
+  transform: translateY(calc(var(--breath, 0) * -1px))
+             scale(calc(.46 + var(--breath, 0) * .54), calc(.035 + var(--breath, 0) * .965));
 }
 .clovork-breathing-cat .yawn-jaw {
-  transform-origin: 58px 52px;
-  transform: translateY(calc(var(--breath, 0) * 14px))
-             rotate(calc(var(--breath, 0) * 3deg))
-             scaleX(calc(1 - var(--breath, 0) * .09));
+  /* The cheeks anchor the lower contour while the chin drops. */
+  transform-origin: 59px 50px;
+  transform: scaleY(calc(1 + var(--breath, 0) * .42));
 }
 .clovork-breathing-cat .yawn-chest {
-  transform-origin: 60px 106px;
-  transform: translateY(calc(var(--breath, 0) * -1.5px))
-             scale(calc(1 + var(--breath, 0) * .10));
+  transform-origin: 59px 104px;
+  transform: scale(calc(1 + var(--breath, 0) * .06));
 }
 .clovork-breathing-cat .yawn-collar {
-  transform-origin: 60px 69px;
-  transform: translateY(calc(var(--breath, 0) * 10.5px))
+  transform-origin: 59px 70px;
+  transform: translateY(calc(var(--breath, 0) * 3px))
              rotate(calc(var(--breath, 0) * -2deg));
 }
 .clovork-breathing-cat .yawn-tag {
-  transform-origin: 61px 71px;
-  transform: rotate(calc(var(--breath, 0) * -13deg));
+  transform-origin: 59px 71px;
+  transform: rotate(calc(var(--breath, 0) * -12deg));
 }
 @media (prefers-reduced-motion: reduce) {
   .clovork-breathing-cat .yawn-motion {
