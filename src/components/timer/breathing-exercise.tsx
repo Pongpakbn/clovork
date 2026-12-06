@@ -207,12 +207,12 @@ export function BreathingExercise({
       </p>
 
       {/* The cat breathes with the exercise: its body follows the same 0..1 curve the circle used. */}
-      <div className="relative flex w-64 flex-col items-center">
-        <div className="relative flex h-64 w-64 items-center justify-center">
+      <div className="relative flex w-80 flex-col items-center">
+        <div className="relative flex h-80 w-80 items-center justify-center">
         <BreathingCat
           breath={breath}
           phase={isPaused ? "idle" : phase}
-          className="relative h-64 w-64 text-foreground"
+          className="relative h-80 w-80"
         />
         </div>
         <span

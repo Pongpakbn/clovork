@@ -53,7 +53,7 @@ export const ControlDock = memo(function ControlDock({
         <SectionDrawer icon={Timer} label="Timer">
           <TimerSection />
         </SectionDrawer>
-        <SectionDialog icon={Wind} label="Breathing">
+        <SectionDialog icon={Wind} label="Breathing" wide>
           <FocusSection />
         </SectionDialog>
         <SectionDrawer icon={Palette} label="Appearance">
