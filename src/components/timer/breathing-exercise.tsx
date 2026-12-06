@@ -207,22 +207,26 @@ export function BreathingExercise({
       </p>
 
       {/* The cat breathes with the exercise: its body follows the same 0..1 curve the circle used. */}
-      <div className="relative flex w-64 flex-col items-center justify-center">
-        {phase !== "idle" && (
-          <div
-            className="absolute top-1/2 left-1/2 h-60 w-60 -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-1000"
-            style={{
-              background: `radial-gradient(circle, ${currentPhaseDef?.color}26, transparent 70%)`,
-              opacity: isPaused ? 0.3 : 0.4 + 0.6 * breath,
-            }}
-          />
-        )}
+      <div className="relative flex w-64 flex-col items-center">
+        <div className="relative flex h-64 w-64 items-center justify-center">
+        {/* The ring grows on the inhale, holds, and shrinks on the exhale: the easy-to-follow cue. */}
+        <div
+          className="breath-ring absolute top-1/2 left-1/2 h-64 w-64 rounded-full"
+          style={{
+            transform: `translate(-50%, -50%) scale(${0.6 + 0.4 * breath})`,
+            transition: "transform 1s linear, opacity 1s linear, border-color 0.5s",
+            border: `2px solid ${phase === "idle" ? "var(--border)" : currentPhaseDef?.color}`,
+            background: phase === "idle" ? "transparent" : `radial-gradient(circle, ${currentPhaseDef?.color}22, transparent 72%)`,
+            opacity: isPaused ? 0.35 : 1,
+          }}
+        />
         <BreathingCat
           breath={breath}
-          className="relative h-56 w-56 text-foreground"
+          className="relative h-52 w-52 text-foreground"
         />
+        </div>
         <span
-          className="relative -mt-2 h-8 text-2xl font-light tabular-nums"
+          className="relative mt-2 h-8 text-2xl font-light tabular-nums"
           style={{ color: currentPhaseDef?.color }}
         >
           {phase !== "idle" ? secondsLeft : ""}

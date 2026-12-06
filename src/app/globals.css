@@ -148,14 +148,14 @@ body {
   }
   .clovork-breathing-cat .cat-torso {
     transform-origin: 50px 95px;
-    transform: scale(calc(1 + var(--breath, 0) * .05), calc(1 + var(--breath, 0) * .105));
+    transform: scale(calc(1 + var(--breath, 0) * .08), calc(1 + var(--breath, 0) * .16));
   }
   .clovork-breathing-cat .cat-chest {
     transform-origin: 88px 93px;
-    transform: scaleY(calc(1 + var(--breath, 0) * .1));
+    transform: scaleY(calc(1 + var(--breath, 0) * .16));
   }
   .clovork-breathing-cat .cat-head {
-    transform: translateY(calc(var(--breath, 0) * -3px));
+    transform: translateY(calc(var(--breath, 0) * -4.5px));
   }
   .clovork-breathing-cat .cat-ruff {
     transform: translateY(calc(var(--breath, 0) * -.45px));
@@ -176,7 +176,8 @@ body {
     transform: translateY(calc(var(--breath, 0) * -3.7px));
   }
 @media (prefers-reduced-motion: reduce) {
-  .clovork-breathing-cat .cat-motion {
+  .clovork-breathing-cat .cat-motion,
+  .breath-ring {
     transition-duration: 1s !important;
   }
 }
