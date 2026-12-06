@@ -440,7 +440,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   return (
     <>
-      {visible && skin === "island" && (
+      {visible && !!s.playerLyricsBar && (
         <LyricsStrip
           title={info?.title ?? ""}
           cover={info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}

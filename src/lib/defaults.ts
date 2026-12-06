@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS = {
   // Look of the YouTube now-playing card, and whether it shows synced lyrics.
   playerSkin: "classic" as const,
   playerLyrics: false,
+  // Optional one-line lyrics bar pinned to the top of the page (off: one song display at a time).
+  playerLyricsBar: false,
   // Timer drag offsets from its centred home (px), and how visible it is (percent) — lets a
   // busy video background show through instead of fighting the digits.
   timerX: 0,
