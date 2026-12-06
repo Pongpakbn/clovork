@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { AnimatePresence, motion } from "framer-motion"
-import { Maximize2, Mic2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward } from "lucide-react"
+import { Maximize2, Mic2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
 import { splitClock } from "@/lib/utils"
 import { activeLyricIndex, parseLrc, type LyricLine } from "@/lib/lyrics"
 import type { PlayerSkin } from "@/lib/store/types"
@@ -178,6 +178,8 @@ export interface IslandProps extends ArtProps {
   onSearch: () => void
   onStyle: () => void
   styleLabel: string
+  volume: number
+  onVolume: (percent: number) => void
   lyricsOnly: boolean
   onLyricsOnly: (on: boolean) => void
 }
@@ -191,7 +193,7 @@ const clock = (t: number) => splitClock(Math.max(0, Math.floor(t))).join(":")
  * play-pause / next, search, style); the expand button makes it large: cover on
  * top and only the line being sung below. The real YouTube player stays hidden.
  */
-export function SongIsland({ title, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, lyricsOnly, onLyricsOnly }: IslandProps) {
+export function SongIsland({ title, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, volume, onVolume, lyricsOnly, onLyricsOnly }: IslandProps) {
   const { state, index } = useLyricWindow(title, duration, position, true)
   const [hover, setHover] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -239,6 +241,37 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
       <button type="button" className={iconBtn} disabled={disabled} onClick={onNext} aria-label="Next track">
         <SkipForward className="size-5" />
       </button>
+    </div>
+  )
+  const lastVolume = useRef(50)
+  const VolIcon = volume <= 0 ? VolumeX : volume < 50 ? Volume1 : Volume2
+  const volumeRow = (
+    <div className="flex items-center gap-2 pt-1">
+      <button
+        type="button"
+        className={smallBtn}
+        aria-label={volume <= 0 ? "Unmute" : "Mute"}
+        title={volume <= 0 ? "Unmute" : "Mute"}
+        onClick={() => {
+          if (volume > 0) {
+            lastVolume.current = volume
+            onVolume(0)
+          } else onVolume(lastVolume.current || 50)
+        }}
+      >
+        <VolIcon className="size-4" />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={volume}
+        aria-label="Volume"
+        className="h-1 min-w-0 flex-1 cursor-pointer accent-white"
+        onChange={e => onVolume(Number(e.target.value))}
+      />
+      <span className="w-8 text-right font-mono text-[11px] text-white/60">{volume}</span>
     </div>
   )
   // Only the line being sung, held in place; it fades to the next one rather than scrolling.
@@ -306,7 +339,7 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
               {cover && <Image src={cover} alt="" fill sizes="40px" unoptimized className="object-cover" />}
             </span>
             <PlayBars playing={playing} />
-            <span className="min-w-0 flex-1 truncate text-lg leading-none font-bold">{line || title || "♪"}</span>
+            <span className="min-w-0 flex-1 truncate text-lg leading-none font-bold">{title || "♪"}</span>
           </button>
         )}
         <AnimatePresence initial={false}>
@@ -348,13 +381,14 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
                     <div className="flex min-h-20 items-center">{current("text-2xl leading-tight font-bold")}</div>
                     <div className="space-y-2">{seek}</div>
                     {transport}
+                    {volumeRow}
                   </div>
                 ) : (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="min-w-0 space-y-2">
-                      <p className="truncate text-sm font-semibold" title={title}>{title || "Loading…"}</p>
                       {seek}
                       {transport}
+                      {volumeRow}
                     </div>
                     <div className="flex min-w-0 flex-col justify-center border-white/15 sm:border-l sm:pl-4">
                       {current("line-clamp-3 text-xl leading-snug font-bold")}

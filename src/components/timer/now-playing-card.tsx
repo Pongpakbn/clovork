@@ -492,6 +492,8 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           }}
           onSearch={() => setSearchOpen(true)}
           onStyle={cycleSkin}
+          volume={s.youtubeVolume ?? 50}
+          onVolume={v => s.setSoundVolume("youtube", v)}
           lyricsOnly={!!s.playerLyricsOnly}
           onLyricsOnly={s.setPlayerLyricsOnly}
           styleLabel={SKIN_LABELS[skin]}
