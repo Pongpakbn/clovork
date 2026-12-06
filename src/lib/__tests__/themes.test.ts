@@ -38,7 +38,7 @@ describe("TIMER_THEMES", () => {
       expect(theme.progress).toBeTruthy()
     }
     // Default follows the app accent; the rest carry their own hue.
-    expect(TIMER_THEMES.default.progress).toBe("var(--primary)")
+    expect(TIMER_THEMES.default.progress).toBe("hsl(var(--primary))")
     expect(TIMER_THEMES.sakura.progress).not.toBe(TIMER_THEMES.forest.progress)
   })
 })
