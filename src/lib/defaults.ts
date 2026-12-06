@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS = {
   // Look of the YouTube now-playing card, and whether it shows synced lyrics.
   playerSkin: "spotify" as const,
   playerLyrics: false,
+  // Top bar shows just the line being sung, floating on the page without the notch.
+  playerLyricsOnly: false,
   // The Cover card folded down to one compact row (the video is hidden while folded).
   playerCollapsed: false,
   // Timer drag offsets from its centred home (px), and how visible it is (percent) — lets a

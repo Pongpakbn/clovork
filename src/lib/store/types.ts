@@ -58,6 +58,7 @@ export const settingsSchema = z.object({
   autoBreathingAfterBreak: z.boolean().catch(DEFAULT_SETTINGS.autoBreathingAfterBreak),
   playerSkin: z.enum(PLAYER_SKINS).catch(DEFAULT_SETTINGS.playerSkin),
   playerLyrics: z.boolean().catch(DEFAULT_SETTINGS.playerLyrics),
+  playerLyricsOnly: z.boolean().catch(DEFAULT_SETTINGS.playerLyricsOnly),
   playerCollapsed: z.boolean().catch(DEFAULT_SETTINGS.playerCollapsed),
   timerX: z.number().catch(0),
   timerY: z.number().catch(0),

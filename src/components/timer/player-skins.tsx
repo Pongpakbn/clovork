@@ -178,6 +178,8 @@ export interface IslandProps extends ArtProps {
   onSearch: () => void
   onStyle: () => void
   styleLabel: string
+  lyricsOnly: boolean
+  onLyricsOnly: (on: boolean) => void
 }
 
 const clock = (t: number) => splitClock(Math.max(0, Math.floor(t))).join(":")
@@ -189,15 +191,13 @@ const clock = (t: number) => splitClock(Math.max(0, Math.floor(t))).join(":")
  * play-pause / next, search, style); the expand button makes it large: cover on
  * top and only the line being sung below. The real YouTube player stays hidden.
  */
-export function SongIsland({ title, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel }: IslandProps) {
+export function SongIsland({ title, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, lyricsOnly, onLyricsOnly }: IslandProps) {
   const { state, index } = useLyricWindow(title, duration, position, true)
   const [hover, setHover] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
   const [large, setLarge] = useState(false)
-  // Lyrics only: the open panel is just the line being sung, filling the space.
-  const [lyricsOnly, setLyricsOnly] = useState(false)
   const open = hover || focused || pinned || large
   const lines = state.status === "synced" ? state.lines : []
   const line = index >= 0 && index < lines.length ? lines[index].text : ""
@@ -260,6 +260,29 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
       <p className="text-xs text-white/50">{state.status === "loading" ? "Looking for lyrics…" : "No synced lyrics for this track"}</p>
     )
 
+  // Lyrics only: no notch at all, just the line being sung floating on the page. The small
+  // buttons appear on hover or focus and bring the bar back.
+  if (lyricsOnly) {
+    return (
+      <div className="group fixed top-6 left-1/2 z-30 w-[min(92vw,56rem)] -translate-x-1/2 pb-10 text-center">
+        <div className="drop-shadow-[0_2px_14px_rgba(0,0,0,0.75)]">
+          {current("text-4xl leading-tight font-bold text-white")}
+        </div>
+        <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 gap-1 rounded-full bg-black/60 p-1 opacity-0 backdrop-blur-md transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+          <button type="button" className={smallBtn} onClick={() => onLyricsOnly(false)} aria-label="Show the player bar" title="Show the player bar">
+            <Mic2 className="size-4" />
+          </button>
+          <button type="button" className={smallBtn} onClick={onSearch} aria-label="Search YouTube" title="Search YouTube">
+            <Search className="size-4" />
+          </button>
+          <button type="button" className={smallBtn} onClick={onStyle} aria-label={`Style: ${styleLabel} (click to change)`} title={`Style: ${styleLabel}`}>
+            <Palette className="size-4" />
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       className="fixed top-0 left-1/2 z-30 -translate-x-1/2"
@@ -297,14 +320,7 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
             >
               <div className="px-4 pb-4">
                 <div className="flex justify-end gap-1 pb-1">
-                  <button
-                    type="button"
-                    className={`${smallBtn} ${lyricsOnly ? "bg-white/20 text-white" : ""}`}
-                    aria-pressed={lyricsOnly}
-                    onClick={() => setLyricsOnly(v => !v)}
-                    aria-label={lyricsOnly ? "Show controls" : "Show only lyrics"}
-                    title={lyricsOnly ? "Show controls" : "Show only lyrics"}
-                  >
+                  <button type="button" className={smallBtn} onClick={() => onLyricsOnly(true)} aria-label="Show only lyrics" title="Show only lyrics (floating on the page)">
                     <Mic2 className="size-4" />
                   </button>
                   <button type="button" className={smallBtn} onClick={onSearch} aria-label="Search YouTube" title="Search YouTube">
@@ -323,11 +339,7 @@ export function SongIsland({ title, cover, playing, duration, position, disabled
                     {large ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                   </button>
                 </div>
-                {lyricsOnly ? (
-                  <div className={`flex items-center ${large ? "min-h-48" : "min-h-24"}`}>
-                    {current(`${large ? "text-3xl" : "text-2xl"} leading-tight font-bold`)}
-                  </div>
-                ) : large ? (
+                {large ? (
                   <div className="space-y-3">
                     <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-linear-to-br from-violet-500 to-pink-500">
                       {cover && <Image src={cover} alt="" fill sizes="26rem" unoptimized className="object-cover" />}
