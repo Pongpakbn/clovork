@@ -31,3 +31,23 @@ describe("CoverLyrics timing", () => {
     expect(await screen.findByText("line three")).toBeDefined()
   })
 })
+
+describe("CoverLyrics timing control", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ synced: LRC }), { status: 200 })))
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it("nudges by a step and resets from the middle button", async () => {
+    const onOffset = vi.fn()
+    render(<CoverLyrics title="Rap Song C" duration={200} position={10} clock={{ time: 10, at: 0, playing: false }} offset={-0.5} onOffset={onOffset} />)
+    await screen.findByText("line one")
+    screen.getByRole("button", { name: "Show lyrics earlier" }).click()
+    screen.getByRole("button", { name: "Show lyrics later" }).click()
+    screen.getByRole("button", { name: /Reset/ }).click()
+    expect(onOffset.mock.calls).toEqual([[-0.75], [-0.25], [0]])
+  })
+})

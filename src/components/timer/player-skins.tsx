@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { AnimatePresence, motion } from "framer-motion"
-import { Maximize2, Mic2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
+import { ChevronsLeft, ChevronsRight, Maximize2, Mic2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
 import { splitClock } from "@/lib/utils"
 import { activeLyricIndex, parseLrc, type LyricLine } from "@/lib/lyrics"
+import { LYRIC_OFFSET_STEP, formatLyricOffset } from "@/lib/lyric-offset"
 import type { PlayerSkin } from "@/lib/store/types"
 
 // Artwork for the now-playing card. These are decoration only: the real
@@ -170,6 +171,31 @@ function PlayBars({ playing }: { playing: boolean }) {
   )
 }
 
+// Nudge the whole song's lyrics earlier or later (per video, remembered); the middle button shows
+// the current nudge and resets it. Only shown where synced lyrics are on screen.
+export function LyricOffsetControl({ offset, onChange, className = "" }: { offset: number; onChange: (seconds: number) => void; className?: string }) {
+  const btn = "flex size-7 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+  return (
+    <div role="group" aria-label="Lyrics timing" className={`flex items-center text-white ${className}`}>
+      <button type="button" className={btn} onClick={() => onChange(offset - LYRIC_OFFSET_STEP)} aria-label="Show lyrics earlier" title="Lyrics earlier">
+        <ChevronsLeft className="size-4" />
+      </button>
+      <button
+        type="button"
+        className="min-w-12 rounded-full px-1.5 py-1 text-center font-mono text-[11px] text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+        onClick={() => onChange(0)}
+        aria-label={`Lyrics timing ${formatLyricOffset(offset)}. Reset`}
+        title="Lyrics timing (click to reset)"
+      >
+        {formatLyricOffset(offset)}
+      </button>
+      <button type="button" className={btn} onClick={() => onChange(offset + LYRIC_OFFSET_STEP)} aria-label="Show lyrics later" title="Lyrics later">
+        <ChevronsRight className="size-4" />
+      </button>
+    </div>
+  )
+}
+
 function useLyricWindow(title: string, duration: number, position: number, enabled: boolean, clock?: LyricClock) {
   const state = useLyrics(title, duration, enabled)
   const index = useLyricIndex(state.status === "synced" ? state.lines : null, clock, position)
@@ -177,16 +203,26 @@ function useLyricWindow(title: string, duration: number, position: number, enabl
 }
 
 // Big white synced lyric lines laid over the video, like a phone's lyrics-on-canvas view.
-export function CoverLyrics({ title, duration, position, clock }: { title: string; duration: number; position: number; clock?: LyricClock }) {
+export function CoverLyrics({ title, duration, position, clock, offset = 0, onOffset }: { title: string; duration: number; position: number; clock?: LyricClock; offset?: number; onOffset?: (seconds: number) => void }) {
   const { state, index } = useLyricWindow(title, duration, position, true, clock)
   // Only tracks that actually have synced lyrics get an overlay; otherwise stay clean.
   if (state.status !== "synced") return null
   const cur = index >= 0 ? state.lines[index]?.text : ""
   const next = state.lines[index + 1]?.text
   return (
-    <div className="space-y-1 drop-shadow-lg" aria-label="Lyrics">
-      <p className="text-2xl leading-tight font-bold text-white">{cur || " "}</p>
-      {next && <p className="text-base leading-snug font-semibold text-white/50">{next}</p>}
+    <div className="group/lyrics w-full space-y-1" aria-label="Lyrics">
+      <div className="space-y-1 drop-shadow-lg">
+        <p className="text-2xl leading-tight font-bold text-white">{cur || " "}</p>
+        {next && <p className="text-base leading-snug font-semibold text-white/50">{next}</p>}
+      </div>
+      {onOffset && (
+        // Hidden until the lyrics are hovered or the control is focused, to keep the video clean.
+        <LyricOffsetControl
+          offset={offset}
+          onChange={onOffset}
+          className="w-fit rounded-full bg-black/40 opacity-0 backdrop-blur-md transition-opacity group-hover/lyrics:opacity-100 focus-within:opacity-100"
+        />
+      )}
     </div>
   )
 }
@@ -195,6 +231,8 @@ export interface IslandProps extends ArtProps {
   duration: number
   position: number
   clock?: LyricClock
+  lyricOffset?: number
+  onLyricOffset?: (seconds: number) => void
   disabled: boolean
   onPrevious: () => void
   onToggle: () => void
@@ -236,7 +274,7 @@ const NOTCH_MASK: React.CSSProperties = {
  * play-pause / next, search, style); the expand button makes it large: cover on
  * top and only the line being sung below. The real YouTube player stays hidden.
  */
-export function SongIsland({ title, cover, playing, duration, position, clock: lyricClock, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, volume, onVolume, lyricsOnly, onLyricsOnly }: IslandProps) {
+export function SongIsland({ title, cover, playing, duration, position, clock: lyricClock, lyricOffset = 0, onLyricOffset, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, volume, onVolume, lyricsOnly, onLyricsOnly }: IslandProps) {
   const { state, index } = useLyricWindow(title, duration, position, true, lyricClock)
   const [hover, setHover] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -247,6 +285,7 @@ export function SongIsland({ title, cover, playing, duration, position, clock: l
   const lines = state.status === "synced" ? state.lines : []
   const line = index >= 0 && index < lines.length ? lines[index].text : ""
   const shown = scrub ?? position
+  const timing = state.status === "synced" && onLyricOffset ? <LyricOffsetControl offset={lyricOffset} onChange={onLyricOffset} /> : null
   const iconBtn = "flex size-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 disabled:opacity-40"
   const smallBtn = "flex size-7 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
 
@@ -352,6 +391,7 @@ export function SongIsland({ title, cover, playing, duration, position, clock: l
           {current("text-4xl leading-tight font-bold text-white", "text-xl leading-snug font-semibold text-white/50")}
         </div>
         <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 gap-1 rounded-full bg-black/60 p-1 opacity-0 backdrop-blur-md transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+          {timing}
           <button type="button" className={smallBtn} onClick={() => onLyricsOnly(false)} aria-label="Show the player bar" title="Show the player bar">
             <Mic2 className="size-4" />
           </button>
@@ -404,6 +444,7 @@ export function SongIsland({ title, cover, playing, duration, position, clock: l
             >
               <div className="px-4 pb-4">
                 <div className="flex justify-end gap-1 pb-1">
+                  {timing && <div className="mr-auto">{timing}</div>}
                   <button type="button" className={smallBtn} onClick={() => onLyricsOnly(true)} aria-label="Show only lyrics" title="Show only lyrics (floating on the page)">
                     <Mic2 className="size-4" />
                   </button>

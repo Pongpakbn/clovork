@@ -19,6 +19,8 @@ export const KEYS = {
   lastActiveDay: "clovork_last_active_day",
   bgExtracted: "clovork_bg_extracted",
   storageMigrated: "clovork_storage_migrated",
+  // Per-video lyric timing nudges (seconds), set from the player's lyric timing buttons.
+  lyricOffsets: "clovork_lyric_offsets",
 } as const
 
 /**
