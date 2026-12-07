@@ -51,6 +51,9 @@ function useLyricIndex(lines: LyricLine[] | null, clock: LyricClock | undefined,
       return
     }
     const offset = clock.offset ?? 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // One timer per line change instead of polling: pick the line, then sleep until the next
+    // line is due (a new poll re-runs this effect and re-aims the timer).
     const pick = () => {
       const now = performance.now()
       let t = clock.time + (now - clock.at) / 1000
@@ -61,14 +64,13 @@ function useLyricIndex(lines: LyricLine[] | null, clock: LyricClock | undefined,
         if (carried > t && carried - t < 1) t = carried
       }
       estRef.current = { time: t, at: now, offset }
-      setLive(activeLyricIndex(lines, t + LYRIC_LEAD))
+      const i = activeLyricIndex(lines, t + LYRIC_LEAD)
+      setLive(i)
+      const next = lines[i + 1]
+      if (next) timer = setTimeout(pick, Math.max(16, (next.t - LYRIC_LEAD - t) * 1000 + 5))
     }
-    const first = setTimeout(pick, 0)
-    const id = setInterval(pick, 80)
-    return () => {
-      clearTimeout(first)
-      clearInterval(id)
-    }
+    timer = setTimeout(pick, 0)
+    return () => clearTimeout(timer)
   }, [lines, clock])
   if (!lines) return -1
   if (!clock?.playing) return activeLyricIndex(lines, (clock ? clock.time : position) + LYRIC_LEAD)
@@ -172,21 +174,14 @@ export function LyricsPanel({ title, duration, position, clock }: { title: strin
 // keeps the real player and every control.
 
 function PlayBars({ playing }: { playing: boolean }) {
-  // Playing: bars dance. Paused: two still, tall bars (a pause mark).
+  // Playing: three bars of mixed height (a level meter). Paused: two even bars (a pause mark).
+  // Deliberately still: a looping animation here made the page redraw, and re-blur the glass
+  // bar behind it, on every display frame for as long as music played.
+  const heights = playing ? ["45%", "100%", "70%"] : ["100%", "100%"]
   return (
     <span className="flex h-6 items-center gap-1" aria-hidden>
-      {[0, 0.3].map(d => (
-        <span
-          key={d}
-          className="motion-ok h-full w-1.5 rounded-full bg-white"
-          style={
-            {
-              "--motion-duration": "0.8s",
-              transformOrigin: "center",
-              animation: playing ? `clovork-eq 0.8s ease-in-out ${d}s infinite alternate` : "none",
-            } as React.CSSProperties
-          }
-        />
+      {heights.map((h, i) => (
+        <span key={i} className="w-1.5 rounded-full bg-white" style={{ height: h }} />
       ))}
     </span>
   )
