@@ -63,6 +63,20 @@ export function extractEmbeddedCustomBackground() {
   }
 }
 
+// Keys of features that were removed. Deleted on every load (cheap, and a no-op once gone) so
+// nothing left behind keeps applying: the per-video lyric timing nudge was removed once lyric
+// sync was exact, and a stale nudge would otherwise shift lyrics with no control to undo it.
+const RETIRED_KEYS = ["clovork_lyric_offsets"]
+
+export function removeRetiredKeys() {
+  if (typeof window === "undefined") return
+  try {
+    for (const key of RETIRED_KEYS) localStorage.removeItem(key)
+  } catch {
+    // Storage unavailable: nothing to clean up.
+  }
+}
+
 /**
  * Run every one-time migration, each guarded so a throwing migration can't
  * crash the app. Callers MUST invoke this before the first storage read of the
@@ -74,4 +88,5 @@ export function extractEmbeddedCustomBackground() {
 export function runBootMigrations() {
   migratePoromodoKeys()
   extractEmbeddedCustomBackground()
+  removeRetiredKeys()
 }

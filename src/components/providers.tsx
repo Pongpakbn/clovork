@@ -89,6 +89,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("storage", onStorage)
   }, [queryClient])
 
+  // The app is a tool, not a document: nothing on it can be picked up and dragged out (text,
+  // numbers, images, links into another tab). Text fields still work as normal. Selection itself
+  // is switched off in globals.css; this covers dragging, including in browsers that ignore the
+  // CSS for images and links.
+  useEffect(() => {
+    const onDragStart = (e: DragEvent) => {
+      const el = e.target instanceof Element ? e.target : null
+      if (el?.closest("input, textarea, [contenteditable='true']")) return
+      e.preventDefault()
+    }
+    document.addEventListener("dragstart", onDragStart)
+    return () => document.removeEventListener("dragstart", onDragStart)
+  }, [])
+
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)")
     const apply = (dark: boolean) => {
