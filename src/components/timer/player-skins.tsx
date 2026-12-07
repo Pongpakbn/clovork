@@ -139,7 +139,9 @@ export function LyricsPanel({ title, duration, position, clock }: { title: strin
     const el = activeRef.current
     const box = scrollerRef.current
     if (!el || !box) return
-    box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" })
+    // Jump, not smooth-scroll: the list sits on blurred glass, and a smooth scroll per line
+    // redrew (and re-blurred) the card for every frame of the scroll.
+    box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2
   }, [index])
 
   return (
@@ -156,7 +158,7 @@ export function LyricsPanel({ title, duration, position, clock }: { title: strin
           <p
             key={i}
             ref={i === index ? activeRef : undefined}
-            className={`py-0.5 text-xs leading-snug transition-colors duration-300 ${
+            className={`py-0.5 text-xs leading-snug ${
               i === index ? "font-semibold text-foreground" : "text-muted-foreground/60"
             }`}
           >
@@ -371,23 +373,14 @@ export function SongIsland({ title, cover, playing, duration, position, clock: l
       <span className="w-8 text-right font-mono text-[11px] text-white/60">{volume}</span>
     </div>
   )
-  // The line being sung (fades to the next one) with the next couple of lines dimmed below it,
-  // like the Cover card, so you can see what is coming.
+  // The line being sung with the next couple of lines dimmed below it, like the Cover card, so
+  // you can see what is coming. Lines swap instantly: a fade-out-then-in put each new line on
+  // screen ~0.4s late with a blank gap (fast rap lines spent most of their time fading) and
+  // re-blurred the glass bar on every frame of the fade.
   const current = (cls: string, nextCls = "text-base leading-snug font-semibold text-white/45") =>
     state.status === "synced" ? (
       <div className="min-w-0 space-y-1">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.p
-            key={index}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className={cls}
-          >
-            {line || "♪"}
-          </motion.p>
-        </AnimatePresence>
+        <p className={cls}>{line || "♪"}</p>
         {[1, 2].map(n => {
           const text = lines[index + n]?.text
           return text ? (
