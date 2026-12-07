@@ -28,6 +28,30 @@ interface ArtProps {
 }
 
 // ── Lyrics ──────────────────────────────────────────────────────────────────
+
+// A precise playback clock for lyrics: the last polled time (not rounded to whole seconds), the
+// moment it was polled (performance.now()), and whether it is playing. Lyrics extrapolate from it
+// between polls, so fast lines (rap) change on time instead of up to ~1.5s late.
+export interface LyricClock { time: number; at: number; playing: boolean }
+// Show each line a touch early: a line is read just before it is sung.
+const LYRIC_LEAD = 0.25
+
+function useLyricIndex(lines: LyricLine[] | null, clock: LyricClock | undefined, position: number): number {
+  const [live, setLive] = useState(-1)
+  useEffect(() => {
+    if (!lines || !clock?.playing) return
+    const pick = () => setLive(activeLyricIndex(lines, clock.time + (performance.now() - clock.at) / 1000 + LYRIC_LEAD))
+    const first = setTimeout(pick, 0)
+    const id = setInterval(pick, 80)
+    return () => {
+      clearTimeout(first)
+      clearInterval(id)
+    }
+  }, [lines, clock])
+  if (!lines) return -1
+  if (!clock?.playing) return activeLyricIndex(lines, (clock ? clock.time : position) + LYRIC_LEAD)
+  return live
+}
 type LyricsState =
   | { status: "loading" }
   | { status: "none" }
@@ -82,11 +106,11 @@ export function useLyrics(title: string, duration: number, enabled: boolean): Ly
   return state
 }
 
-export function LyricsPanel({ title, duration, position }: { title: string; duration: number; position: number }) {
+export function LyricsPanel({ title, duration, position, clock }: { title: string; duration: number; position: number; clock?: LyricClock }) {
   const state = useLyrics(title, duration, true)
   const activeRef = useRef<HTMLParagraphElement | null>(null)
   const scrollerRef = useRef<HTMLDivElement | null>(null)
-  const index = state.status === "synced" ? activeLyricIndex(state.lines, position) : -1
+  const index = useLyricIndex(state.status === "synced" ? state.lines : null, clock, position)
   useEffect(() => {
     const el = activeRef.current
     const box = scrollerRef.current
@@ -146,15 +170,15 @@ function PlayBars({ playing }: { playing: boolean }) {
   )
 }
 
-function useLyricWindow(title: string, duration: number, position: number, enabled: boolean) {
+function useLyricWindow(title: string, duration: number, position: number, enabled: boolean, clock?: LyricClock) {
   const state = useLyrics(title, duration, enabled)
-  if (state.status !== "synced") return { state, index: -1 }
-  return { state, index: activeLyricIndex(state.lines, position) }
+  const index = useLyricIndex(state.status === "synced" ? state.lines : null, clock, position)
+  return { state, index }
 }
 
 // Big white synced lyric lines laid over the video, like a phone's lyrics-on-canvas view.
-export function CoverLyrics({ title, duration, position }: { title: string; duration: number; position: number }) {
-  const { state, index } = useLyricWindow(title, duration, position, true)
+export function CoverLyrics({ title, duration, position, clock }: { title: string; duration: number; position: number; clock?: LyricClock }) {
+  const { state, index } = useLyricWindow(title, duration, position, true, clock)
   // Only tracks that actually have synced lyrics get an overlay; otherwise stay clean.
   if (state.status !== "synced") return null
   const cur = index >= 0 ? state.lines[index]?.text : ""
@@ -170,6 +194,7 @@ export function CoverLyrics({ title, duration, position }: { title: string; dura
 export interface IslandProps extends ArtProps {
   duration: number
   position: number
+  clock?: LyricClock
   disabled: boolean
   onPrevious: () => void
   onToggle: () => void
@@ -211,8 +236,8 @@ const NOTCH_MASK: React.CSSProperties = {
  * play-pause / next, search, style); the expand button makes it large: cover on
  * top and only the line being sung below. The real YouTube player stays hidden.
  */
-export function SongIsland({ title, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, volume, onVolume, lyricsOnly, onLyricsOnly }: IslandProps) {
-  const { state, index } = useLyricWindow(title, duration, position, true)
+export function SongIsland({ title, cover, playing, duration, position, clock: lyricClock, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, volume, onVolume, lyricsOnly, onLyricsOnly }: IslandProps) {
+  const { state, index } = useLyricWindow(title, duration, position, true, lyricClock)
   const [hover, setHover] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)

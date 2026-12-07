@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useCallback, useEffect, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion, useDragControls, useMotionValue, useTransform } from "framer-motion"
 import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
 import { toast } from "sonner"
@@ -23,7 +23,7 @@ import { splitClock } from "@/lib/utils"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { CoverLyrics, LyricsPanel, SKIN_LABELS, SongIsland } from "@/components/timer/player-skins"
+import { CoverLyrics, LyricsPanel, SKIN_LABELS, SongIsland, type LyricClock } from "@/components/timer/player-skins"
 import { SearchDialog } from "@/components/timer/search-dialog"
 import { PLAYER_SKINS } from "@/lib/store/types"
 
@@ -77,6 +77,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const visible = !!s.youtubeEnabled && !muted && !!linkRef
 
   const [info, setInfo] = useState<YouTubePlayerInfo | null>(null)
+  // When the snapshot was polled (performance.now()), so lyrics can extrapolate between polls.
+  const [infoAt, setInfoAt] = useState(0)
   // While the user drags the seek bar the 500ms poll must not fight the thumb
   const [scrub, setScrub] = useState<number | null>(null)
   // A committed seek holds the thumb at its target until a poll confirms the
@@ -117,6 +119,7 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     const tick = () => {
       const snapshot = getYouTubePlayerInfo()
       setInfo(snapshot)
+      setInfoAt(performance.now())
       const now = Date.now()
       // A drag released without a commit (returned to its starting step, or
       // the slider disabled mid-drag by a buffering track) fires no commit —
@@ -182,6 +185,12 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const hideVideo = skin === "island" || collapsed
   const cycleSkin = () => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
+  // Lyrics use the unrounded time and keep counting between polls; a drag or a pending seek pins it.
+  const lyricClock = useMemo<LyricClock>(() => ({
+    time: scrub ?? seekHold ?? info?.currentTime ?? 0,
+    at: infoAt,
+    playing: !!info?.playing && scrub === null && seekHold === null,
+  }), [scrub, seekHold, info, infoAt])
 
   // ── Drag-to-move ────────────────────────────────────────────────────────
   // The card drifts from its fixed top-left home by x/y offsets, persisted
@@ -526,6 +535,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           progress={0}
           duration={duration}
           position={position}
+          clock={lyricClock}
           disabled={loading || broken}
           onPrevious={handlePrevious}
           onToggle={() => toggleYouTubePlayback()}
@@ -667,10 +677,10 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
             {cover && <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/0 to-black/90" aria-hidden />}
             {cover ? (
               <div className="relative flex min-h-48 flex-1 items-end px-4 pb-3">
-                <CoverLyrics title={info?.title ?? ""} duration={duration} position={position} />
+                <CoverLyrics title={info?.title ?? ""} duration={duration} position={position} clock={lyricClock} />
               </div>
             ) : (
-              s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} />
+              s.playerLyrics && <LyricsPanel title={info?.title ?? ""} duration={duration} position={position} clock={lyricClock} />
             )}
 
             {controlsEl}
