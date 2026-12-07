@@ -126,61 +126,46 @@ body {
 
 
 
-@keyframes clovork-eq {
-  from { transform: scaleY(0.25); }
-  to { transform: scaleY(1); }
-}
-
-/* Island: keep the equaliser bars moving under a
-   "reduce motion" setting (the rule above would otherwise stop them). */
-@media (prefers-reduced-motion: reduce) {
-  .motion-ok {
-    animation-duration: var(--motion-duration, 1s) !important;
-    animation-iteration-count: infinite !important;
-  }
-}
-
 /* Breathing person (niyam-notionaly gallery style, raster layers): every part is a function of
    --breath (0 exhaled, relaxed, eyes open .. 1 full breath in, eyes closed), set by BreathingCat;
    data-phase shows the air lines. The layers are ink-only alpha masks painted in currentColor, so
-   the drawing has no fill and sits on the see-through dialog. Its slow movement keeps running
-   under "reduce motion" too (the global rule above would flatten it). */
-.clovork-breathing-cat .yawn-motion {
-  transform-box: view-box;
-  transform-origin: 60px 60px;
+   the drawing has no fill and sits on the see-through dialog. Only transform and opacity change,
+   on HTML layers, so the browser moves them on the GPU without repainting. Its slow movement
+   keeps running under "reduce motion" too (the global rule above would flatten it). */
+.clovork-breathing-cat {
+  position: relative;
+  isolation: isolate;
+}
+.clovork-breathing-cat .breath-layer {
+  position: absolute;
+  inset: 0;
+}
+.clovork-breathing-cat .breath-ink {
+  background-color: currentColor;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mask-mode: alpha;
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+}
+.clovork-breathing-cat .breath-move {
   transition: transform 1s linear, opacity 1s linear;
+  will-change: transform, opacity;
 }
 .clovork-breathing-cat .breath-chest {
-  transform-origin: 60px 74px;
+  transform-origin: 50% 61.667%;
   transform: scale(calc(1 + var(--breath, 0) * .035), calc(1 + var(--breath, 0) * .05));
 }
 .clovork-breathing-cat .breath-head {
-  transform: translateY(calc(-2.6px * var(--breath, 0)));
+  /* 2.6 of the drawing's 120 units */
+  transform: translateY(calc(-2.167% * var(--breath, 0)));
 }
-/* Keep the original brushwork continuous where moving layers meet. */
-.clovork-breathing-cat .breath-torso-body {
-  clip-path: path("M0 0 H120 V64 H68 V71 L70.8 75 V120 H49.6 V75 L51 71 L51.5 64 H0 Z") view-box;
-}
-.clovork-breathing-cat .breath-wrist-left {
-  clip-path: path("M0 64 H51.5 L51 71 L49.6 75 V120 H0 Z") view-box;
-}
-.clovork-breathing-cat .breath-wrist-right {
-  clip-path: path("M68 64 H120 V120 H70.8 V75 L68 71 Z") view-box;
-}
-.clovork-breathing-cat .breath-wrist-left .yawn-motion,
-.clovork-breathing-cat .breath-wrist-right .yawn-motion {
-  transform-origin: 60px 64px;
+.clovork-breathing-cat .breath-wrist {
+  transform-origin: 50% 53.333%;
   transform: skewX(calc(var(--breath, 0) * var(--wrist-skew)));
 }
-.clovork-breathing-cat .breath-head-upper {
-  clip-path: path(evenodd, "M0 0 H120 V120 H0 Z M55 47.1 H67 L70 49 V55 H52 V49 Z") view-box;
-}
-.clovork-breathing-cat .breath-neck-clip {
-  clip-path: path("M51 46.9 H71 V59 H51 Z") view-box;
-}
 .clovork-breathing-cat .breath-neck {
-  clip-path: path("M55 46.9 H67 L70 49 V55 H52 V49 Z") view-box;
-  transform-origin: 60px 47px;
+  transform-origin: 50% 39.167%;
   transform: scale(calc(1 + var(--breath, 0) * .035), calc(1 + var(--breath, 0) * .46));
 }
 .clovork-breathing-cat .breath-eyes-open {
@@ -196,35 +181,36 @@ body {
   opacity: clamp(0, calc(.72 + var(--breath, 0) * .28), 1);
   visibility: visible;
 }
-.clovork-breathing-cat .breath-air-in path,
-.clovork-breathing-cat .breath-air-out path {
+.clovork-breathing-cat .breath-air-line {
   opacity: 0;
-  transform-origin: 60px 42px;
+  will-change: transform, opacity;
 }
-.clovork-breathing-cat[data-phase="inhale"] .breath-air-in path {
-  animation: clovork-person-v13-air-in 2s ease-in-out var(--delay) infinite both;
+/* The air lines only animate while their group shows, so nothing runs in "hold" or when idle. */
+.clovork-breathing-cat[data-phase="inhale"] .breath-air-in .breath-air-line {
+  animation: clovork-breath-air-in 2s ease-in-out var(--delay) infinite both;
 }
-.clovork-breathing-cat[data-phase="exhale"] .breath-air-out path {
-  animation: clovork-person-v13-air-out 2.65s ease-in-out var(--delay) infinite both;
+.clovork-breathing-cat[data-phase="exhale"] .breath-air-out .breath-air-line {
+  animation: clovork-breath-air-out 2.65s ease-in-out var(--delay) infinite both;
 }
-@keyframes clovork-person-v13-air-in {
-  0% { opacity: 0; transform: translate(calc(-.5 * var(--d)), 1.7px); }
+/* Offsets in percent of the box (the source drawing's 1.7 / 1.1 / 1.5 / 3 of 120 units). */
+@keyframes clovork-breath-air-in {
+  0% { opacity: 0; transform: translate(calc(-.5 * var(--shift)), 1.417%); }
   30%, 60% { opacity: .72; }
-  100% { opacity: 0; transform: translate(var(--d), -1.1px); }
+  100% { opacity: 0; transform: translate(var(--shift), -.917%); }
 }
-@keyframes clovork-person-v13-air-out {
-  0% { opacity: 0; transform: translate(calc(-.3 * var(--d)), -1.5px); }
+@keyframes clovork-breath-air-out {
+  0% { opacity: 0; transform: translate(calc(-.3 * var(--shift)), -1.25%); }
   25%, 58% { opacity: .72; }
-  100% { opacity: 0; transform: translate(var(--d), 3px); }
+  100% { opacity: 0; transform: translate(var(--shift), 2.5%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .clovork-breathing-cat .yawn-motion {
+  .clovork-breathing-cat .breath-move {
     transition: transform 1s linear, opacity 1s linear !important;
   }
-  .clovork-breathing-cat[data-phase="inhale"] .breath-air-in path {
-    animation: clovork-person-v13-air-in 2s ease-in-out var(--delay) infinite both !important;
+  .clovork-breathing-cat[data-phase="inhale"] .breath-air-in .breath-air-line {
+    animation: clovork-breath-air-in 2s ease-in-out var(--delay) infinite both !important;
   }
-  .clovork-breathing-cat[data-phase="exhale"] .breath-air-out path {
-    animation: clovork-person-v13-air-out 2.65s ease-in-out var(--delay) infinite both !important;
+  .clovork-breathing-cat[data-phase="exhale"] .breath-air-out .breath-air-line {
+    animation: clovork-breath-air-out 2.65s ease-in-out var(--delay) infinite both !important;
   }
 }

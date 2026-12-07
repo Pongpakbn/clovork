@@ -117,10 +117,34 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   useEffect(() => {
     if (!visible) return
+    // Last snapshot handed to React, and when. A poll only re-renders the card when something it
+    // shows changed (the whole second, play state, track...) or the time drifted from where the
+    // last snapshot would have counted to (a seek). Playing, that is about once a second instead
+    // of every poll; paused, never. The lyrics count on by themselves in between.
+    let shown: YouTubePlayerInfo | null = null
+    let shownAt = 0
     const tick = () => {
       const snapshot = getYouTubePlayerInfo()
-      setInfo(snapshot)
-      setInfoAt(performance.now())
+      const at = performance.now()
+      const expected = shown ? shown.currentTime + (shown.playing && !shown.buffering ? (at - shownAt) / 1000 : 0) : 0
+      const changed =
+        shown === null || snapshot === null
+          ? shown !== snapshot
+          : snapshot.playing !== shown.playing ||
+          snapshot.buffering !== shown.buffering ||
+          Math.floor(snapshot.currentTime) !== Math.floor(shown.currentTime) ||
+          Math.abs(snapshot.currentTime - expected) > 1 ||
+          snapshot.duration !== shown.duration ||
+          snapshot.title !== shown.title ||
+          snapshot.videoId !== shown.videoId ||
+          snapshot.isPlaylist !== shown.isPlaylist ||
+          snapshot.loadedRefKey !== shown.loadedRefKey
+      if (changed) {
+        shown = snapshot
+        shownAt = at
+        setInfo(snapshot)
+        setInfoAt(at)
+      }
       const now = Date.now()
       // A drag released without a commit (returned to its starting step, or
       // the slider disabled mid-drag by a buffering track) fires no commit —
@@ -178,6 +202,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // While the corner is dragged the live iframe is hidden (resizing a cross-origin player every
   // frame is what stutters) and the thumbnail stands in; the video returns on release.
   const [resizing, setResizing] = useState(false)
+  // Restarts the player-pinning loop below after something may have moved the card.
+  const wakePinRef = useRef<() => void>(() => {})
   const resizingRef = useRef(false)
   useEffect(() => {
     if (!resizeRef.current) widthMV.set(s.playerWidth ?? 640)
@@ -243,13 +269,23 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
 
   // Pin the permanent player host over this card's slot (and keep it there
   // through drags, scale animations and resizes) while the card is visible.
+  // The frame loop only runs while the card is moving: it stops once the slot
+  // has held still for 600ms and is woken by drags, resizes, layout
+  // changes and window resizes. Left running, it read layout on every display
+  // frame for as long as music played.
   useEffect(() => {
     if (!visible || hideVideo) return
     const host = document.getElementById(YT_PLAYER_HOST_ID)
     if (!host) return
     let raf = 0
     let last = ""
+    let movedAt = performance.now()
+    const wake = () => {
+      movedAt = performance.now()
+      if (!raf) raf = requestAnimationFrame(sync)
+    }
     const sync = () => {
+      raf = 0
       const r = slotRef.current?.getBoundingClientRect()
       if (r) {
         // Cover mode: the slot is the whole portrait card, so the 16:9 player is scaled to
@@ -272,16 +308,29 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
         if (css !== last) {
           host.style.cssText = css
           last = css
+          movedAt = performance.now()
         }
       }
-      raf = requestAnimationFrame(sync)
+      if (performance.now() - movedAt < 600) raf = requestAnimationFrame(sync)
     }
+    wakePinRef.current = wake
+    const unsubs = [x.on("change", wake), y.on("change", wake), widthMV.on("change", wake)]
+    const ro = new ResizeObserver(wake)
+    if (slotRef.current) ro.observe(slotRef.current)
+    if (cardRef.current) ro.observe(cardRef.current)
+    window.addEventListener("resize", wake)
+    window.addEventListener("scroll", wake, true)
     sync()
     return () => {
       cancelAnimationFrame(raf)
+      unsubs.forEach(u => u())
+      ro.disconnect()
+      window.removeEventListener("resize", wake)
+      window.removeEventListener("scroll", wake, true)
+      wakePinRef.current = () => {}
       host.style.display = "none"
     }
-  }, [visible, hideVideo, cover])
+  }, [visible, hideVideo, cover, x, y, widthMV])
 
   const handleNext = () => {
     if (info?.isPlaylist) {
@@ -709,6 +758,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
                 resizeRef.current = { x: e.clientX, w: widthMV.get() }
                 resizingRef.current = true
                 setResizing(true)
+                wakePinRef.current()
               }}
               onPointerMove={e => {
                 const r = resizeRef.current
@@ -719,12 +769,14 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
                 resizeRef.current = null
                 resizingRef.current = false
                 setResizing(false)
+                wakePinRef.current()
                 requestAnimationFrame(commitPos)
               }}
               onPointerCancel={() => {
                 resizeRef.current = null
                 resizingRef.current = false
                 setResizing(false)
+                wakePinRef.current()
                 widthMV.set(s.playerWidth ?? 640)
               }}
               onDoubleClick={e => {
