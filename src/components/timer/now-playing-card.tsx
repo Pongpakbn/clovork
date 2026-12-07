@@ -196,7 +196,9 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const lyricClock = useMemo<LyricClock>(() => ({
     time: (scrub ?? seekHold ?? info?.currentTime ?? 0) - lyricOffset,
     at: infoAt,
-    playing: !!info?.playing && scrub === null && seekHold === null,
+    // Buffering does not count: the time is stalled, and counting on would run the lyrics ahead.
+    playing: !!info?.playing && !info.buffering && scrub === null && seekHold === null,
+    offset: lyricOffset,
   }), [scrub, seekHold, info, infoAt, lyricOffset])
 
   // ── Drag-to-move ────────────────────────────────────────────────────────

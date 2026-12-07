@@ -33,15 +33,36 @@ interface ArtProps {
 // A precise playback clock for lyrics: the last polled time (not rounded to whole seconds), the
 // moment it was polled (performance.now()), and whether it is playing. Lyrics extrapolate from it
 // between polls, so fast lines (rap) change on time instead of up to ~1.5s late.
-export interface LyricClock { time: number; at: number; playing: boolean }
+// time: playback seconds (already shifted by the user's nudge) as of performance.now() = at.
+// offset: that nudge, so a change to it is applied at once instead of being smoothed away.
+export interface LyricClock { time: number; at: number; playing: boolean; offset?: number }
 // Show each line a touch early: a line is read just before it is sung.
 const LYRIC_LEAD = 0.25
 
 function useLyricIndex(lines: LyricLine[] | null, clock: LyricClock | undefined, position: number): number {
   const [live, setLive] = useState(-1)
+  // Last estimate, carried across polls. YouTube's reported time moves in steps, so a fresh poll
+  // can read slightly behind where the previous one had counted to; without this the line would
+  // flick back and forth at every boundary (very visible on fast rap lines).
+  const estRef = useRef<{ time: number; at: number; offset: number } | null>(null)
   useEffect(() => {
-    if (!lines || !clock?.playing) return
-    const pick = () => setLive(activeLyricIndex(lines, clock.time + (performance.now() - clock.at) / 1000 + LYRIC_LEAD))
+    if (!lines || !clock?.playing) {
+      estRef.current = null
+      return
+    }
+    const offset = clock.offset ?? 0
+    const pick = () => {
+      const now = performance.now()
+      let t = clock.time + (now - clock.at) / 1000
+      const prev = estRef.current
+      if (prev && prev.offset === offset) {
+        const carried = prev.time + (now - prev.at) / 1000
+        // Never step back by a little; a big gap is a real seek, so follow it.
+        if (carried > t && carried - t < 1) t = carried
+      }
+      estRef.current = { time: t, at: now, offset }
+      setLive(activeLyricIndex(lines, t + LYRIC_LEAD))
+    }
     const first = setTimeout(pick, 0)
     const id = setInterval(pick, 80)
     return () => {
@@ -220,7 +241,8 @@ export function CoverLyrics({ title, duration, position, clock, offset = 0, onOf
         <LyricOffsetControl
           offset={offset}
           onChange={onOffset}
-          className="w-fit rounded-full bg-black/40 opacity-0 backdrop-blur-md transition-opacity group-hover/lyrics:opacity-100 focus-within:opacity-100"
+          // No backdrop blur: it sits over the playing video and would re-blur it every frame.
+          className="w-fit rounded-full bg-black/55 opacity-0 transition-opacity group-hover/lyrics:opacity-100 focus-within:opacity-100"
         />
       )}
     </div>

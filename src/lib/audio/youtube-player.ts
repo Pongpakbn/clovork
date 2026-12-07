@@ -614,6 +614,7 @@ export function playYouTube(volume: number): void {
 
 export interface YouTubePlayerInfo {
   playing: boolean // playing or buffering
+  buffering?: boolean // buffering only: time is not advancing
   currentTime: number // seconds
   duration: number // seconds; 0 until the player reports it (live streams: always 0)
   title: string // empty when nothing is loaded (e.g. right after an embed error)
@@ -637,6 +638,7 @@ export function getYouTubePlayerInfo(): YouTubePlayerInfo | null {
     }
     return {
       playing: state === 1 || state === 3,
+      buffering: state === 3,
       currentTime: yt.player.getCurrentTime() || 0,
       duration: yt.player.getDuration() || 0,
       title,

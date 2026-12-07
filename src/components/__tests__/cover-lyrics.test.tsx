@@ -22,6 +22,22 @@ describe("CoverLyrics timing", () => {
     expect(await screen.findByText("line two")).toBeDefined()
   })
 
+  it("does not flick back when a poll reads a stale time", async () => {
+    let now = 1000
+    vi.spyOn(performance, "now").mockImplementation(() => now)
+    const { rerender } = render(<CoverLyrics title="Rap Song D" duration={200} position={10} clock={{ time: 10.3, at: 1000, playing: true }} />)
+    expect(await screen.findByText("line two")).toBeDefined()
+    // 700ms later the counted time is 11.0 + 0.25 lead -> line three.
+    now = 1700
+    // Line four only shows (as the upcoming line) once line three is current.
+    expect(await screen.findByText("line four")).toBeDefined()
+    // The next poll still reports the old 10.3 (YouTube's time moves in steps): stay on line three.
+    rerender(<CoverLyrics title="Rap Song D" duration={200} position={10} clock={{ time: 10.3, at: 1700, playing: true }} />)
+    await new Promise(r => setTimeout(r, 200))
+    expect(screen.queryByText("line two")).toBeNull()
+    expect(screen.queryByText("line four")).not.toBeNull()
+  })
+
   it("keeps advancing between polls while playing", async () => {
     render(<CoverLyrics title="Rap Song B" duration={200} position={10} clock={{ time: 10, at: performance.now(), playing: true }} />)
     expect(await screen.findByText("line one")).toBeDefined()
