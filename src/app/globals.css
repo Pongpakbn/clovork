@@ -104,6 +104,26 @@ body {
   display: none;
 }
 
+/* No selecting or dragging out page content (text, timer digits, images, links): the app is a
+   tool, and a click-drag should not highlight text or carry it into another tab. Text fields stay
+   selectable so typing, editing and pasting work. Dragging is also blocked in providers.tsx. */
+html {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+img,
+a,
+svg {
+  -webkit-user-drag: none;
+}
+
 /* Vestibular safety (WCAG 2.3.3): collapse all CSS animation/transition to
    effectively nothing when the OS asks for reduced motion — flip-clock flips,
    progress pulse, breathing circle. Framer Motion animations are JS-driven
