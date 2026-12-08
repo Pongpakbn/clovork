@@ -282,6 +282,7 @@ export function useSettings() {
     setPlayerWidth: (v: number) => set("playerWidth", v),
     setPlayerCollapsed: (v: boolean) => set("playerCollapsed", v),
     setTimerOpacity: (v: number) => set("timerOpacity", v),
+    setTimerScale: (v: number) => set("timerScale", v),
     setMasterVolume: (v: number) => set("masterVolume", v),
     setAlarmVolume: (v: number) => set("alarmVolume", v),
     setYouTubeUrl: (v: string) => set("youtubeUrl", v),

@@ -138,9 +138,14 @@ export function nextQueueUrl(
 ): string | null {
   const urls = playbackUniverse(mainUrl, queue)
   if (urls.length === 0) return null
-  if (urls.length === 1) return youTubeRefKey(urls[0]) === currentKey ? null : urls[0]
   const keys = urls.map(u => youTubeRefKey(u)!)
-  const i = currentKey ? keys.indexOf(currentKey) : -1
+  // Nothing loaded yet: start from the main link.
+  if (!currentKey) return urls[0]
+  const i = keys.indexOf(currentKey)
+  // Off-list content (a song played straight from search) continues like a
+  // lone main link would: into its own radio mix, never back to the very
+  // first clip. null lets the caller hand off to the radio.
+  if (i < 0) return null
   // End of the line: no wrap back to the first link (Next must not replay
   // the very first clip) — null lets the caller hand off to the radio mix.
   return i + 1 < urls.length ? urls[i + 1] : null

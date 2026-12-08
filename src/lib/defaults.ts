@@ -57,4 +57,6 @@ export const DEFAULT_SETTINGS = {
   timerX: 0,
   timerY: 0,
   timerOpacity: 100,
+  // Size of the timer digits and progress (percent of the screen-fitted default).
+  timerScale: 100,
 }

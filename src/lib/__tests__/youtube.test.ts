@@ -131,9 +131,14 @@ describe("nextQueueUrl", () => {
     expect(nextQueueUrl(main, [], "v:MAINVIDEO01")).toBeNull()
   })
 
-  it("returns the main link when the current key is unknown", () => {
-    expect(nextQueueUrl(main, [], "v:SOMETHINGELSE")).toBe(main)
+  it("returns the main link when nothing is loaded yet", () => {
     expect(nextQueueUrl(main, [], null)).toBe(main)
+    expect(nextQueueUrl(main, [q1], null)).toBe(main)
+  })
+
+  it("returns null for off-list content (e.g. played from search) instead of looping to the first link", () => {
+    expect(nextQueueUrl(main, [], "v:SOMETHINGELSE")).toBeNull()
+    expect(nextQueueUrl(main, [q1, q2], "v:SOMETHINGELSE")).toBeNull()
   })
 
   it("returns null when there is nothing playable at all", () => {
