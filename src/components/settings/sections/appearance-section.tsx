@@ -246,7 +246,7 @@ function BackgroundSection() {
 }
 
 function TimerPlacementSection() {
-  const { setTimerPos, timerOpacity, setTimerOpacity } = useSettings()
+  const { setTimerPos, timerOpacity, setTimerOpacity, timerScale, setTimerScale } = useSettings()
 
   return (
     <SettingsGroup title="Timer Position">
@@ -261,6 +261,11 @@ function TimerPlacementSection() {
         <span className="text-xs text-muted-foreground font-mono">{timerOpacity}%</span>
       </div>
       <Slider value={[timerOpacity]} onValueChange={v => setTimerOpacity(v[0])} min={15} max={100} step={5} />
+      <div className="flex items-center justify-between pt-1">
+        <span className="text-xs text-muted-foreground">Timer Size</span>
+        <span className="text-xs text-muted-foreground font-mono">{timerScale}%</span>
+      </div>
+      <Slider value={[timerScale]} onValueChange={v => setTimerScale(v[0])} min={50} max={150} step={5} aria-label="Timer size" />
     </SettingsGroup>
   )
 }

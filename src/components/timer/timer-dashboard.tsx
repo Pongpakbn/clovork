@@ -46,6 +46,7 @@ export function TimerDashboard() {
   const { data: settings } = useSettingsQuery()
   const timerTheme = (settings?.timerTheme as TimerThemeType | undefined) ?? "default"
   const timerOpacity = settings?.timerOpacity ?? 100
+  const timerScale = settings?.timerScale ?? 100
 
   // Drag-to-move: the cluster drifts from its centred home by tx/ty (px),
   // saved in settings. Offsets are trusted only at apply time, so each drop
@@ -76,7 +77,8 @@ export function TimerDashboard() {
     if (!prefs.timerX && !prefs.timerY) return
     const id = requestAnimationFrame(commitTimerPos)
     return () => cancelAnimationFrame(id)
-  }, [prefs.timerX, prefs.timerY, tx, ty, commitTimerPos])
+    // timerScale: a bigger timer can push a moved cluster off-screen — re-clamp.
+  }, [prefs.timerX, prefs.timerY, timerScale, tx, ty, commitTimerPos])
 
   const {
     timeRemaining, mode, setMode,
@@ -201,6 +203,9 @@ export function TimerDashboard() {
             onDoubleClick={() => { tx.set(0); ty.set(0); prefs.setTimerPos(0, 0) }}
             title="Drag to move · double-click to reset"
             className="cursor-grab touch-none active:cursor-grabbing"
+            // zoom (not transform: scale) so the layout around the digits
+            // grows and shrinks with them instead of overlapping the controls.
+            style={{ zoom: timerScale / 100 }}
           >
             {displayStyle === "circle" ? (
               <TimerDisplay timeRemaining={timeRemaining} />
@@ -261,6 +266,7 @@ export function TimerDashboard() {
         mascot={settings?.mascot ?? undefined}
         customMascotUrl={settings?.customMascotUrl ?? undefined}
         timerTheme={timerTheme}
+        timerScale={timerScale}
         onStart={handleStart}
         onPause={pause}
         onReset={reset}

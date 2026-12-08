@@ -23,6 +23,7 @@ interface FocusModeProps {
   mascot?: string
   customMascotUrl?: string
   timerTheme?: TimerThemeType
+  timerScale?: number // percent
   onStart: () => void
   onPause: () => void
   onReset: () => void
@@ -32,11 +33,11 @@ interface FocusModeProps {
 }
 
 const MOTIVATIONAL_MESSAGES = [
-  "You've got this! 💪",
+  "You've got this!",
   "Stay focused, stay strong.",
   "One pomodoro at a time.",
   "Deep work in progress.",
-  "Make it count! ✨",
+  "Make it count!",
 ]
 
 function pickMessage() {
@@ -55,6 +56,7 @@ export function FocusMode({
   mascot,
   customMascotUrl,
   timerTheme = "default",
+  timerScale = 100,
   onStart,
   onPause,
   onReset,
@@ -115,14 +117,16 @@ export function FocusMode({
       </Button>
 
       <div className="relative z-10 flex flex-col items-center justify-center gap-8">
-      <FlipTimer
-        timeRemaining={timeRemaining}
-        mode={mode}
-        isRunning={isRunning}
-        timerTheme={timerTheme}
-      />
+      <div className="flex flex-col items-center gap-8" style={{ zoom: timerScale / 100 }}>
+        <FlipTimer
+          timeRemaining={timeRemaining}
+          mode={mode}
+          isRunning={isRunning}
+          timerTheme={timerTheme}
+        />
 
-      <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} isRunning={isRunning} mascot={mascot} customMascotUrl={customMascotUrl} timerTheme={timerTheme} />
+        <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} isRunning={isRunning} mascot={mascot} customMascotUrl={customMascotUrl} timerTheme={timerTheme} />
+      </div>
 
       <p className="text-xl font-medium text-muted-foreground">
         {message}

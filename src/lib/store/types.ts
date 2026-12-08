@@ -64,6 +64,7 @@ export const settingsSchema = z.object({
   timerX: z.number().catch(0),
   timerY: z.number().catch(0),
   timerOpacity: z.number().min(15).max(100).catch(DEFAULT_SETTINGS.timerOpacity),
+  timerScale: z.number().min(50).max(150).catch(DEFAULT_SETTINGS.timerScale),
 })
 
 export type Settings = z.infer<typeof settingsSchema>
