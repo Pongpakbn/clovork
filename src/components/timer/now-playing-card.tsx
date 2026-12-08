@@ -45,8 +45,8 @@ function useMinWidth(px: number): boolean {
 }
 
 /**
- * Mini "now playing" card for the YouTube sound — the desktop twin of the
- * BreakSuggestions corner slot (fixed top-8 left-8 z-30). Shows the cover
+ * Mini "now playing" card for the YouTube sound, parked in the top-left
+ * corner (fixed top-8 left-8 z-30). Shows the cover
  * thumbnail, track title, a seekable progress bar and previous +
  * play/pause + next. The header is a drag surface: the card can be parked
  * anywhere on screen (offsets persist in settings; double-click the header
