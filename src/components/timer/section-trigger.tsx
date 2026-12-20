@@ -3,6 +3,7 @@
 import type { ComponentPropsWithRef } from "react"
 import { Button } from "@/components/ui/button"
 import type { LucideIcon } from "lucide-react"
+import { DOCK_CIRCLE } from "@/components/timer/dock-styles"
 
 /**
  * The icon-pill trigger button shared by the settings section containers.
@@ -17,14 +18,13 @@ export function SectionTrigger({
   ...props
 }: ComponentPropsWithRef<"button"> & { icon: LucideIcon; label: string }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-      aria-label={label}
-      {...props}
-    >
-      <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-    </Button>
+    <div className="flex flex-col items-center gap-0.5">
+      <Button variant="ghost" size="icon" className={DOCK_CIRCLE} aria-label={label} {...props}>
+        <Icon className="h-5 w-5" />
+      </Button>
+      <span aria-hidden className="text-[11px] font-medium text-muted-foreground">
+        {label}
+      </span>
+    </div>
   )
 }

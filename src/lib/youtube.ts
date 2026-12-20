@@ -169,3 +169,17 @@ export function previousQueueUrl(
   // Already on the first link: nothing behind it, no wrap to the last one.
   return i < 0 ? urls[0] : i > 0 ? urls[i - 1] : null
 }
+
+/**
+ * A random link from the playback universe [main link, ...queue] other than the loaded one — Next in
+ * shuffle mode. Null when there is nothing else to pick (the caller then falls back to the radio).
+ */
+export function randomQueueUrl(
+  mainUrl: string | null | undefined,
+  queue: readonly string[],
+  currentKey: string | null | undefined,
+  random: () => number = Math.random,
+): string | null {
+  const urls = playbackUniverse(mainUrl, queue).filter(u => youTubeRefKey(u) !== currentKey)
+  return urls.length === 0 ? null : urls[Math.floor(random() * urls.length)]
+}

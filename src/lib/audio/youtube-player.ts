@@ -32,7 +32,8 @@ interface YTPlayer {
   getPlayerState(): number // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
   getCurrentTime(): number // seconds
   getDuration(): number // seconds
-  getVideoData(): { title: string; video_id: string }
+  getVideoData(): { title: string; video_id: string; author?: string }
+  setShuffle?(shuffle: boolean): void
   nextVideo(): void
   previousVideo(): void
   getPlaylist(): string[] | null
@@ -117,6 +118,10 @@ const yt = {
   manualNavAt: 0,
   // Last time ytSkipRadioSeed hopped past the seed (cooldown).
   seedSkipAt: 0,
+  // Card toggles. repeat: a finished track plays again; shuffle: playlists/radios are shuffled (YouTube's
+  // own setShuffle) and the queue's Next picks at random.
+  repeat: false,
+  shuffle: false,
 }
 
 // The link the player should follow when nothing else owns it: a card-chosen
@@ -419,7 +424,7 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
 
     yt.player = new api.Player(iframe, {
       events: {
-        onStateChange: ({ data }) => {
+        onStateChange: ({ data, target }) => {
           if (yt.iframe !== iframe) return
           // A track actually playing ends the error-skip lap (see onError)
           // and proves the last mix-error skip landed somewhere.
@@ -428,7 +433,13 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
             yt.mixErrorStreak = 0
             clearTimer("mixSkip")
             ytSkipRadioSeed()
-          } else if (data === 0) ytHandleEnded()
+          } else if (data === 0) {
+            // Repeat: start the same track over right away (before a playlist moves on by itself).
+            if (yt.repeat && yt.wanted && !yt.userPaused) {
+              target.seekTo(0, true)
+              target.playVideo()
+            } else ytHandleEnded()
+          }
         },
         onReady: ({ target }) => {
           if (yt.iframe !== iframe) return
@@ -488,6 +499,16 @@ function ensureYtPlayer(api: YTNamespace, ref: YouTubeRef): void {
             const next = nextQueueUrl(youtubeUrl, youtubeQueue, yt.loadedRef)
             if (next && youTubeRefKey(next) !== origin) {
               playYouTubeUrl(next)
+              return
+            }
+            // Nothing ahead in the queue and the dead track is not the saved link itself (a song
+            // picked from search, usually an embed-blocked music video): carry on with its own
+            // radio mix instead of snapping back to the very first song.
+            const deadId = yt.loadedRef?.startsWith("v:") ? yt.loadedRef.slice(2) : null
+            if (deadId && yt.loadedRef !== youTubeRefKey(youtubeUrl) && Date.now() - yt.radioFailAt > 60_000) {
+              yt.errorSkipOrigin = null
+              // If the radio is unavailable too, stay on the dead pick rather than jump back.
+              startRadioFrom(deadId)
               return
             }
             yt.errorSkipOrigin = null
@@ -552,6 +573,7 @@ function loadYtRef(player: YTPlayer, ref: YouTubeRef): void {
   if (ref.playlistId) {
     yt.loadedRef = youTubeRefKeyOf(ref)
     player.loadPlaylist({ list: ref.playlistId, listType: "playlist", ...(ref.index !== undefined ? { index: ref.index } : {}) })
+    applyShuffle(player)
     if (ref.videoId) ytAlignPlaylistStart(ref.videoId)
   } else if (ref.videoId) {
     yt.loadedRef = `v:${ref.videoId}`
@@ -620,6 +642,7 @@ export interface YouTubePlayerInfo {
   title: string // empty when nothing is loaded (e.g. right after an embed error)
   videoId: string | null // the ACTUAL current track (advances on playlists)
   isPlaylist: boolean // the player holds a playlist or radio mix — "next" walks it
+  author?: string // channel / artist name, when the player reports one
   loadedRefKey: string | null // what the player holds (see youTubeRefKeyOf) — the queue position
 }
 
@@ -628,10 +651,12 @@ export function getYouTubePlayerInfo(): YouTubePlayerInfo | null {
   try {
     const state = yt.player.getPlayerState()
     let title = ""
+    let author = ""
     let videoId: string | null = null
     try {
       const data = yt.player.getVideoData()
       title = data.title
+      author = data.author ?? ""
       videoId = data.video_id || null
     } catch {
       /* between tracks / nothing loaded yet */
@@ -642,6 +667,7 @@ export function getYouTubePlayerInfo(): YouTubePlayerInfo | null {
       currentTime: yt.player.getCurrentTime() || 0,
       duration: yt.player.getDuration() || 0,
       title,
+      author,
       videoId,
       isPlaylist: radioOn() || !!parseYouTubeUrl(effectiveUrl())?.playlistId,
       loadedRefKey: yt.loadedRef,
@@ -741,9 +767,12 @@ export function previousYouTubeTrack(): boolean {
  * false only for a non-YouTube URL; a still-loading player bootstraps for it
  * and starts once ready.
  */
-export function playYouTubeUrl(url: string): boolean {
+export function playYouTubeUrl(url: string, volume?: number): boolean {
   const ref = parseYouTubeUrl(url)
   if (!ref) return false
+  // A player that never played still holds volume 0 — callers starting from silence (a search hit
+  // while the sound was off) pass the real level, 0–1.
+  if (volume !== undefined) yt.volume = Math.round(volume * 100)
   yt.owner = { kind: "override", url }
   yt.wanted = true
   yt.userPaused = false
@@ -807,6 +836,13 @@ export function startYouTubeRadio(): boolean {
     return false
   }
   if (!videoId) return false
+  return startRadioFrom(videoId)
+}
+
+// The radio mix seeded from a given video — also what a dead (embed-blocked) off-list pick falls
+// back to, since its own player no longer holds a usable video to read the seed from.
+function startRadioFrom(videoId: string): boolean {
+  if (!yt.player || !yt.ready) return false
   if (ytNoRadio.has(videoId)) {
     ytNoRadioMix(videoId)
     return false
@@ -816,6 +852,7 @@ export function startYouTubeRadio(): boolean {
     // skips the mix's first entry — the seed video itself, which would read
     // as "Next replayed my song".
     yt.player.loadPlaylist({ list: youTubeRadioListId(videoId), listType: "playlist", index: 1 })
+    applyShuffle(yt.player)
   } catch {
     return false
   }
@@ -883,4 +920,28 @@ export function stopYouTube(): void {
 export function setYouTubeVolume(volume: number): void {
   // A player still loading gets the value in playYouTube/onReady instead
   if (yt.player && yt.ready) yt.player.setVolume(Math.round(volume * 100))
+}
+
+// Best effort: YouTube only honours setShuffle on a loaded playlist/radio; a lone video ignores it.
+function applyShuffle(player: YTPlayer): void {
+  if (!yt.shuffle) return
+  try {
+    player.setShuffle?.(true)
+  } catch {
+    /* frame mid-load */
+  }
+}
+
+export function setYouTubeRepeat(on: boolean): void {
+  yt.repeat = on
+}
+
+export function setYouTubeShuffle(on: boolean): void {
+  yt.shuffle = on
+  if (!yt.player || !yt.ready) return
+  try {
+    yt.player.setShuffle?.(on)
+  } catch {
+    /* frame mid-load */
+  }
 }

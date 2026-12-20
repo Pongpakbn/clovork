@@ -1,5 +1,6 @@
 "use client"
 
+import { createPortal } from "react-dom"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion, useDragControls, useMotionValue, useTransform } from "framer-motion"
 import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
@@ -9,7 +10,9 @@ import { useYouTubeMediaSession } from "@/hooks/use-media-session"
 import {
   getYouTubePlayerInfo,
   nextYouTubeTrack,
+  playSavedYouTube,
   playYouTubeUrl,
+  setYouTubeUrl,
   previousYouTubeTrack,
   restartYouTubeTrack,
   seekYouTubeTo,
@@ -17,32 +20,23 @@ import {
   toggleYouTubePlayback,
   youTubeLoadedRefKey,
   type YouTubePlayerInfo,
+  setYouTubeRepeat,
+  setYouTubeShuffle,
 } from "@/lib/audio"
-import { nextQueueUrl, parseYouTubeUrl, previousQueueUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
+import { nextQueueUrl, parseYouTubeUrl, randomQueueUrl, previousQueueUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
 import { splitClock } from "@/lib/utils"
+import { useMinWidth } from "@/hooks/use-min-width"
+import { useDockSlot } from "@/lib/dock-slot-store"
+import { DockPlayer } from "@/components/timer/dock-player"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { CoverLyrics, LyricsPanel, SKIN_LABELS, SongIsland, type LyricClock } from "@/components/timer/player-skins"
 import { SearchDialog } from "@/components/timer/search-dialog"
 import { PLAYER_SKINS } from "@/lib/store/types"
+import { setYouTubeSearchOpen, useYouTubeSearchOpen } from "@/lib/search-dialog-store"
 
 const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalSeconds))).join(":")
-
-// Viewport gate for a desktop-only card — matches the lg breakpoint so JS
-// stops polling (and the card unmounts) on the device classes where the CSS
-// used to hide it. Initialised false so SSR/hydration render the same thing.
-function useMinWidth(px: number): boolean {
-  const [wide, setWide] = useState(false)
-  useEffect(() => {
-    const mq = window.matchMedia(`(min-width: ${px}px)`)
-    const update = () => setWide(mq.matches)
-    update()
-    mq.addEventListener("change", update)
-    return () => mq.removeEventListener("change", update)
-  }, [px])
-  return wide
-}
 
 /**
  * Mini "now playing" card for the YouTube sound, parked in the top-left
@@ -77,6 +71,9 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   const visible = !!s.youtubeEnabled && !muted && !!linkRef
 
   const [info, setInfo] = useState<YouTubePlayerInfo | null>(null)
+  // Session-only toggles (the player module resets them with the page).
+  const [shuffle, setShuffle] = useState(false)
+  const [repeat, setRepeat] = useState(false)
   // When the snapshot was polled (performance.now()), so lyrics can extrapolate between polls.
   const [infoAt, setInfoAt] = useState(0)
   // While the user drags the seek bar the 500ms poll must not fight the thumb
@@ -86,7 +83,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
   // back to the pre-seek position for up to one poll interval.
   const [seekHold, setSeekHold] = useState<number | null>(null)
   // The YouTube search dialog (opened from the search button on the card).
-  const [searchOpen, setSearchOpen] = useState(false)
+  const searchOpen = useYouTubeSearchOpen()
+  const setSearchOpen = setYouTubeSearchOpen
 
   // Mirror state for the interval closure + release tracking (refs read in
   // the poll; states drive the render). Active pointers are tracked by id —
@@ -208,7 +206,8 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     if (!resizeRef.current) widthMV.set(s.playerWidth ?? 640)
   }, [s.playerWidth, widthMV])
   const clampWidth = (w: number) => Math.round(Math.min(960, Math.max(416, w)))
-  const hideVideo = skin === "island" || collapsed
+  const hideVideo = skin === "island" || skin === "dock" || collapsed
+  const dockSlot = useDockSlot()
   const cycleSkin = () => s.setPlayerSkin(PLAYER_SKINS[(PLAYER_SKINS.indexOf(skin) + 1) % PLAYER_SKINS.length])
   const position = scrub ?? seekHold ?? (info ? Math.floor(info.currentTime) : 0)
   // Lyrics use the unrounded time and keep counting between polls; a drag or a pending seek pins it.
@@ -324,6 +323,15 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     }
   }, [visible, hideVideo, cover, x, y, widthMV])
 
+  const toggleShuffle = () => {
+    setYouTubeShuffle(!shuffle)
+    setShuffle(!shuffle)
+  }
+  const toggleRepeat = () => {
+    setYouTubeRepeat(!repeat)
+    setRepeat(!repeat)
+  }
+
   const handleNext = () => {
     if (info?.isPlaylist) {
       nextYouTubeTrack()
@@ -333,7 +341,9 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     // poll interval stale made two quick presses compute the same next
     // entry twice (the track repeated instead of advancing).
     const currentKey = youTubeLoadedRefKey() ?? info?.loadedRefKey ?? null
-    const next = nextQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
+    const next = shuffle
+      ? randomQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
+      : nextQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
     if (next) playYouTubeUrl(next)
     else startYouTubeRadio()
   }
@@ -388,6 +398,38 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     }
     s.setYouTubeQueue([...(s.youtubeQueue ?? []), trimmed])
     toast.success("Added to queue")
+  }
+
+  // A search hit works from a cold start: with no main link yet it becomes the main link (the card
+  // appears), with the sound off it switches the sound on first. Otherwise it plays like a queue
+  // entry chosen on the card.
+  const playFromSearch = (id: string) => {
+    const url = `https://www.youtube.com/watch?v=${id}`
+    const volume = ((s.youtubeVolume ?? 50) / 100) * ((s.masterVolume ?? 100) / 100)
+    const hasMain = !!parseYouTubeUrl(s.youtubeUrl ?? "")
+    if (!hasMain) {
+      setYouTubeUrl(url)
+      s.setYouTubeUrl(url)
+    }
+    if (!s.youtubeEnabled) s.toggleSound("youtube")
+    if (muted) {
+      toast("Sound is muted", { description: "Unmute to hear it." })
+      return
+    }
+    if (hasMain) playYouTubeUrl(url, volume)
+    else playSavedYouTube(volume)
+  }
+
+  const addFromSearch = (id: string) => {
+    const url = `https://www.youtube.com/watch?v=${id}`
+    // Nothing is playing and no main link exists: the first pick becomes the main link.
+    if (!parseYouTubeUrl(s.youtubeUrl ?? "")) {
+      setYouTubeUrl(url)
+      s.setYouTubeUrl(url)
+      toast.success("Set as the main track")
+      return
+    }
+    addToQueue(url)
   }
 
   const toolbarEl = (
@@ -574,8 +616,9 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
       <SearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
-        onPlay={id => playYouTubeUrl(`https://www.youtube.com/watch?v=${id}`)}
-        onAdd={id => addToQueue(`https://www.youtube.com/watch?v=${id}`)}
+        onPlay={playFromSearch}
+        onAdd={addFromSearch}
+        muted={muted}
       />
       {visible && skin === "island" && (
         <SongIsland
@@ -604,8 +647,38 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           styleLabel={SKIN_LABELS[skin]}
         />
       )}
+      {skin === "dock" && dockSlot &&
+        createPortal(
+          <DockPlayer
+            title={visible ? (info?.title ?? "") : ""}
+            author={visible ? info?.author : undefined}
+            shuffle={shuffle}
+            repeat={repeat}
+            onShuffle={toggleShuffle}
+            onRepeat={toggleRepeat}
+            cover={visible && info?.videoId ? youTubeThumbnailUrl(info.videoId) : null}
+            playing={visible && !!info?.playing}
+            duration={visible ? duration : 0}
+            position={visible ? position : 0}
+            disabled={!visible || loading || broken}
+            onPrevious={handlePrevious}
+            onToggle={() => toggleYouTubePlayback()}
+            onNext={handleNext}
+            onSeek={t => {
+              seekYouTubeTo(t)
+              seekAtRef.current = Date.now()
+              setSeekHold(t)
+            }}
+            onStyle={cycleSkin}
+            styleLabel={SKIN_LABELS[skin]}
+            volume={s.youtubeVolume ?? 50}
+            onVolume={v => s.setSoundVolume("youtube", v)}
+            idleHint={visible ? undefined : muted ? "Sound is muted" : "Nothing playing — press the music button to search"}
+          />,
+          dockSlot,
+        )}
     <AnimatePresence>
-      {visible && skin !== "island" && (
+      {visible && skin === "spotify" && (
         <motion.div
           key="now-playing"
           ref={cardRef}

@@ -260,13 +260,28 @@ describe("auto-advance when a track ends", () => {
 
 describe("errors", () => {
   it("a dead queue entry advances to the next link instead of snapping back", async () => {
-    const audio = await boot({ url: A, queue: [B] })
+    const C = "https://www.youtube.com/watch?v=ddddddddddd"
+    const audio = await boot({ url: A, queue: [B, C] })
     await startReady(audio)
     audio.playYouTubeUrl(B)
     player.loadVideoById.mockClear()
     events.onError!({ data: 150 })
     expect(toastError).toHaveBeenCalled()
-    expect(player.loadVideoById).toHaveBeenCalledWith("aaaaaaaaaaa")
+    expect(player.loadVideoById).toHaveBeenCalledWith("ddddddddddd")
+  })
+
+  it("a dead last queue entry or search pick continues in its own radio, never back to the saved song", async () => {
+    for (const queue of [[B], []]) {
+      const audio = await boot({ url: A, queue })
+      await startReady(audio)
+      audio.playYouTubeUrl(B) // B is the queue's last entry, or an off-list pick from search
+      player.loadVideoById.mockClear()
+      player.loadPlaylist.mockClear()
+      events.onError!({ data: 150 })
+      expect(toastError).toHaveBeenCalled()
+      expect(player.loadVideoById).not.toHaveBeenCalled()
+      expect(player.loadPlaylist).toHaveBeenCalledWith({ list: "RDbbbbbbbbbbb", listType: "playlist", index: 1 })
+    }
   })
 
   it("skips a dead track inside a saved playlist, then gives up after a streak", async () => {

@@ -85,8 +85,33 @@ export function removeRetiredKeys() {
  * so an effect-time migration lands after the query cache has already cached
  * pre-migration defaults (`staleTime: Infinity` would pin them all session).
  */
+const BOTTOM_BAR_FLAG = "clovork_bottom_bar_skin"
+
+/**
+ * The bottom-bar player became the default layout. Browsers that already saved another skin
+ * (floating card / top bar) would never see it, so switch them over once; they can pick any
+ * skin again afterwards with the palette button on the player.
+ */
+export function adoptBottomBarSkin() {
+  if (typeof window === "undefined") return
+  try {
+    if (localStorage.getItem(BOTTOM_BAR_FLAG)) return
+    const raw = localStorage.getItem(KEYS.settings)
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw)
+      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+        localStorage.setItem(KEYS.settings, JSON.stringify({ ...parsed, playerSkin: "dock" }))
+      }
+    }
+    localStorage.setItem(BOTTOM_BAR_FLAG, "1")
+  } catch {
+    // Unreadable blob or blocked storage: retried on the next load.
+  }
+}
+
 export function runBootMigrations() {
   migratePoromodoKeys()
   extractEmbeddedCustomBackground()
   removeRetiredKeys()
+  adoptBottomBarSkin()
 }

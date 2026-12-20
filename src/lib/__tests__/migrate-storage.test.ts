@@ -79,3 +79,18 @@ describe("runBootMigrations", () => {
     expect(localStorage.getItem(KEYS.bgExtracted)).toBe("1")
   })
 })
+
+import { adoptBottomBarSkin } from "@/lib/migrate-storage"
+import { KEYS as STORE_KEYS } from "@/lib/store/storage"
+
+describe("adoptBottomBarSkin", () => {
+  it("switches a saved skin to the bottom bar once, then leaves later choices alone", () => {
+    localStorage.clear()
+    localStorage.setItem(STORE_KEYS.settings, JSON.stringify({ playerSkin: "spotify", rainEnabled: true }))
+    adoptBottomBarSkin()
+    expect(JSON.parse(localStorage.getItem(STORE_KEYS.settings)!)).toMatchObject({ playerSkin: "dock", rainEnabled: true })
+    localStorage.setItem(STORE_KEYS.settings, JSON.stringify({ playerSkin: "island" }))
+    adoptBottomBarSkin()
+    expect(JSON.parse(localStorage.getItem(STORE_KEYS.settings)!).playerSkin).toBe("island")
+  })
+})

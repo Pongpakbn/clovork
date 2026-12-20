@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button"
 import { Keyboard } from "lucide-react"
 
-const SHORTCUTS = [
+export const SHORTCUTS = [
   { keys: ["Space"], label: "Start / Pause" },
   { keys: ["R"], label: "Reset" },
   { keys: ["S"], label: "Skip to next session" },
@@ -26,7 +26,7 @@ export function ShortcutsPopover() {
           <Keyboard className="h-4 w-4 sm:h-5 sm:w-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-64 p-3" align="end" side="top">
+      <PopoverContent className="w-64 p-3" align="end" side="bottom">
         <p className="text-[13px] font-medium mb-2">Keyboard shortcuts</p>
         <div className="space-y-1.5">
           {SHORTCUTS.map(s => (

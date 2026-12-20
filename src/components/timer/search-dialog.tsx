@@ -1,9 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Plus, Search } from "lucide-react"
+import { Link2, Plus, Search } from "lucide-react"
+import { parseYouTubeUrl } from "@/lib/youtube"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { useSaveYouTubeLink } from "@/components/timer/youtube-link-field"
 
 interface Result {
   id: string
@@ -15,8 +17,8 @@ interface Result {
 type Status = "idle" | "loading" | "done" | "not_configured" | "quota" | "rate" | "error"
 
 const MESSAGES: Record<string, string> = {
-  not_configured: "Search isn't set up yet — the site owner needs to add a YOUTUBE_API_KEY. You can still paste a link in the queue.",
-  quota: "Today's search quota is used up. Try again tomorrow, or paste a link in the queue.",
+  not_configured: "Search isn't set up yet — the site owner needs to add a YOUTUBE_API_KEY. You can still paste a link above.",
+  quota: "Today's search quota is used up. Try again tomorrow, or paste a link above.",
   rate: "Too many searches in a row — wait a minute and try again.",
   error: "Search failed. Check your connection and try again.",
 }
@@ -28,16 +30,20 @@ export function SearchDialog({
   onOpenChange,
   onPlay,
   onAdd,
+  muted,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPlay: (videoId: string) => void
   onAdd: (videoId: string) => void
+  muted: boolean
 }) {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<Result[]>([])
   const [status, setStatus] = useState<Status>("idle")
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const saveLink = useSaveYouTubeLink(muted)
+  const isLink = parseYouTubeUrl(query.trim()) !== null
 
   useEffect(() => {
     if (open) {
@@ -48,6 +54,14 @@ export function SearchDialog({
 
   const search = async () => {
     const q = query.trim()
+    // One box, two jobs: a YouTube link is saved and played, anything else is searched.
+    if (isLink) {
+      if (saveLink(q)) {
+        setQuery("")
+        onOpenChange(false)
+      }
+      return
+    }
     if (q.length < 2) return
     setStatus("loading")
     try {
@@ -82,24 +96,24 @@ export function SearchDialog({
           }}
         >
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            {isLink ? <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /> : <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />}
             <input
               ref={inputRef}
               type="text"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search YouTube"
-              aria-label="Search YouTube"
+              placeholder="Search a song, or paste a YouTube link"
+              aria-label="Search YouTube or paste a link"
               className="w-full rounded-full border border-border/60 bg-transparent py-2 pl-9 pr-3 text-sm focus:border-foreground/30 focus:outline-none"
             />
           </div>
-          <Button type="submit" variant="secondary" className="rounded-full" disabled={status === "loading" || query.trim().length < 2}>
-            Search
+          <Button type="submit" variant="secondary" className="rounded-full" disabled={status === "loading" || (!isLink && query.trim().length < 2)}>
+            {isLink ? "Play link" : "Search"}
           </Button>
         </form>
 
         <div className="-mx-1 min-h-40 flex-1 overflow-y-auto px-1" aria-live="polite">
-          {status === "idle" && <p className="py-10 text-center text-sm text-muted-foreground">Type a song, artist or playlist name.</p>}
+          {status === "idle" && <p className="py-10 text-center text-sm text-muted-foreground">Type a song, artist or playlist name — or paste a YouTube link and press Play link.</p>}
           {status === "loading" && <p className="py-10 text-center text-sm text-muted-foreground">Searching…</p>}
           {MESSAGES[status] && <p className="py-10 text-center text-sm text-muted-foreground">{MESSAGES[status]}</p>}
           {status === "done" && results.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">No results.</p>}
