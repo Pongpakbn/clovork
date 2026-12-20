@@ -100,8 +100,8 @@ export const ControlDock = memo(function ControlDock({
         </Popover>
       </div>
 
-      {/* Bottom bar: Music, the player, the sounds and the Timer / Breathing / Appearance buttons, all cards in
-          the same glass style. From 1024px up it is a 3-column grid with equal side columns, so the player
+      {/* Bottom bar: Music, the player, the sounds and the Timer / Breathing / Appearance buttons — Music, the player and the
+          sounds are cards in the same glass style, the three buttons stay separate round buttons. From 1024px up it is a 3-column grid with equal side columns, so the player
           is always exactly in the middle of the screen (under the timer): Music hugs its left edge, the
           sounds and the round buttons fill the right column (stacking if it is too narrow). Below that the
           cards simply flow, with the player on its own full-width row. */}
@@ -125,7 +125,7 @@ export const ControlDock = memo(function ControlDock({
           <div className="order-3 min-w-0 lg:order-none">
             <SoundDock />
           </div>
-          <div className={`${DOCK_PILL} order-first ml-auto flex items-start gap-1 px-2 py-2 lg:order-none`}>
+          <div className="order-first ml-auto flex items-start gap-2 lg:order-none">
             <SectionDrawer icon={Timer} label="Timer">
               <TimerSection />
             </SectionDrawer>
