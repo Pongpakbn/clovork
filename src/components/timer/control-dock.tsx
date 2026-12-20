@@ -8,7 +8,7 @@ import { SectionDrawer } from "@/components/timer/section-drawer"
 import { SectionDialog } from "@/components/timer/section-dialog"
 import { SoundDock } from "@/components/timer/sound-dock"
 import { SHORTCUTS } from "@/components/timer/shortcuts-popover"
-import { DOCK_CIRCLE } from "@/components/timer/dock-styles"
+import { DOCK_CIRCLE, DOCK_ICON, DOCK_PILL } from "@/components/timer/dock-styles"
 import { TimerSection } from "@/components/settings/sections/timer-section"
 import { FocusSection } from "@/components/settings/sections/focus-section"
 import { AppearanceSection } from "@/components/settings/sections/appearance-section"
@@ -100,14 +100,17 @@ export const ControlDock = memo(function ControlDock({
         </Popover>
       </div>
 
-      {/* Bottom bar: Music + player + sounds grouped in the middle, circles at the far right */}
-      <div className="fixed inset-x-3 bottom-3 z-40 flex flex-wrap items-end justify-end lg:justify-between gap-2 sm:inset-x-6 sm:bottom-6 sm:gap-3">
-        <div className="order-last flex w-full min-w-0 items-end justify-center gap-2 sm:gap-3 lg:order-none lg:w-auto lg:flex-1">
-          <div className="flex flex-col items-center gap-0.5">
+      {/* Bottom bar: three cards in the same glass style — Music, the player (the middle one), the sounds —
+          and the Timer / Breathing / Appearance card at the far right. From 1400px up it is a 3-column
+          grid whose side columns are equal, so the player sits exactly in the middle of the screen
+          (Music hugs its left edge, sounds its right edge); narrower screens fall back to a flowing row. */}
+      <div className="fixed inset-x-3 bottom-3 z-40 flex flex-wrap items-end justify-between gap-2 sm:inset-x-6 sm:bottom-6 sm:gap-3 min-[1400px]:grid min-[1400px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="order-last flex w-full min-w-0 flex-wrap items-end justify-center gap-2 sm:gap-3 lg:order-none lg:w-auto lg:flex-1 lg:flex-nowrap min-[1400px]:contents">
+          <div className={`${DOCK_PILL} flex flex-col items-center gap-0.5 px-3 py-2 min-[1400px]:col-start-1 min-[1400px]:justify-self-end`}>
             <Button
               variant="ghost"
               size="icon"
-              className={DOCK_CIRCLE}
+              className={DOCK_ICON}
               onClick={() => setYouTubeSearchOpen(true)}
               aria-label="Search YouTube"
               title="Music — search YouTube"
@@ -117,10 +120,12 @@ export const ControlDock = memo(function ControlDock({
             <span aria-hidden className="text-[11px] font-medium text-muted-foreground">Music</span>
           </div>
           {/* The now-playing player lands here when the "Bottom bar" skin is on; hidden while empty. */}
-          <div ref={setDockSlot} className="min-w-0 flex-1 max-w-[34rem] empty:hidden" />
-          <SoundDock />
+          <div ref={setDockSlot} className="order-first w-full min-w-0 empty:hidden lg:order-none lg:w-auto lg:max-w-[34rem] lg:flex-1 min-[1400px]:col-start-2 min-[1400px]:w-[32rem] min-[1400px]:flex-none" />
+          <div className="min-[1400px]:col-start-3 min-[1400px]:row-start-1 min-[1400px]:justify-self-start">
+            <SoundDock />
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className={`${DOCK_PILL} flex items-start gap-1 px-2 py-2 min-[1400px]:col-start-3 min-[1400px]:row-start-1 min-[1400px]:justify-self-end`}>
           <SectionDrawer icon={Timer} label="Timer">
             <TimerSection />
           </SectionDrawer>
