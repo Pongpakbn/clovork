@@ -9,7 +9,7 @@ describe("tabTitleFor", () => {
   })
 
   it("marks a paused mid-session timer without losing the time", () => {
-    expect(tabTitleFor(1452, 1500, "work", false)).toBe("⏸ 24:12 · Focus")
+    expect(tabTitleFor(1452, 1500, "work", false)).toBe("24:12 · Focus (paused)")
   })
 
   it("falls back to the base title when idle at full duration", () => {
