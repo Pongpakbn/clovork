@@ -22,7 +22,7 @@ test("start, pause and reset drive the countdown and the tab title", async ({ pa
   // falls back to the plain app name
   await expect(page).toHaveTitle("24:59 · Focus")
   await page.getByRole("button", { name: "Pause" }).click()
-  await expect(page).toHaveTitle(/^⏸ \d\d:\d\d · Focus$/)
+  await expect(page).toHaveTitle(/^\d\d:\d\d · Focus \(paused\)$/)
   await page.getByRole("button", { name: "Reset" }).click()
   await expect(page).toHaveTitle("Clovork")
 })
