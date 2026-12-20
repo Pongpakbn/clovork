@@ -22,6 +22,7 @@ vi.mock("sonner", () => ({
 }))
 
 import { SoundMixer } from "@/components/timer/sound-mixer"
+import { YouTubeLinkField } from "@/components/timer/youtube-link-field"
 import { KEYS } from "@/lib/store/storage"
 import { playSavedYouTube } from "@/lib/audio"
 import { toast } from "sonner"
@@ -34,15 +35,18 @@ function storedSettings() {
   return JSON.parse(localStorage.getItem(KEYS.settings) ?? "{}")
 }
 
-function renderMixer(muted = false) {
+function renderWith(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   function Wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   }
-  return render(<SoundMixer muted={muted} />, { wrapper: Wrapper })
+  return render(<>{ui}</>, { wrapper: Wrapper })
 }
 
-describe("SoundMixer YouTube link", () => {
+const renderMixer = (muted = false) => renderWith(<SoundMixer muted={muted} />)
+const renderLinkField = (muted = false) => renderWith(<YouTubeLinkField muted={muted} />)
+
+describe("YouTube link field", () => {
   beforeEach(() => {
     localStorage.clear()
     localStorage.setItem(
@@ -62,7 +66,7 @@ describe("SoundMixer YouTube link", () => {
   })
 
   it("saving the link with Enter persists it and swaps playback", async () => {
-    renderMixer()
+    renderLinkField()
     // Wait for the settings sync (query resolves after mount; before it the
     // local state still holds defaults, so youtubeEnabled reads false)
     const input = (await screen.findByDisplayValue(MAIN_URL)) as HTMLInputElement
@@ -74,12 +78,26 @@ describe("SoundMixer YouTube link", () => {
   })
 
   it("rejects a non-YouTube link without saving", async () => {
-    renderMixer()
+    renderLinkField()
     const input = (await screen.findByDisplayValue(MAIN_URL)) as HTMLInputElement
     fireEvent.change(input, { target: { value: "https://example.com/video" } })
     fireEvent.submit(input.closest("form")!)
     expect(storedSettings().youtubeUrl).toBe(MAIN_URL)
     expect(playSavedYouTube).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalled()
+  })
+})
+
+describe("SoundMixer tray", () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => cleanup())
+
+  it("lists the ambient sounds only — YouTube is music and lives behind the Music button", async () => {
+    renderMixer()
+    for (const name of ["Rain", "Cafe", "Fireplace", "Lofi Music"]) {
+      expect(await screen.findByRole("button", { name: `Toggle ${name}` })).toBeTruthy()
+    }
+    expect(screen.queryByRole("button", { name: "Toggle YouTube" })).toBeNull()
+    expect(screen.queryByLabelText("YouTube link")).toBeNull()
   })
 })

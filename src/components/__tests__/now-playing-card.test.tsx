@@ -67,6 +67,7 @@ describe("NowPlayingCard", () => {
       KEYS.settings,
       JSON.stringify({
         youtubeEnabled: true,
+        playerSkin: "spotify",
         youtubeUrl: MAIN_URL,
       }),
     )
@@ -107,6 +108,7 @@ describe("NowPlayingCard", () => {
       KEYS.settings,
       JSON.stringify({
         youtubeEnabled: true,
+        playerSkin: "spotify",
         youtubeUrl: MAIN_URL,
         youtubeQueue: [Q1_URL, Q2_URL],
       }),
@@ -123,6 +125,7 @@ describe("NowPlayingCard", () => {
       KEYS.settings,
       JSON.stringify({
         youtubeEnabled: true,
+        playerSkin: "spotify",
         youtubeUrl: MAIN_URL,
         youtubeQueue: [Q1_URL],
       }),
@@ -142,6 +145,7 @@ describe("NowPlayingCard", () => {
       KEYS.settings,
       JSON.stringify({
         youtubeEnabled: true,
+        playerSkin: "spotify",
         youtubeUrl: MAIN_URL,
         youtubeQueue: [Q1_URL, Q2_URL],
       }),
@@ -184,6 +188,7 @@ describe("NowPlayingCard", () => {
       KEYS.settings,
       JSON.stringify({
         youtubeEnabled: true,
+        playerSkin: "spotify",
         youtubeUrl: MAIN_URL,
         youtubeQueue: [Q1_URL, Q2_URL],
       }),
@@ -200,6 +205,7 @@ describe("NowPlayingCard", () => {
       KEYS.settings,
       JSON.stringify({
         youtubeEnabled: true,
+        playerSkin: "spotify",
         youtubeUrl: MAIN_URL,
         youtubeQueue: [Q1_URL],
       }),
@@ -261,6 +267,7 @@ describe("NowPlayingCard", () => {
       KEYS.settings,
       JSON.stringify({
         youtubeEnabled: true,
+        playerSkin: "spotify",
         youtubeUrl: "https://example.com/not-youtube",
       }),
     )

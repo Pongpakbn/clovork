@@ -232,3 +232,20 @@ describe("parseYouTubeUrl hardening and leniency", () => {
     expect(parseYouTubeUrl("http://youtu.be/aaaaaaaaaaa")).toBeNull()
   })
 })
+
+import { randomQueueUrl } from "@/lib/youtube"
+
+describe("randomQueueUrl", () => {
+  const a = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
+  const b = "https://www.youtube.com/watch?v=bbbbbbbbbbb"
+  const c = "https://www.youtube.com/watch?v=ccccccccccc"
+  it("never picks the loaded track", () => {
+    for (const r of [0, 0.4, 0.99]) {
+      const u = randomQueueUrl(a, [b, c], "v:aaaaaaaaaaa", () => r)
+      expect(u).not.toBe(a)
+    }
+  })
+  it("is null when nothing else exists", () => {
+    expect(randomQueueUrl(a, [], "v:aaaaaaaaaaa")).toBeNull()
+  })
+})

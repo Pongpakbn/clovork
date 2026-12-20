@@ -14,8 +14,9 @@ import type { PlayerSkin } from "@/lib/store/types"
 // controls stay the card's.
 
 export const SKIN_LABELS: Record<PlayerSkin, string> = {
-  spotify: "Cover",
+  spotify: "Floating card",
   island: "Top bar",
+  dock: "Bottom bar",
 }
 
 interface ArtProps {

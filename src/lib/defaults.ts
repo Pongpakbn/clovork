@@ -44,7 +44,7 @@ export const DEFAULT_SETTINGS = {
   mascot: "mario_yoshi" as const,
   autoBreathingAfterBreak: false,
   // Look of the YouTube now-playing card, and whether it shows synced lyrics.
-  playerSkin: "spotify" as const,
+  playerSkin: "dock" as const,
   playerLyrics: false,
   // Top bar shows just the line being sung, floating on the page without the notch.
   playerLyricsOnly: false,

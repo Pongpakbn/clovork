@@ -18,6 +18,8 @@ export {
   previousYouTubeTrack,
   playYouTubeUrl,
   startYouTubeRadio,
+  setYouTubeRepeat,
+  setYouTubeShuffle,
   suspendYouTube,
   playSavedYouTube,
   type YouTubePlayerInfo,
