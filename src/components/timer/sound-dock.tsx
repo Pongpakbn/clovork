@@ -5,7 +5,7 @@ import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { SoundMixer } from "@/components/timer/sound-mixer"
 import { SoundArt } from "@/components/timer/sound-art"
-import { DOCK_CIRCLE, DOCK_PILL } from "@/components/timer/dock-styles"
+import { DOCK_ICON, DOCK_PILL } from "@/components/timer/dock-styles"
 import { useSessionState } from "@/hooks/use-session-state"
 import { TRAY_SOUNDS, SOUND_META, useSoundControls } from "@/hooks/use-sound-controls"
 import { AudioLines, VolumeX } from "lucide-react"
@@ -52,7 +52,7 @@ export function SoundDock() {
             aria-label="Ambient sounds"
             className={`flex shrink-0 flex-col items-center gap-0.5 focus-visible:outline-none ${muted ? "text-muted-foreground" : "text-foreground"}`}
           >
-            <span className={`${DOCK_CIRCLE} relative flex items-center justify-center`}>
+            <span className={`${DOCK_ICON} relative flex items-center justify-center`}>
               {muted ? <VolumeX className="size-5" /> : <AudioLines className="size-5" />}
               {active.length > 0 && (
                 <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">{active.length}</span>

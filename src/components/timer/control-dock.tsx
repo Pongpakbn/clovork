@@ -8,7 +8,7 @@ import { SectionDrawer } from "@/components/timer/section-drawer"
 import { SectionDialog } from "@/components/timer/section-dialog"
 import { SoundDock } from "@/components/timer/sound-dock"
 import { SHORTCUTS } from "@/components/timer/shortcuts-popover"
-import { DOCK_CIRCLE } from "@/components/timer/dock-styles"
+import { DOCK_CIRCLE, DOCK_ICON, DOCK_PILL } from "@/components/timer/dock-styles"
 import { TimerSection } from "@/components/settings/sections/timer-section"
 import { FocusSection } from "@/components/settings/sections/focus-section"
 import { AppearanceSection } from "@/components/settings/sections/appearance-section"
@@ -100,36 +100,42 @@ export const ControlDock = memo(function ControlDock({
         </Popover>
       </div>
 
-      {/* Bottom bar: Music + player + sounds grouped in the middle, circles at the far right */}
-      <div className="fixed inset-x-3 bottom-3 z-40 flex flex-wrap items-end justify-end lg:justify-between gap-2 sm:inset-x-6 sm:bottom-6 sm:gap-3">
-        <div className="order-last flex w-full min-w-0 items-end justify-center gap-2 sm:gap-3 lg:order-none lg:w-auto lg:flex-1">
-          <div className="flex flex-col items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              className={DOCK_CIRCLE}
-              onClick={() => setYouTubeSearchOpen(true)}
-              aria-label="Search YouTube"
-              title="Music — search YouTube"
-            >
-              <Music className="h-5 w-5" />
-            </Button>
-            <span aria-hidden className="text-[11px] font-medium text-muted-foreground">Music</span>
-          </div>
-          {/* The now-playing player lands here when the "Bottom bar" skin is on; hidden while empty. */}
-          <div ref={setDockSlot} className="min-w-0 flex-1 max-w-[34rem] empty:hidden" />
-          <SoundDock />
+      {/* Bottom bar: Music, the player, the sounds and the Timer / Breathing / Appearance buttons — Music, the player and the
+          sounds are cards in the same glass style, the three buttons stay separate round buttons. From 1024px up it is a 3-column grid with equal side columns, so the player
+          is always exactly in the middle of the screen (under the timer): Music hugs its left edge, the
+          sounds and the round buttons fill the right column (stacking if it is too narrow). Below that the
+          cards simply flow, with the player on its own full-width row. */}
+      <div className="fixed inset-x-3 bottom-3 z-40 flex flex-wrap items-end justify-center gap-2 sm:inset-x-6 sm:bottom-6 sm:gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className={`${DOCK_PILL} order-2 flex flex-col items-center gap-0.5 px-3 py-2 lg:order-none lg:col-start-1 lg:row-start-1 lg:justify-self-end`}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={DOCK_ICON}
+            onClick={() => setYouTubeSearchOpen(true)}
+            aria-label="Search YouTube"
+            title="Music — search YouTube"
+          >
+            <Music className="h-5 w-5" />
+          </Button>
+          <span aria-hidden className="text-[11px] font-medium text-muted-foreground">Music</span>
         </div>
-        <div className="flex items-center gap-2">
-          <SectionDrawer icon={Timer} label="Timer">
-            <TimerSection />
-          </SectionDrawer>
-          <SectionDialog icon={Wind} label="Breathing" wide>
-            <FocusSection />
-          </SectionDialog>
-          <SectionDrawer icon={Palette} label="Appearance">
-            <AppearanceSection />
-          </SectionDrawer>
+        {/* The now-playing player lands here when the "Bottom bar" skin is on; hidden while empty. */}
+        <div ref={setDockSlot} className="order-1 w-full min-w-0 empty:hidden lg:order-none lg:col-start-2 lg:row-start-1 lg:w-[clamp(24rem,34vw,32rem)]" />
+        <div className="contents lg:col-start-3 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-wrap lg:items-end lg:justify-between lg:gap-2">
+          <div className="order-3 min-w-0 lg:order-none">
+            <SoundDock />
+          </div>
+          <div className="order-first ml-auto flex items-start gap-2 lg:order-none">
+            <SectionDrawer icon={Timer} label="Timer">
+              <TimerSection />
+            </SectionDrawer>
+            <SectionDialog icon={Wind} label="Breathing" wide>
+              <FocusSection />
+            </SectionDialog>
+            <SectionDrawer icon={Palette} label="Appearance">
+              <AppearanceSection />
+            </SectionDrawer>
+          </div>
         </div>
       </div>
     </>
