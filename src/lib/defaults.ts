@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS = {
   alarmVolume: 100,
   alarmSound: "chime" as const,
   backgroundId: "cozy-room",
+  shuffleSource: "all" as const,
   customBackgroundUrl: "",
   customMascotUrl: "",
   autoStartTimer: false,

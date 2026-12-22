@@ -117,6 +117,38 @@ test("music turned off stays off after a reload", async ({ page, context }) => {
   await expect.poll(() => playerRequests).toBeGreaterThan(0)
 })
 
+test("uploaded backgrounds shuffle on each mode change and survive a reload", async ({ page, context }) => {
+  await context.route(/images\.unsplash\.com/, route => route.abort())
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
+  const background = () => page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".fixed.inset-0.z-0 div")].map(el => el.style.backgroundImage).filter(Boolean).at(-1))
+  await openTimer(page)
+  await page.getByRole("button", { name: "Appearance" }).click()
+  await page.getByLabel("Upload backgrounds").setInputFiles([
+    { name: "one.png", mimeType: "image/png", buffer: png },
+    { name: "two.png", mimeType: "image/png", buffer: png },
+  ])
+  await expect(page.getByRole("button", { name: "two.png", exact: true })).toBeVisible()
+  // The drawer's own tile: the music player has a Shuffle button too
+  await page.getByRole("dialog").getByRole("button", { name: "Shuffle" }).click()
+  await page.getByRole("button", { name: "My uploads" }).click()
+
+  await page.reload()
+  await expect.poll(background).toContain("blob:")
+  const first = await background()
+  await page.getByRole("button", { name: "Skip" }).click()
+  await expect(page.getByText("Short Break")).toBeVisible()
+  await expect.poll(background).not.toBe(first)
+  expect(await background()).toContain("blob:")
+
+  // Removing one leaves the other on screen
+  await page.getByRole("button", { name: "Appearance" }).click()
+  await page.getByRole("button", { name: "Remove one.png" }).click()
+  await expect(page.getByRole("button", { name: "Remove one.png" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Remove two.png" })).toBeVisible()
+  await expect.poll(background).toContain("blob:")
+})
+
 test("rain, cafe and fireplace play their recorded loops", async ({ page }) => {
   const warnings: string[] = []
   page.on("console", m => { if (m.type() === "warning" || m.type() === "error") warnings.push(m.text()) })

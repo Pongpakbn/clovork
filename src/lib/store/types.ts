@@ -7,6 +7,7 @@ import { ALARM_SOUNDS, type AlarmType } from "@/lib/audio/alarm"
 import { MASCOT_OPTIONS, type MascotType } from "@/lib/mascots"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
+import { SHUFFLE_SOURCES } from "@/lib/backgrounds"
 
 const TIMER_THEME_IDS = Object.keys(TIMER_THEMES) as [TimerThemeType, ...TimerThemeType[]]
 const MASCOT_IDS = MASCOT_OPTIONS.map((m) => m.id) as [MascotType, ...MascotType[]]
@@ -42,7 +43,9 @@ export const settingsSchema = z.object({
   masterVolume: volume(DEFAULT_SETTINGS.masterVolume),
   alarmVolume: volume(DEFAULT_SETTINGS.alarmVolume),
   alarmSound: z.enum(ALARM_IDS).catch(DEFAULT_SETTINGS.alarmSound),
+  // A built-in id, an upload ref ("idb:…"), "custom" (customBackgroundUrl) or "shuffle".
   backgroundId: z.string().catch(DEFAULT_SETTINGS.backgroundId),
+  shuffleSource: z.enum(SHUFFLE_SOURCES).catch(DEFAULT_SETTINGS.shuffleSource),
   customBackgroundUrl: z.string().catch(""),
   customMascotUrl: z.string().catch(""),
   autoStartTimer: z.boolean().catch(DEFAULT_SETTINGS.autoStartTimer),

@@ -17,6 +17,7 @@ import { NowPlayingCard } from "@/components/timer/now-playing-card"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
+import { useBackgroundShuffle } from "@/hooks/use-background-shuffle"
 import { useSessionState } from "@/hooks/use-session-state"
 import { useTabTitle } from "@/hooks/use-tab-title"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
@@ -116,6 +117,7 @@ export function TimerDashboard() {
   })
 
   useAmbientSounds(muted)
+  useBackgroundShuffle(mode, settings)
 
   // Not a render-time read: Notification.permission is external mutable state,
   // so reading it inline would never update. Refresh on window focus — the

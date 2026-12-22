@@ -20,6 +20,13 @@ export function installFakeIndexedDB() {
     get(key: string) {
       return request(() => data.get(key))
     },
+    // Records come back sorted by key, like the real thing
+    getAllKeys() {
+      return request(() => [...data.keys()].sort())
+    },
+    getAll() {
+      return request(() => [...data.keys()].sort().map(key => data.get(key)))
+    },
   })
 
   function request<T>(op: () => T) {

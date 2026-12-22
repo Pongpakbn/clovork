@@ -1,9 +1,24 @@
 import { loadJSON, saveJSON, KEYS, getCustomBackgroundData, setCustomBackgroundData, clearCustomBackgroundData } from "./storage"
 import { settingsSchema, type Settings } from "./types"
+import { LEGACY_UPLOAD_REF } from "@/lib/media-blob-store"
 
 // ---------------------------------------------------------------------------
 // Settings (the only persisted app state for the pure timer)
 // ---------------------------------------------------------------------------
+
+// An upload used to be "custom" plus a marker in customBackgroundUrl. Uploads are now chosen by
+// backgroundId like any other background, which leaves customBackgroundUrl to pasted links.
+function adoptLegacyUpload(settings: Settings): Settings {
+  if (settings.customBackgroundUrl !== LEGACY_UPLOAD_REF) return settings
+  return {
+    ...settings,
+    backgroundId: settings.backgroundId === "custom" ? LEGACY_UPLOAD_REF : settings.backgroundId,
+    customBackgroundUrl: "",
+  }
+}
+
+const loadStoredSettings = (): Settings =>
+  adoptLegacyUpload(loadJSON(KEYS.settings, settingsSchema, settingsSchema.parse({})))
 
 /**
  * Read and normalize stored settings. Corrupt individual fields fall back to
@@ -13,7 +28,7 @@ import { settingsSchema, type Settings } from "./types"
  * reading `settings.customBackgroundUrl` uniformly.
  */
 export function getSettings(): Settings {
-  const parsed = loadJSON(KEYS.settings, settingsSchema, settingsSchema.parse({}))
+  const parsed = loadStoredSettings()
   const uploaded = getCustomBackgroundData()
   return uploaded ? { ...parsed, customBackgroundUrl: uploaded } : parsed
 }
@@ -34,7 +49,7 @@ export function getSettings(): Settings {
 export function updateSettings(patch: Partial<Settings>): Settings {
   const { customBackgroundUrl, ...rest } = patch
 
-  const stored = loadJSON(KEYS.settings, settingsSchema, settingsSchema.parse({}))
+  const stored = loadStoredSettings()
   const urlForBlob =
     customBackgroundUrl === undefined ? stored.customBackgroundUrl
     : customBackgroundUrl.startsWith("data:") ? ""
