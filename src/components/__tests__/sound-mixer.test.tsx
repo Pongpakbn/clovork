@@ -14,6 +14,7 @@ vi.mock("@/lib/audio", async importOriginal => {
     setVolume: vi.fn(),
     setYouTubeUrl: vi.fn(),
     playSavedYouTube: vi.fn(),
+    cueYouTubeUrl: vi.fn(),
   }
 })
 
@@ -24,12 +25,12 @@ vi.mock("sonner", () => ({
 import { SoundMixer } from "@/components/timer/sound-mixer"
 import { YouTubeLinkField } from "@/components/timer/youtube-link-field"
 import { KEYS } from "@/lib/store/storage"
-import { playSavedYouTube } from "@/lib/audio"
+import { cueYouTubeUrl, playSavedYouTube } from "@/lib/audio"
 import { toast } from "sonner"
 
 // Fixture ids must be 11 chars — parseYouTubeUrl rejects shorter ones
 const MAIN_URL = "https://www.youtube.com/watch?v=MAINVIDEO01"
-const Q1_URL = "https://youtu.be/QUEUEVIDEO1"
+const OTHER_URL = "https://youtu.be/OTHERVIDEO1"
 
 function storedSettings() {
   return JSON.parse(localStorage.getItem(KEYS.settings) ?? "{}")
@@ -70,11 +71,20 @@ describe("YouTube link field", () => {
     // Wait for the settings sync (query resolves after mount; before it the
     // local state still holds defaults, so youtubeEnabled reads false)
     const input = (await screen.findByDisplayValue(MAIN_URL)) as HTMLInputElement
-    fireEvent.change(input, { target: { value: Q1_URL } })
+    fireEvent.change(input, { target: { value: OTHER_URL } })
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
-    expect(storedSettings().youtubeUrl).toBe(Q1_URL)
+    expect(storedSettings().youtubeUrl).toBe(OTHER_URL)
     expect(playSavedYouTube).toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledWith("YouTube link saved")
+  })
+
+  it("a link saved while muted is cued for unmute instead of played", async () => {
+    renderLinkField(true)
+    const input = (await screen.findByDisplayValue(MAIN_URL)) as HTMLInputElement
+    fireEvent.change(input, { target: { value: OTHER_URL } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(cueYouTubeUrl).toHaveBeenCalledWith(OTHER_URL)
+    expect(playSavedYouTube).not.toHaveBeenCalled()
   })
 
   it("rejects a non-YouTube link without saving", async () => {

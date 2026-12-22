@@ -18,7 +18,7 @@ function renderDialog(onOpenChange = vi.fn()) {
   const qc = new QueryClient()
   render(
     <QueryClientProvider client={qc}>
-      <SearchDialog open onOpenChange={onOpenChange} onPlay={vi.fn()} onAdd={vi.fn()} muted={false} />
+      <SearchDialog open onOpenChange={onOpenChange} onPlay={vi.fn()} muted={false} />
     </QueryClientProvider>,
   )
   return onOpenChange

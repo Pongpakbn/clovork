@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Image from "next/image"
-import { Music, Palette, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, Volume2 } from "lucide-react"
+import { Music, Palette, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, Volume2, X } from "lucide-react"
 import { Slider } from "@/components/ui/slider"
 import { DOCK_PILL } from "@/components/timer/dock-styles"
 
@@ -19,11 +19,15 @@ interface DockPlayerProps {
   duration: number
   position: number
   disabled: boolean
+  // Separate from `disabled`: with the music off, Play alone stays usable and turns it back on.
+  toggleDisabled: boolean
   onPrevious: () => void
   onToggle: () => void
   onNext: () => void
   onSeek: (seconds: number) => void
   onStyle: () => void
+  // Absent while the music is already off.
+  onTurnOff?: () => void
   shuffle: boolean
   repeat: boolean
   onShuffle: () => void
@@ -36,7 +40,7 @@ interface DockPlayerProps {
 }
 
 /** The now-playing player of the "Bottom bar" skin: one compact row inside the bottom bar. */
-export function DockPlayer({ title, author, shuffle, repeat, onShuffle, onRepeat, cover, playing, duration, position, disabled, onPrevious, onToggle, onNext, onSeek, onStyle, styleLabel, volume, onVolume, idleHint }: DockPlayerProps) {
+export function DockPlayer({ title, author, shuffle, repeat, onShuffle, onRepeat, cover, playing, duration, position, disabled, toggleDisabled, onPrevious, onToggle, onNext, onSeek, onStyle, onTurnOff, styleLabel, volume, onVolume, idleHint }: DockPlayerProps) {
   const [scrub, setScrub] = useState<number | null>(null)
   const max = Math.max(1, Math.floor(duration))
   const shown = Math.min(scrub ?? position, max)
@@ -46,7 +50,18 @@ export function DockPlayer({ title, author, shuffle, repeat, onShuffle, onRepeat
   const toggle = (on: boolean) => `${btn} ${on ? "text-primary" : "text-muted-foreground"}`
 
   return (
-    <div className={`${DOCK_PILL} flex items-center gap-4 px-4 py-2.5`}>
+    <div className={`${DOCK_PILL} relative flex items-center gap-4 px-4 py-2.5`}>
+      {onTurnOff && (
+        <button
+          type="button"
+          className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-md transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onTurnOff}
+          aria-label="Turn off music"
+          title="Turn off music"
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
       <span className="relative hidden size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-linear-to-br from-violet-500 to-pink-500 sm:grid">
         {cover ? <Image src={cover} alt="" fill sizes="48px" unoptimized className="object-cover" /> : <Music className="size-5 text-white/80" aria-hidden />}
       </span>
@@ -92,7 +107,7 @@ export function DockPlayer({ title, author, shuffle, repeat, onShuffle, onRepeat
           <button
             type="button"
             className="mx-1 flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-foreground text-foreground transition-colors hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            disabled={disabled}
+            disabled={toggleDisabled}
             onClick={onToggle}
             aria-label={playing ? "Pause" : "Play"}
           >

@@ -71,61 +71,29 @@ test("Space starts the timer inside Focus Mode without leaving it", async ({ pag
   await expect(overlay).toBeHidden()
 })
 
-test("dragging a queue row reorders it and saves once on drop", async ({ page, context }) => {
-  // Keep YouTube itself out of it: the card renders from settings alone
-  await context.route(/youtube(-nocookie)?\.com/, route => route.abort())
-  const queue = [
-    "https://youtu.be/aaaaaaaaaaa",
-    "https://youtu.be/bbbbbbbbbbb",
-    "https://youtu.be/ccccccccccc",
-  ]
-  await page.addInitScript(q => {
-    localStorage.setItem("clovork_settings", JSON.stringify({
-      youtubeEnabled: true, youtubeUrl: "https://youtu.be/mmmmmmmmmmm", youtubeQueue: q,
-    }))
-  }, queue)
-  await openTimer(page)
-  await page.getByRole("button", { name: "Show queue" }).click()
-  const handles = page.getByRole("button", { name: /^Reorder / })
-  await expect(handles).toHaveCount(3)
-
-  // Count settings writes from here on
-  await page.evaluate(() => {
-    const w = window as unknown as { __settingsWrites: number }
-    w.__settingsWrites = 0
-    const orig = Storage.prototype.setItem
-    Storage.prototype.setItem = function (k: string, v: string) {
-      if (k === "clovork_settings") w.__settingsWrites++
-      return orig.call(this, k, v)
-    }
+test("music turned off stays off after a reload", async ({ page, context }) => {
+  // Keep YouTube itself out of it, but notice when the app asks for its player
+  let playerRequests = 0
+  await context.route(/youtube(-nocookie)?\.com/, route => {
+    playerRequests++
+    return route.abort()
   })
+  await page.addInitScript(() => {
+    if (localStorage.getItem("clovork_settings")) return
+    localStorage.setItem("clovork_settings", JSON.stringify({ youtubeEnabled: true, youtubeUrl: "https://youtu.be/mmmmmmmmmmm" }))
+  })
+  await openTimer(page)
+  await expect.poll(() => playerRequests).toBeGreaterThan(0)
+  await page.getByRole("button", { name: "Turn off music" }).click()
 
-  // The panel expands (height 0 -> auto) and the card scales in, so the
-  // handles keep moving after they appear. Measuring mid-animation puts the
-  // drag target short of the real third row — wait for the layout to settle.
-  let last = ""
-  await expect.poll(async () => {
-    const now = JSON.stringify(await handles.nth(2).boundingBox())
-    const settled = now === last
-    last = now
-    return settled
-  }, { intervals: [150] }).toBe(true)
+  playerRequests = 0
+  await page.reload()
+  await expect(page.getByText("Music is off")).toBeVisible()
+  await page.waitForTimeout(1000)
+  expect(playerRequests).toBe(0)
 
-  // Drag the first row's handle below the third row, in small steps
-  const from = (await handles.nth(0).boundingBox())!
-  const to = (await handles.nth(2).boundingBox())!
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-  await page.mouse.down()
-  for (let i = 1; i <= 15; i++) {
-    await page.mouse.move(from.x + from.width / 2, from.y + ((to.y + to.height - from.y) * i) / 15)
-  }
-  await page.mouse.up()
-
-  await expect.poll(() =>
-    page.evaluate(() => JSON.parse(localStorage.getItem("clovork_settings")!).youtubeQueue[0]),
-  ).toBe(queue[1])
-  const writes = await page.evaluate(() => (window as unknown as { __settingsWrites: number }).__settingsWrites)
-  expect(writes).toBe(1)
+  await page.getByRole("button", { name: "Play", exact: true }).click()
+  await expect.poll(() => playerRequests).toBeGreaterThan(0)
 })
 
 test("rain, cafe and fireplace play their recorded loops", async ({ page }) => {

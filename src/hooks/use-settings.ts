@@ -286,7 +286,6 @@ export function useSettings() {
     setMasterVolume: (v: number) => set("masterVolume", v),
     setAlarmVolume: (v: number) => set("alarmVolume", v),
     setYouTubeUrl: (v: string) => set("youtubeUrl", v),
-    setYouTubeQueue: (v: string[]) => set("youtubeQueue", v),
     // One drag = one save; both halves go out as a single patch.
     setTimerPos: (x: number, y: number) => {
       dispatch({ type: "SET", key: "timerX", value: x })

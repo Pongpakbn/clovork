@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
-import { playSavedYouTube, stopSound, setYouTubeUrl } from "@/lib/audio"
+import { cueYouTubeUrl, playSavedYouTube, stopSound, setYouTubeUrl } from "@/lib/audio"
 import { parseYouTubeUrl } from "@/lib/youtube"
 import { Button } from "@/components/ui/button"
 
@@ -33,7 +33,8 @@ export function useSaveYouTubeLink(muted: boolean) {
     s.setYouTubeUrl(trimmed)
     // Pasting a link is an explicit "play this": switch the music on if it was off.
     if (!s.youtubeEnabled) s.toggleSound("youtube")
-    if (!muted) playSavedYouTube(s.youtubeVolume / 100 * (s.masterVolume / 100))
+    if (muted) cueYouTubeUrl(trimmed)
+    else playSavedYouTube(s.youtubeVolume / 100 * (s.masterVolume / 100))
     toast.success("YouTube link saved")
     return true
   }

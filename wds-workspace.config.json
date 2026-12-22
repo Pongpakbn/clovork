@@ -10,7 +10,7 @@
   ],
   "project": {
     "lang": "en",
-    "summary": "Pomodoro timer with work and break cycles, ambient sounds (built-in loops, lofi and any YouTube link with a queue), visual themes, focus mode, breathing exercise, notifications and an installable PWA. Browser-only: settings live in localStorage, no server data or database.",
+    "summary": "Pomodoro timer with work and break cycles, ambient sounds (built-in loops, lofi and any YouTube link), visual themes, focus mode, breathing exercise, notifications and an installable PWA. Browser-only: settings live in localStorage, no server data or database.",
     "gettingStarted": [
       "Use Node 22 or later and clone the repository",
       "Run npm install",

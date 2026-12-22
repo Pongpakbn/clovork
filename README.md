@@ -5,8 +5,8 @@ A focused Pomodoro timer with ambient sounds, themes, and a distraction-free foc
 ## Features
 
 - **Pomodoro Timer** - Work/short break/long break cycles with customizable durations, countdown display, multiple visual themes (Midnight, Sakura, Forest, Ocean, Sunset, Seasonal)
-- **Ambient Sounds** - Built-in rain, cafe and fireplace (recorded loops, seamlessly looped via the Web Audio API — sources and licenses in `public/sounds/README.md`) and a lofi stream, plus any YouTube link as a custom sound (played through YouTube's official embed player) with a desktop now-playing card (draggable anywhere, cover thumbnail, seekable progress bar, play/pause, and a collapsible queue panel: paste links, drag to reorder, see thumbnails and titles, play or remove entries). The next-track button — and a track finishing naturally — walks a saved playlist or radio mix inside YouTube's ordering, and for a single video it cycles the queue before falling back to YouTube's radio
-- **Media Keys** - The YouTube sound is published through the Media Session API: keyboard/headset media keys and the OS now-playing surface show the track and drive play/pause, next, previous and seek, walking the queue like the card's buttons
+- **Ambient Sounds** - Built-in rain, cafe and fireplace (recorded loops, seamlessly looped via the Web Audio API — sources and licenses in `public/sounds/README.md`) and a lofi stream, plus any YouTube link as a custom sound (played through YouTube's official embed player) with a desktop now-playing card (draggable anywhere, cover thumbnail, seekable progress bar, and play/pause). Search YouTube or paste a link from the Music button; search needs a YouTube Data API v3 key in the `YOUTUBE_API_KEY` environment variable, pasted links work without it. The next-track button — and a track finishing naturally — walks a saved playlist or radio mix inside YouTube's ordering, and for a single video it continues with YouTube's radio mix
+- **Media Keys** - The YouTube sound is published through the Media Session API: keyboard/headset media keys and the OS now-playing surface show the track and drive play/pause, next, previous and seek, exactly like the card's buttons
 - **Focus Mode** - Distraction-free fullscreen overlay
 - **Breathing Exercise** - Guided breathing before sessions
 - **Dark/Light Theme** - Follows your operating system's theme automatically
@@ -46,7 +46,8 @@ src/
 ├── app/                    # Next.js App Router pages
 │   ├── (app)/timer/       # Timer page (the app's single route)
 │   ├── api/health/        # Health check endpoint
-│   ├── api/yt-meta/       # YouTube oEmbed proxy (titles/thumbnails for the queue)
+│   ├── api/yt-search/     # YouTube search proxy (needs YOUTUBE_API_KEY)
+│   ├── api/lyrics/        # Song lyrics lookup (LRCLIB)
 │   ├── error.tsx          # Route-level error boundary
 │   ├── global-error.tsx   # Root layout error boundary
 │   └── not-found.tsx      # 404 page
