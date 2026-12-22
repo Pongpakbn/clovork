@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
-import { renderHook, act } from "@testing-library/react"
+import { cleanup, renderHook, act } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { useTimer } from "@/hooks/use-timer"
 import { KEYS } from "@/lib/store/storage"
@@ -247,6 +247,44 @@ describe("useTimer in two tabs", () => {
     localStorage.setItem(KEYS.completedSessions, "0")
     act(() => { tab.current.skip() })
     expect(tab.current.mode).toBe("short_break") // 3 + 1 would have been a long break
+  })
+})
+
+describe("useTimer today's count", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 10, 23, 59, 58))
+    localStorage.setItem(KEYS.lastActiveDay, "2026-11-10")
+    localStorage.setItem(KEYS.completedSessions, "3")
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it("resets the displayed count at midnight without a reload or a new session", () => {
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    expect(result.current.completedSessions).toBe(3)
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(result.current.completedSessions).toBe(0)
+    expect(localStorage.getItem(KEYS.completedSessions)).toBe("0")
+  })
+
+  it("refreshes the day when returning after the browser slept past midnight", () => {
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    vi.setSystemTime(new Date(2026, 10, 11, 8))
+    act(() => { window.dispatchEvent(new Event("focus")) })
+    expect(result.current.completedSessions).toBe(0)
+  })
+
+  it("preserves today's completed rounds after reset and reload", () => {
+    const first = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => { first.result.current.reset() })
+    expect(first.result.current.completedSessions).toBe(3)
+    first.unmount()
+    const second = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    expect(second.result.current.completedSessions).toBe(3)
   })
 })
 

@@ -57,6 +57,9 @@ test("a session restored after reload is counted once when it finishes", async (
   await page.waitForTimeout(1500)
   const after = Number(await page.evaluate(k => localStorage.getItem(k), SESSIONS))
   expect(after).toBe(before + 1)
+  await expect(page.getByText(/Today: .* focus sessions? completed/)).toHaveText(`Today: ${after} focus ${after === 1 ? "session" : "sessions"} completed`)
+  await page.reload()
+  await expect(page.getByText(/Today: .* focus sessions? completed/)).toHaveText(`Today: ${after} focus ${after === 1 ? "session" : "sessions"} completed`)
 })
 
 test("a session finishing past midnight in two tabs starts the new day at 1", async ({ context }) => {
@@ -80,6 +83,33 @@ test("a session finishing past midnight in two tabs starts the new day at 1", as
   expect(await a.evaluate(k => localStorage.getItem(k), SESSIONS)).toBe("1")
 })
 
+test("Alert Sound lives in the Timer drawer, not Appearance", async ({ page }) => {
+  await openTimer(page)
+  await page.getByRole("button", { name: "Timer", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Alert Sound", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Close", exact: true }).click()
+  await page.getByRole("button", { name: "Appearance", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Circle", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Alert Sound", exact: true })).toHaveCount(0)
+})
+
+test("Focus Mode follows the chosen face and keeps today's count", async ({ page }) => {
+  await openTimer(page)
+  const today = await page.getByText(/Today: .* focus sessions? completed/).innerText()
+  const overlay = page.getByRole("dialog", { name: "Focus mode" })
+  for (const style of ["Circle", "Flip"]) {
+    await page.getByRole("button", { name: "Appearance", exact: true }).click()
+    await page.getByRole("button", { name: style, exact: true }).click()
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await page.getByRole("button", { name: "Focus Mode", exact: true }).click()
+    await expect(overlay).toBeVisible()
+    await expect(overlay.getByText(today)).toBeVisible()
+    // Only the circle face carries a role=status readout of the time
+    await expect(overlay.getByRole("status").filter({ hasText: /remaining/ })).toHaveCount(style === "Circle" ? 1 : 0)
+    await page.keyboard.press("Escape")
+  }
+})
+
 test("Space starts the timer inside Focus Mode without leaving it", async ({ page }) => {
   await openTimer(page)
   await page.getByRole("button", { name: "Focus Mode" }).click()
@@ -90,6 +120,36 @@ test("Space starts the timer inside Focus Mode without leaving it", async ({ pag
   await expect(overlay.getByRole("button", { name: "Pause" })).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(overlay).toBeHidden()
+})
+
+test("breathing guides each phase, pauses, resets and fits phone screens", async ({ page }) => {
+  await openTimer(page)
+  await page.getByRole("button", { name: "Breathing", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "A moment to reset." })
+  await expect(dialog.getByRole("button", { name: "Begin breathing" })).toBeVisible()
+  for (const size of [{ width: 375, height: 667 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(size)
+    // The dialog's max-height animates to the new viewport — check once it settles
+    await expect.poll(async () => {
+      const box = (await dialog.boundingBox())!
+      return box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height
+    }).toBe(true)
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  await dialog.getByRole("button", { name: "Sound cues" }).click()
+  await dialog.getByRole("button", { name: "Begin breathing" }).click()
+  await expect(dialog.getByRole("status")).toHaveText("Breathe in")
+  await expect(dialog.getByRole("status")).toHaveText("Hold gently", { timeout: 6000 })
+  await dialog.getByRole("button", { name: "Pause", exact: true }).click()
+  await expect(dialog.getByRole("status")).toHaveText("Paused")
+  await dialog.getByRole("button", { name: "Resume" }).click()
+  await expect(dialog.getByRole("status")).toHaveText("Hold gently")
+  await dialog.getByRole("button", { name: "Reset breathing" }).click()
+  await expect(dialog.getByRole("status")).toHaveText("Ready when you are")
+  await dialog.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Breathing", exact: true }).click()
+  await expect(dialog.getByRole("button", { name: "Begin breathing" })).toBeVisible()
 })
 
 test("music turned off stays off after a reload", async ({ page, context }) => {

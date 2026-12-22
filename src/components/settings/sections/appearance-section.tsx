@@ -5,14 +5,13 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
-import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
 import Image from "next/image"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { BUILT_IN_BACKGROUNDS, SHUFFLE_ID, type ShuffleSource } from "@/lib/backgrounds"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
 import { PLAYER_SKINS } from "@/lib/store/types"
 import { SKIN_LABELS } from "@/components/timer/player-skins"
-import { Play, Shuffle, Upload, FlipHorizontal, X } from "lucide-react"
+import { Shuffle, Upload, FlipHorizontal, X } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
 import { useUploads } from "@/hooks/use-uploads"
 import { useSessionState } from "@/hooks/use-session-state"
@@ -41,38 +40,6 @@ function DisplayStyleSection() {
           Flip
         </Button>
       </div>
-    </SettingsGroup>
-  )
-}
-
-function AlarmSoundSection() {
-  const { alarmSound, setAlarmSound, alarmVolume, setAlarmVolume } = useSettings()
-
-  return (
-    <SettingsGroup title="Alert Sound">
-      <div className="grid grid-cols-3 gap-2">
-        {ALARM_SOUNDS.map(sound => (
-          <button
-            key={sound.id}
-            onClick={() => { setAlarmSound(sound.id); playAlarm(sound.id, alarmVolume / 100) }}
-            className={cn(
-              "flex items-center justify-center gap-1.5 p-2.5 rounded-xl border transition-all text-xs",
-              alarmSound === sound.id ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
-            )}
-          >
-            <Play className="h-3 w-3" />
-            {sound.name}
-          </button>
-        ))}
-      </div>
-      {/* Separate from the Sound popover's Master Volume on purpose: that
-          one drives the ambient mixer, and quieting ambience shouldn't
-          silence the alarm with it. */}
-      <div className="flex items-center justify-between pt-1">
-        <span className="text-xs text-muted-foreground">Alarm Volume</span>
-        <span className="text-xs text-muted-foreground font-mono">{alarmVolume}%</span>
-      </div>
-      <Slider value={[alarmVolume]} onValueChange={v => setAlarmVolume(v[0])} max={100} step={5} />
     </SettingsGroup>
   )
 }
@@ -368,7 +335,6 @@ export function AppearanceSection() {
       <DisplayStyleSection />
       <PlayerStyleSection />
       <TimerPlacementSection />
-      <AlarmSoundSection />
       <TimerThemeSection />
       <MascotSection />
       <BackgroundSection />

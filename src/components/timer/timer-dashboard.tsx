@@ -11,7 +11,9 @@ import { useSettings } from "@/hooks/use-settings"
 import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog } from "@/components/ui/dialog"
+import { BreathingDialogContent } from "@/components/timer/breathing-dialog-content"
+import { DailySessions } from "@/components/timer/daily-sessions"
 import { ControlDock } from "@/components/timer/control-dock"
 import { NowPlayingCard } from "@/components/timer/now-playing-card"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
@@ -28,7 +30,6 @@ import type { TimerThemeType } from "@/lib/themes"
 
 
 const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m => ({ default: m.FocusMode })), { ssr: false })
-const BreathingExercise = dynamic(() => import("@/components/timer/breathing-exercise").then(m => ({ default: m.BreathingExercise })), { ssr: false })
 
 export function TimerDashboard() {
   const [focusMode, setFocusMode] = useState(false)
@@ -78,6 +79,7 @@ export function TimerDashboard() {
     timeRemaining, mode,
     isRunning,
     start, pause, reset, skip,
+    completedSessions,
   } = useTimer({
     // Opening the exercise hands the next start to it (its onComplete calls
     // start()), so auto-start doesn't begin the session underneath it.
@@ -182,7 +184,7 @@ export function TimerDashboard() {
             <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} isRunning={isRunning} mascot={settings?.mascot ?? undefined} customMascotUrl={settings?.customMascotUrl ?? undefined} timerTheme={timerTheme} />
           </div>
 
-          <div className="flex flex-col items-center gap-10">
+          <div className="flex flex-col items-center gap-4">
             <TimerControls
               isRunning={isRunning}
               onStart={handleStart}
@@ -190,6 +192,7 @@ export function TimerDashboard() {
               onReset={reset}
               onSkip={skip}
             />
+            <DailySessions completedSessions={completedSessions} />
           </div>
         </motion.div>
         </div>
@@ -222,6 +225,8 @@ export function TimerDashboard() {
         totalTime={totalTime}
         mode={mode}
         isRunning={isRunning}
+        displayStyle={displayStyle}
+        completedSessions={completedSessions}
         backgroundId={settings?.backgroundId ?? "cozy-room"}
         customBackgroundUrl={settings?.customBackgroundUrl}
         mascot={settings?.mascot ?? undefined}
@@ -237,15 +242,7 @@ export function TimerDashboard() {
       />
 
       <Dialog open={breathingOpen} onOpenChange={setBreathingOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-center">Breathing Exercise</DialogTitle>
-            <DialogDescription className="sr-only">Follow the breathing pattern to relax</DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-center py-4">
-            <BreathingExercise onComplete={() => { setBreathingOpen(false); start() }} />
-          </div>
-        </DialogContent>
+        <BreathingDialogContent onComplete={() => { setBreathingOpen(false); start() }} />
       </Dialog>
     </div>
   )

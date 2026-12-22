@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { FlipTimer } from "@/components/timer/flip-timer"
+import { TimerDisplay } from "@/components/timer/timer-display"
+import { DailySessions } from "@/components/timer/daily-sessions"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { TimerProgress } from "./timer-progress"
 import { AnimatedBackground } from "./animated-background"
@@ -18,6 +20,8 @@ interface FocusModeProps {
   totalTime: number
   mode: "work" | "short_break" | "long_break"
   isRunning: boolean
+  displayStyle: "circle" | "flip"
+  completedSessions: number
   backgroundId?: string | null
   customBackgroundUrl?: string | null
   mascot?: string
@@ -51,6 +55,8 @@ export function FocusMode({
   totalTime,
   mode,
   isRunning,
+  displayStyle,
+  completedSessions,
   backgroundId,
   customBackgroundUrl,
   mascot,
@@ -100,7 +106,7 @@ export function FocusMode({
       // (see use-keyboard-shortcuts isInOverlayTarget).
       data-allow-shortcuts=""
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/90 backdrop-blur-3xl outline-none"
+      className="fixed inset-0 z-50 overflow-y-auto bg-background/90 backdrop-blur-3xl outline-none"
     >
       <div className="absolute inset-0 opacity-40">
         <AnimatedBackground backgroundId={backgroundId} customUrl={customBackgroundUrl} isRunning={isRunning} />
@@ -116,14 +122,18 @@ export function FocusMode({
         Exit Focus Mode
       </Button>
 
-      <div className="relative z-10 flex flex-col items-center justify-center gap-8">
+      <div className="relative z-10 flex min-h-full flex-col items-center justify-center gap-6 px-4 pt-20 pb-8 text-center sm:gap-8">
       <div className="flex flex-col items-center gap-8" style={{ zoom: timerScale / 100 }}>
-        <FlipTimer
-          timeRemaining={timeRemaining}
-          mode={mode}
-          isRunning={isRunning}
-          timerTheme={timerTheme}
-        />
+        {displayStyle === "circle" ? (
+          <TimerDisplay timeRemaining={timeRemaining} mode={mode} timerTheme={timerTheme} />
+        ) : (
+          <FlipTimer
+            timeRemaining={timeRemaining}
+            mode={mode}
+            isRunning={isRunning}
+            timerTheme={timerTheme}
+          />
+        )}
 
         <TimerProgress timeRemaining={timeRemaining} totalTime={totalTime} isRunning={isRunning} mascot={mascot} customMascotUrl={customMascotUrl} timerTheme={timerTheme} />
       </div>
@@ -139,6 +149,8 @@ export function FocusMode({
         onReset={onReset}
         onSkip={onSkip}
       />
+
+      <DailySessions completedSessions={completedSessions} />
 
       <Button
         variant="ghost"

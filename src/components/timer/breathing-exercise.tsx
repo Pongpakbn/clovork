@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
-import { Play, Pause, RotateCcw } from "lucide-react"
+import { Play, Pause, RotateCcw, Check, Volume2, VolumeX } from "lucide-react"
 import { toast } from "sonner"
 import { playAlarm, playBreathCue } from "@/lib/audio"
 import { cn } from "@/lib/utils"
@@ -16,13 +16,14 @@ interface BreathingExerciseProps {
 }
 
 const PHASES = [
-  { phase: "inhale" as BreathPhase, label: "Breathe In", seconds: 4, color: "#60a5fa" },
-  { phase: "hold"   as BreathPhase, label: "Hold",      seconds: 7, color: "#a78bfa" },
-  { phase: "exhale" as BreathPhase, label: "Breathe Out", seconds: 8, color: "#34d399" },
+  { phase: "inhale" as BreathPhase, label: "Breathe in", shortLabel: "Inhale", seconds: 4, color: "#a5d5c1" },
+  { phase: "hold"   as BreathPhase, label: "Hold gently", shortLabel: "Hold", seconds: 7, color: "#bad8c8" },
+  { phase: "exhale" as BreathPhase, label: "Breathe out", shortLabel: "Exhale", seconds: 8, color: "#8dc9b2" },
 ]
 
-const CIRCLE_MIN = 64
-const CIRCLE_MAX = 180
+const CIRCLE_MIN = 0.62
+const CIRCLE_MAX = 1
+const CYCLE_SECONDS = PHASES.reduce((sum, p) => sum + p.seconds, 0)
 
 function scaleForPhase(p: BreathPhase, prog: number): number {
   if (p === "idle") return 0
@@ -51,6 +52,9 @@ export function BreathingExercise({
   const [totalCycles, setTotalCycles] = useState(defaultCycles)
   const [scale, setScale] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
+  const [hasCompleted, setHasCompleted] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const soundEnabledRef = useRef(true)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const totalCyclesRef = useRef(defaultCycles)
   const onCompleteRef = useRef(onComplete)
@@ -61,11 +65,12 @@ export function BreathingExercise({
   const runPhaseRef = useRef<((phaseIndex: number, cycleNum: number, startSeconds?: number) => void) | undefined>(undefined)
 
   const currentPhaseDef = PHASES.find(p => p.phase === phase)
-  // 0 = exhaled, 1 = fully inhaled: the circle's old size, normalised.
+  // 0 = exhaled, 1 = fully inhaled: the cat's body follows this curve.
   const breath = scale > 0 ? (scale - CIRCLE_MIN) / (CIRCLE_MAX - CIRCLE_MIN) : 0
 
   // Keep refs in sync with props
   useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
+  useEffect(() => { soundEnabledRef.current = soundEnabled }, [soundEnabled])
 
   const clearBreathing = useCallback(() => {
     if (intervalRef.current) {
@@ -95,13 +100,15 @@ export function BreathingExercise({
     // eyes-closed breathing, not just the on-screen animation. Skipped on
     // resume (startSeconds is set) since the user already knows the phase.
     if (startSeconds === undefined) {
-      playBreathCue(def.phase).catch((err) => console.error("[breathing] cue failed:", err))
+      if (soundEnabledRef.current) {
+        playBreathCue(def.phase).catch((err) => console.error("[breathing] cue failed:", err))
+      }
       vibrate(def.phase)
     }
 
     intervalRef.current = setInterval(() => {
       if (unmountedRef.current) { clearBreathing(); return }
-      const seconds = Math.max(0, secondsAtStart - Math.floor((Date.now() - phaseStart) / 1000))
+      const seconds = Math.max(0, def.seconds - Math.floor((Date.now() - phaseStart) / 1000))
       const prog = (def.seconds - seconds) / def.seconds
       setScale(scaleForPhase(def.phase, prog))
       secondsLeftRef.current = seconds
@@ -118,10 +125,11 @@ export function BreathingExercise({
             phaseRef.current = "idle"
             setPhase("idle")
             setScale(0)
-            cycleRef.current = 1
-            setCycle(1)
+            setHasCompleted(true)
             setIsPaused(false)
-            playAlarm("gong").catch((err) => console.error("[breathing] Audio playback failed:", err))
+            if (soundEnabledRef.current) {
+              playAlarm("gong").catch((err) => console.error("[breathing] Audio playback failed:", err))
+            }
             toast.success("Breathing exercise complete! Feel refreshed.")
             onCompleteRef.current?.()
           } else {
@@ -142,6 +150,7 @@ export function BreathingExercise({
     cycleRef.current = 1
     setCycle(1)
     setIsPaused(false)
+    setHasCompleted(false)
     runPhase(0, 1)
   }
 
@@ -162,6 +171,7 @@ export function BreathingExercise({
     clearBreathing()
     phaseRef.current = "idle"
     setPhase("idle")
+    setHasCompleted(false)
     secondsLeftRef.current = 0
     setSecondsLeft(0)
     setScale(0)
@@ -181,89 +191,93 @@ export function BreathingExercise({
     }
   }, [clearBreathing])
 
-  const resetButton = (
-    <Button
-      variant="outline"
-      size="icon"
-      className="h-12 w-12 rounded-full"
-      onClick={reset}
-      aria-label="Reset"
-    >
-      <RotateCcw className="h-5 w-5" />
-    </Button>
-  )
+  const isIdle = phase === "idle"
+  const phaseIndex = PHASES.findIndex(p => p.phase === phase)
+  const elapsed = hasCompleted ? totalCycles * CYCLE_SECONDS : isIdle ? 0
+    : (cycle - 1) * CYCLE_SECONDS
+      + PHASES.slice(0, phaseIndex).reduce((sum, p) => sum + p.seconds, 0)
+      + (currentPhaseDef!.seconds - secondsLeft)
+  const progress = elapsed / (totalCycles * CYCLE_SECONDS)
+  const duration = totalCycles * CYCLE_SECONDS
+  const phaseLabel = hasCompleted ? "Nicely done" : isPaused ? "Paused" : isIdle ? "Ready when you are" : currentPhaseDef?.label
 
   return (
-    <div className="flex flex-col items-center gap-6">
-      {/* Phase label */}
-      <p
-        className={cn(
-          "text-2xl font-semibold uppercase tracking-widest transition-all duration-300",
-          phase === "idle" && "text-muted-foreground"
-        )}
-        style={{ color: isPaused ? undefined : currentPhaseDef?.color }}
-      >
-        {isPaused ? "Paused" : phase === "idle" ? "Ready" : currentPhaseDef?.label}
-      </p>
-
-      {/* The cat breathes with the exercise: its body follows the same 0..1 curve the circle used. */}
-      <div className="relative flex w-96 flex-col items-center">
-        <div className="relative flex h-96 w-96 items-center justify-center">
+    <div className="flex w-full flex-col gap-4">
+      <div className="relative mx-auto flex size-40 items-center justify-center sm:size-52">
+        <div aria-hidden="true" className="absolute inset-4 rounded-full bg-[#81b99d]/10 blur-2xl" />
+        <svg aria-hidden="true" className="absolute inset-0 size-full -rotate-90" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="96" fill="none" stroke="#a5d5c1" strokeOpacity="0.1" strokeWidth="1" />
+          <circle cx="100" cy="100" r="96" fill="none" stroke="#a5d5c1" strokeWidth="1.5" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - progress * 100} className="transition-[stroke-dashoffset] duration-700 ease-linear motion-reduce:transition-none" />
+        </svg>
+        {/* The cat breathes with the exercise, inside the progress ring. */}
         <BreathingCat
           breath={breath}
           phase={isPaused ? "idle" : phase}
-          className="relative h-96 w-96 text-foreground"
+          className="relative size-full p-3 text-[#edf5f0]"
         />
-        </div>
-        <span
-          className="relative mt-2 h-8 text-2xl font-light tabular-nums"
-          style={{ color: currentPhaseDef?.color }}
-        >
-          {phase !== "idle" ? secondsLeft : ""}
+      </div>
+      <div className="flex flex-col items-center gap-1 text-center">
+        <p role="status" aria-live="polite" className="text-[13px] font-medium text-[#c0d8ca]">{phaseLabel}</p>
+        {hasCompleted ? (
+          <Check className="my-1 size-12 text-[#b8dfca]" aria-hidden="true" />
+        ) : (
+          <span aria-hidden="true" className={cn("font-light tabular-nums tracking-[-0.06em] text-[#edf5f0]", isIdle ? "text-3xl" : "text-4xl")}>
+            {isIdle ? "4·7·8" : secondsLeft}
+          </span>
+        )}
+        <span className="text-[10px] tracking-wide text-[#8fae9e]">
+          {hasCompleted ? "A moment, just for you." : isIdle ? "find your rhythm" : isPaused ? "take your time" : "seconds"}
         </span>
       </div>
 
-      {/* Cycle counter */}
-      <p className="text-sm text-muted-foreground">
-        Cycle {cycle} / {totalCycles}
-      </p>
+      <div className="grid grid-cols-3 gap-2" aria-label="Breathing sequence">
+        {PHASES.map(p => {
+          const active = phase === p.phase
+          return (
+            <div key={p.phase} aria-current={active ? "step" : undefined} className={cn(
+              "flex items-center justify-center gap-2 rounded-xl border px-2 py-3 text-xs transition-colors",
+              active ? "border-[#a5d5c1]/25 bg-[#a5d5c1]/10 text-[#d4ecdf]" : "border-white/5 bg-white/[0.02] text-[#8a9f93]"
+            )}>
+              <span>{p.shortLabel}</span>
+              <span className={cn("tabular-nums", active ? "text-[#b3d9c4]" : "text-[#647e6f]")}>{p.seconds}s</span>
+            </div>
+          )
+        })}
+      </div>
 
-      {/* Controls */}
-      <div className="flex items-center gap-3">
-        {phase === "idle" && !isPaused ? (
-          <Button size="lg" onClick={start} className="gap-2 rounded-full px-8">
-            <Play className="h-5 w-5" /> Start
+      <div className="flex items-center justify-between px-1">
+        <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#91a99b]">
+          {hasCompleted ? `${totalCycles} rounds complete` : isIdle ? `${totalCycles} gentle rounds` : `Round ${cycle} of ${totalCycles}`}
+        </p>
+        <div className="flex gap-1.5" aria-hidden="true">
+          {Array.from({ length: totalCycles }, (_, i) => (
+            <span key={i} className={cn("h-1.5 w-4 rounded-full transition-colors", hasCompleted || (!isIdle && i < cycle - 1) ? "bg-[#a5d5c1]" : !isIdle && i === cycle - 1 ? "bg-[#a5d5c1]/50" : "bg-white/10")} />
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Button
+          onClick={isIdle ? start : isPaused ? resume : pause}
+          className="h-12 flex-1 gap-2 rounded-2xl bg-[#b8dcca] text-sm font-medium text-[#183c2c] shadow-none hover:bg-[#cee9db] focus-visible:ring-[#b8dcca]"
+        >
+          {!isIdle && !isPaused ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
+          {hasCompleted ? "Breathe again" : isIdle ? "Begin breathing" : isPaused ? "Resume" : "Pause"}
+        </Button>
+        {(!isIdle || hasCompleted) && (
+          <Button variant="ghost" size="icon" className="size-12 rounded-2xl border border-white/10 text-[#aac5b6] hover:bg-white/5 hover:text-[#edf5f0]" onClick={reset} aria-label="Reset breathing">
+            <RotateCcw className="size-4" aria-hidden="true" />
           </Button>
-        ) : isPaused ? (
-          <>
-            {resetButton}
-            <Button
-              size="lg"
-              className="gap-2 rounded-full px-8"
-              onClick={resume}
-            >
-              <Play className="h-5 w-5" /> Resume
-            </Button>
-          </>
-        ) : (
-          <>
-            {resetButton}
-            <Button
-              size="lg"
-              className="gap-2 rounded-full px-8"
-              onClick={pause}
-            >
-              <Pause className="h-5 w-5" /> Pause
-            </Button>
-          </>
         )}
       </div>
 
-      {/* Technique description */}
-      <p className="text-xs text-muted-foreground text-center max-w-xs">
-        4-7-8 breathing: Inhale 4s · Hold 7s · Exhale 8s
-        <br />Each cycle = 19 seconds · 4 cycles = ~76 seconds
-      </p>
+      <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-[#7d9888]">
+        <button type="button" onClick={() => setSoundEnabled(v => !v)} aria-label="Sound cues" aria-pressed={soundEnabled} className="flex min-h-7 items-center gap-1.5 rounded-md hover:text-[#c0d8ca] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#b8dcca]">
+          {soundEnabled ? <Volume2 className="size-3.5" aria-hidden="true" /> : <VolumeX className="size-3.5" aria-hidden="true" />}
+          Sound cues {soundEnabled ? "on" : "off"}
+        </button>
+        <span>{Math.floor(duration / 60)}m {String(duration % 60).padStart(2, "0")}s · {totalCycles} rounds</span>
+      </div>
     </div>
   )
 }

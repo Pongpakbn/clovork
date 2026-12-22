@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { BellOff, Download, Focus as FocusIcon, Maximize2, Minimize2, Music, Palette, Settings, Timer, Wind } from "lucide-react"
 import { SectionDrawer } from "@/components/timer/section-drawer"
-import { SectionDialog } from "@/components/timer/section-dialog"
+import { SectionTrigger } from "@/components/timer/section-trigger"
+import { Dialog, DialogTrigger } from "@/components/ui/dialog"
+import { BreathingDialogContent } from "@/components/timer/breathing-dialog-content"
 import { SoundDock } from "@/components/timer/sound-dock"
 import { SHORTCUTS } from "@/components/timer/shortcuts-popover"
 import { DOCK_CIRCLE, DOCK_ICON, DOCK_PILL } from "@/components/timer/dock-styles"
 import { TimerSection } from "@/components/settings/sections/timer-section"
-import { FocusSection } from "@/components/settings/sections/focus-section"
 import { AppearanceSection } from "@/components/settings/sections/appearance-section"
 import { setYouTubeSearchOpen } from "@/lib/search-dialog-store"
 import { setDockSlot } from "@/lib/dock-slot-store"
@@ -129,9 +130,12 @@ export const ControlDock = memo(function ControlDock({
             <SectionDrawer icon={Timer} label="Timer">
               <TimerSection />
             </SectionDrawer>
-            <SectionDialog icon={Wind} label="Breathing" wide>
-              <FocusSection />
-            </SectionDialog>
+            <Dialog>
+              <DialogTrigger asChild>
+                <SectionTrigger icon={Wind} label="Breathing" />
+              </DialogTrigger>
+              <BreathingDialogContent />
+            </Dialog>
             <SectionDrawer icon={Palette} label="Appearance">
               <AppearanceSection />
             </SectionDrawer>

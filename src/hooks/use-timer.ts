@@ -76,6 +76,38 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   // state only feeds the render-path cycle position.
   const [skippedSessions, setSkippedSessions] = useState(() => loadSkippedSessions())
 
+  // Keep "today" current even when an idle tab stays open past midnight.
+  // Focus/visibility cover sleep and browsers that suspend background timers.
+  useEffect(() => {
+    let day = new Date().toDateString()
+    let midnightTimer: ReturnType<typeof setTimeout>
+    const refreshDay = () => {
+      const today = new Date().toDateString()
+      if (today !== day) {
+        day = today
+        const count = loadCompletedSessions()
+        completedSessionsRef.current = count
+        setCompletedSessions(count)
+        setSkippedSessions(loadSkippedSessions())
+      }
+      clearTimeout(midnightTimer)
+      const midnight = new Date()
+      midnight.setHours(24, 0, 0, 50)
+      midnightTimer = setTimeout(refreshDay, midnight.getTime() - Date.now())
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshDay()
+    }
+    refreshDay()
+    window.addEventListener("focus", refreshDay)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      clearTimeout(midnightTimer)
+      window.removeEventListener("focus", refreshDay)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [])
+
   // Did the persisted run finish while the app was closed? Derive it up front
   // so the initial state already reflects the completed session — the effect
   // below only performs the accompanying side effects.
