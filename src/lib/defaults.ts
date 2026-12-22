@@ -16,7 +16,6 @@ export const DEFAULT_SETTINGS = {
   youtubeEnabled: false,
   youtubeVolume: 50,
   youtubeUrl: "",
-  youtubeQueue: [] as string[],
   // Now-playing card drag offsets from its fixed home (top-left, px).
   nowPlayingX: 0,
   nowPlayingY: 0,
@@ -32,6 +31,7 @@ export const DEFAULT_SETTINGS = {
   alarmVolume: 100,
   alarmSound: "chime" as const,
   backgroundId: "cozy-room",
+  shuffleSource: "all" as const,
   customBackgroundUrl: "",
   customMascotUrl: "",
   autoStartTimer: false,

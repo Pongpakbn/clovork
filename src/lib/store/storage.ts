@@ -12,6 +12,7 @@ export const KEYS = {
   timerState: "clovork_timer_state",
   completionClaim: "clovork_completion_claim",
   completedSessions: "clovork_completed_sessions",
+  lastCountedSession: "clovork_last_counted_session",
   skippedSessions: "clovork_skipped_sessions",
   onboarded: "clovork_onboarded",
   displayStyle: "clovork_display_style",

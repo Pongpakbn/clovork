@@ -3,11 +3,12 @@
 import { createPortal } from "react-dom"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion, useDragControls, useMotionValue, useTransform } from "framer-motion"
-import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
+import { Maximize2, Mic2, Minimize2, Music, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X } from "lucide-react"
 import { toast } from "sonner"
 import { useSettings } from "@/hooks/use-settings"
 import { useYouTubeMediaSession } from "@/hooks/use-media-session"
 import {
+  cueYouTubeUrl,
   getYouTubePlayerInfo,
   nextYouTubeTrack,
   playSavedYouTube,
@@ -16,14 +17,16 @@ import {
   previousYouTubeTrack,
   restartYouTubeTrack,
   seekYouTubeTo,
+  setVolume,
   startYouTubeRadio,
+  stopSound,
   toggleYouTubePlayback,
   youTubeLoadedRefKey,
   type YouTubePlayerInfo,
   setYouTubeRepeat,
   setYouTubeShuffle,
 } from "@/lib/audio"
-import { nextQueueUrl, parseYouTubeUrl, randomQueueUrl, previousQueueUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
+import { parseYouTubeUrl, youTubeRefKey, youTubeThumbnailUrl } from "@/lib/youtube"
 import { splitClock } from "@/lib/utils"
 import { useMinWidth } from "@/hooks/use-min-width"
 import { useDockSlot } from "@/lib/dock-slot-store"
@@ -48,12 +51,11 @@ const clock = (totalSeconds: number) => splitClock(Math.max(0, Math.floor(totalS
  *
  * "Next" walks whatever the player holds: a saved playlist or a radio mix
  * (audio.ts loads RD mixes) advances inside YouTube's ordering; a single
- * video moves through the user's queue (settings.youtubeQueue) cyclically
- * and, with no queue, hands off to the radio mix. A track that plays to its
- * end auto-advances the same way (audio.ts handles ENDED directly, so it
- * works with the card hidden). "Previous" is its mirror: playlists step
- * back inside the player, the queue walks backwards cyclically, and a lone
- * single video restarts the current track.
+ * video hands off to its radio mix. A track that plays to its end
+ * auto-advances the same way (audio.ts handles ENDED directly, so it works
+ * with the card hidden). "Previous" is its mirror: playlists step back
+ * inside the player, a song picked from search returns to the saved link,
+ * and the saved link itself restarts.
  *
  * The audio layer deliberately stays React/store-free, so the
  * card polls its plain snapshot getter on a short interval instead of
@@ -337,75 +339,54 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
       nextYouTubeTrack()
       return
     }
-    // The live loaded key, not the polled snapshot — a snapshot up to one
-    // poll interval stale made two quick presses compute the same next
-    // entry twice (the track repeated instead of advancing).
-    const currentKey = youTubeLoadedRefKey() ?? info?.loadedRefKey ?? null
-    const next = shuffle
-      ? randomQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
-      : nextQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
-    if (next) playYouTubeUrl(next)
-    else startYouTubeRadio()
+    startYouTubeRadio()
   }
 
-  // Mirror of handleNext: a playlist/radio steps back inside the player, the
-  // queue walks backwards cyclically, and a lone single video — nothing
-  // behind it — restarts the current track from the top.
+  // Mirror of handleNext: a playlist/radio steps back inside the player, a song
+  // picked from search returns to the saved link, and the saved link — nothing
+  // behind it — restarts from the top.
   const handlePrevious = () => {
     if (info?.isPlaylist) {
       previousYouTubeTrack()
       return
     }
-    // Same key discipline as Next — the live loaded ref, not the snapshot.
+    // The live loaded key first — the polled snapshot can be one interval stale.
     const currentKey = youTubeLoadedRefKey() ?? info?.loadedRefKey ?? null
-    const prev = previousQueueUrl(s.youtubeUrl ?? null, s.youtubeQueue ?? [], currentKey)
-    if (prev) playYouTubeUrl(prev)
-    else restartYouTubeTrack()
+    const savedUrl = s.youtubeUrl ?? ""
+    if (youTubeRefKey(savedUrl) === currentKey) restartYouTubeTrack()
+    else playYouTubeUrl(savedUrl)
   }
 
   // Hardware media keys and the OS now-playing surface share these handlers,
-  // so they walk the queue and radio exactly like the buttons below.
+  // so they behave exactly like the buttons below.
   useYouTubeMediaSession({ active: visible, info, onNext: handleNext, onPrevious: handlePrevious })
 
-  // Card-side queue entry. The main link lives in the mixer's YouTube field —
-  // the card only renders once one is set, so every link pasted here joins
-  // the queue. Same validation rules the queue always had: parseable, not a
-  // dupe of the main link or of another entry, 50 max.
-  const addToQueue = (link: string) => {
-    const trimmed = link.trim()
-    if (!trimmed) {
-      toast.error("Please enter a YouTube link")
-      return
-    }
-    if (!parseYouTubeUrl(trimmed)) {
-      toast.error("That doesn't look like a YouTube link", {
-        description: "Paste a youtube.com/watch, youtu.be, or playlist link starting with https://",
-      })
-      return
-    }
-    const key = youTubeRefKey(trimmed)
-    if (key && key === youTubeRefKey(s.youtubeUrl ?? "")) {
-      toast.error("That's already the main link")
-      return
-    }
-    if (key && (s.youtubeQueue ?? []).some(u => youTubeRefKey(u) === key)) {
-      toast.error("That link is already in the queue")
-      return
-    }
-    if ((s.youtubeQueue ?? []).length >= 50) {
-      toast.error("Queue is full", { description: "Remove a link before adding another (50 max)." })
-      return
-    }
-    s.setYouTubeQueue([...(s.youtubeQueue ?? []), trimmed])
-    toast.success("Added to queue")
+  // The level the player should start at, 0–1.
+  const startVolume = ((s.youtubeVolume ?? 50) / 100) * ((s.masterVolume ?? 100) / 100)
+
+  // Saving is debounced, so the player is told directly or the slider would feel half a second late.
+  const changeVolume = (volume: number) => {
+    if (visible) setVolume("youtube", (volume / 100) * ((s.masterVolume ?? 100) / 100))
+    s.setSoundVolume("youtube", volume)
   }
 
+  // Unlike Pause, turning the music off is saved: the next visit neither loads YouTube nor plays.
+  // The link is kept, so the bottom bar's Play can turn the same music back on.
+  const turnOff = () => {
+    if (s.youtubeEnabled) s.toggleSound("youtube")
+    stopSound("youtube")
+  }
+  const turnOn = () => {
+    if (!s.youtubeEnabled) s.toggleSound("youtube")
+    playSavedYouTube(startVolume)
+  }
+  const canTurnOn = !s.youtubeEnabled && !muted && !!linkRef
+
   // A search hit works from a cold start: with no main link yet it becomes the main link (the card
-  // appears), with the sound off it switches the sound on first. Otherwise it plays like a queue
-  // entry chosen on the card.
+  // appears), with the sound off it switches the sound on first. Otherwise it plays without
+  // replacing the saved main link.
   const playFromSearch = (id: string) => {
     const url = `https://www.youtube.com/watch?v=${id}`
-    const volume = ((s.youtubeVolume ?? 50) / 100) * ((s.masterVolume ?? 100) / 100)
     const hasMain = !!parseYouTubeUrl(s.youtubeUrl ?? "")
     if (!hasMain) {
       setYouTubeUrl(url)
@@ -413,23 +394,12 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
     }
     if (!s.youtubeEnabled) s.toggleSound("youtube")
     if (muted) {
-      toast("Sound is muted", { description: "Unmute to hear it." })
+      cueYouTubeUrl(url)
+      toast("Sound is muted", { description: "Unmute to hear your pick." })
       return
     }
-    if (hasMain) playYouTubeUrl(url, volume)
-    else playSavedYouTube(volume)
-  }
-
-  const addFromSearch = (id: string) => {
-    const url = `https://www.youtube.com/watch?v=${id}`
-    // Nothing is playing and no main link exists: the first pick becomes the main link.
-    if (!parseYouTubeUrl(s.youtubeUrl ?? "")) {
-      setYouTubeUrl(url)
-      s.setYouTubeUrl(url)
-      toast.success("Set as the main track")
-      return
-    }
-    addToQueue(url)
+    if (hasMain) playYouTubeUrl(url, startVolume)
+    else playSavedYouTube(startVolume)
   }
 
   const toolbarEl = (
@@ -485,6 +455,18 @@ export const NowPlayingCard = memo(function NowPlayingCard({ muted }: { muted: b
                 <Minimize2 className="h-4 w-4" />
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0"
+              aria-label="Turn off music"
+              title="Turn off music"
+              onClick={turnOff}
+              onPointerDown={e => e.stopPropagation()}
+              onDoubleClick={e => e.stopPropagation()}
+            >
+              <X className="h-4 w-4" />
+            </Button>
     </>
   )
 
@@ -592,8 +574,8 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
               onClick={() => {
                 if (volume > 0) {
                   lastVolumeRef.current = volume
-                  s.setSoundVolume("youtube", 0)
-                } else s.setSoundVolume("youtube", lastVolumeRef.current || 50)
+                  changeVolume(0)
+                } else changeVolume(lastVolumeRef.current || 50)
               }}
             >
               <VolIcon className="h-4 w-4" />
@@ -602,7 +584,7 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
               value={[volume]}
               max={100}
               step={5}
-              onValueChange={v => s.setSoundVolume("youtube", v[0])}
+              onValueChange={v => changeVolume(v[0])}
               aria-label="Volume"
             />
           </div>
@@ -617,7 +599,6 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
         open={searchOpen}
         onOpenChange={setSearchOpen}
         onPlay={playFromSearch}
-        onAdd={addFromSearch}
         muted={muted}
       />
       {visible && skin === "island" && (
@@ -641,9 +622,10 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
           onSearch={() => setSearchOpen(true)}
           onStyle={cycleSkin}
           volume={s.youtubeVolume ?? 50}
-          onVolume={v => s.setSoundVolume("youtube", v)}
+          onVolume={changeVolume}
           lyricsOnly={!!s.playerLyricsOnly}
           onLyricsOnly={s.setPlayerLyricsOnly}
+          onTurnOff={turnOff}
           styleLabel={SKIN_LABELS[skin]}
         />
       )}
@@ -661,9 +643,11 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
             duration={visible ? duration : 0}
             position={visible ? position : 0}
             disabled={!visible || loading || broken}
+            toggleDisabled={canTurnOn ? false : !visible || loading || broken}
             onPrevious={handlePrevious}
-            onToggle={() => toggleYouTubePlayback()}
+            onToggle={canTurnOn ? turnOn : toggleYouTubePlayback}
             onNext={handleNext}
+            onTurnOff={s.youtubeEnabled ? turnOff : undefined}
             onSeek={t => {
               seekYouTubeTo(t)
               seekAtRef.current = Date.now()
@@ -672,8 +656,8 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
             onStyle={cycleSkin}
             styleLabel={SKIN_LABELS[skin]}
             volume={s.youtubeVolume ?? 50}
-            onVolume={v => s.setSoundVolume("youtube", v)}
-            idleHint={visible ? undefined : muted ? "Sound is muted" : "Nothing playing — press the music button to search"}
+            onVolume={changeVolume}
+            idleHint={visible ? undefined : muted ? "Sound is muted" : canTurnOn ? "Music is off — press play to turn it on" : "Nothing playing — press the music button to search"}
           />,
           dockSlot,
         )}
@@ -749,6 +733,18 @@ className={`${cover ? "relative space-y-2 px-4 pb-5" : "space-y-1.5 px-3 pb-3"} 
                 title="Expand"
               >
                 <Maximize2 className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-white"
+                onClick={turnOff}
+                onPointerDown={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}
+                aria-label="Turn off music"
+                title="Turn off music"
+              >
+                <X className="h-4 w-4" />
               </Button>
             </div>
           ) : (

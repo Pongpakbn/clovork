@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { AnimatePresence, motion } from "framer-motion"
-import { Maximize2, Mic2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react"
+import { Maximize2, Mic2, Minimize2, Palette, Pause, Play, Search, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X } from "lucide-react"
 import { splitClock } from "@/lib/utils"
 import { activeLyricIndex, parseLrc, type LyricLine } from "@/lib/lyrics"
 import type { PlayerSkin } from "@/lib/store/types"
@@ -223,6 +223,7 @@ export interface IslandProps extends ArtProps {
   onVolume: (percent: number) => void
   lyricsOnly: boolean
   onLyricsOnly: (on: boolean) => void
+  onTurnOff: () => void
 }
 
 const clock = (t: number) => splitClock(Math.max(0, Math.floor(t))).join(":")
@@ -252,7 +253,7 @@ const NOTCH_MASK: React.CSSProperties = {
  * play-pause / next, search, style); the expand button makes it large: cover on
  * top and only the line being sung below. The real YouTube player stays hidden.
  */
-export function SongIsland({ title, cover, playing, duration, position, clock: lyricClock, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, volume, onVolume, lyricsOnly, onLyricsOnly }: IslandProps) {
+export function SongIsland({ title, cover, playing, duration, position, clock: lyricClock, disabled, onPrevious, onToggle, onNext, onSeek, onSearch, onStyle, styleLabel, volume, onVolume, lyricsOnly, onLyricsOnly, onTurnOff }: IslandProps) {
   const { state, index } = useLyricWindow(title, duration, position, true, lyricClock)
   const [hover, setHover] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -368,6 +369,9 @@ export function SongIsland({ title, cover, playing, duration, position, clock: l
           <button type="button" className={smallBtn} onClick={onStyle} aria-label={`Style: ${styleLabel} (click to change)`} title={`Style: ${styleLabel}`}>
             <Palette className="size-4" />
           </button>
+          <button type="button" className={smallBtn} onClick={onTurnOff} aria-label="Turn off music" title="Turn off music">
+            <X className="size-4" />
+          </button>
         </div>
       </div>
     )
@@ -428,6 +432,9 @@ export function SongIsland({ title, cover, playing, duration, position, clock: l
                     title={large ? "Make smaller" : "Make larger"}
                   >
                     {large ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+                  </button>
+                  <button type="button" className={smallBtn} onClick={onTurnOff} aria-label="Turn off music" title="Turn off music">
+                    <X className="size-4" />
                   </button>
                 </div>
                 {large ? (

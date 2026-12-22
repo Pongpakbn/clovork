@@ -4,7 +4,7 @@
 // The YouTube sound plays inside a cross-origin iframe, and browsers route
 // hardware media keys (and the OS now-playing surface) to the frame that owns
 // a playing media element — the embed, not this page. The embed knows nothing
-// about the app's queue, so its own next/previous can't walk it.
+// about the app's radio mixes, so its own next/previous can't drive them.
 //
 // Looping a silent clip in the top frame gives this page a player of its own;
 // with one in both frames the browser prefers the top-most, so the handlers

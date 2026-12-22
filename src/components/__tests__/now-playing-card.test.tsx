@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react"
+import { render, screen, fireEvent, cleanup, waitFor, act } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 
@@ -18,20 +18,30 @@ vi.mock("@/lib/audio", async importOriginal => {
     restartYouTubeTrack: vi.fn(),
     playYouTubeUrl: vi.fn(() => true),
     startYouTubeRadio: vi.fn(() => true),
+    stopSound: vi.fn(),
+    playSavedYouTube: vi.fn(),
+    cueYouTubeUrl: vi.fn(),
+    setVolume: vi.fn(),
   }
 })
 
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), message: vi.fn() }),
 }))
 
 import { NowPlayingCard } from "@/components/timer/now-playing-card"
 import { KEYS } from "@/lib/store/storage"
+import { setDockSlot } from "@/lib/dock-slot-store"
+import { setYouTubeSearchOpen } from "@/lib/search-dialog-store"
 import {
   getYouTubePlayerInfo,
   playYouTubeUrl,
   restartYouTubeTrack,
   startYouTubeRadio,
+  stopSound,
+  playSavedYouTube,
+  cueYouTubeUrl,
+  setVolume,
   toggleYouTubePlayback,
   nextYouTubeTrack,
   previousYouTubeTrack,
@@ -49,8 +59,6 @@ const INFO = {
 }
 
 const MAIN_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-const Q1_URL = "https://youtu.be/QUEUEVIDEO1"
-const Q2_URL = "https://www.youtube.com/watch?v=QUEUEVIDEO2"
 
 function renderCard(muted = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -103,61 +111,7 @@ describe("NowPlayingCard", () => {
     expect(screen.getByLabelText("Next track")).toBeDefined()
   })
 
-  it("next on a single video with a queue plays the first queue entry", async () => {
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        playerSkin: "spotify",
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL, Q2_URL],
-      }),
-    )
-    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
-    renderCard()
-    fireEvent.click(await screen.findByLabelText("Next track"))
-    expect(playYouTubeUrl).toHaveBeenCalledWith(Q1_URL)
-    expect(startYouTubeRadio).not.toHaveBeenCalled()
-  })
-
-  it("next from the last queue entry hands off to the radio instead of replaying the main link", async () => {
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        playerSkin: "spotify",
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL],
-      }),
-    )
-    vi.mocked(getYouTubePlayerInfo).mockReturnValue({ ...INFO, loadedRefKey: "v:QUEUEVIDEO1" })
-    renderCard()
-    fireEvent.click(await screen.findByLabelText("Next track"))
-    expect(playYouTubeUrl).not.toHaveBeenCalled()
-    expect(startYouTubeRadio).toHaveBeenCalled()
-  })
-
-  it("next uses the live loaded key, not the stale polled snapshot", async () => {
-    // Two presses within one 500ms poll: the snapshot still reports the main
-    // video while the player has actually loaded Q1 — the second press must
-    // advance to Q2, not replay Q1.
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        playerSkin: "spotify",
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL, Q2_URL],
-      }),
-    )
-    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO) // stale snapshot
-    vi.mocked(youTubeLoadedRefKey).mockReturnValue("v:QUEUEVIDEO1") // live truth
-    renderCard()
-    fireEvent.click(await screen.findByLabelText("Next track"))
-    expect(playYouTubeUrl).toHaveBeenCalledWith(Q2_URL)
-  })
-
-  it("next with an empty queue starts the radio mix", async () => {
+  it("next on a single video starts the radio mix", async () => {
     vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
     renderCard()
     fireEvent.click(await screen.findByLabelText("Next track"))
@@ -183,38 +137,13 @@ describe("NowPlayingCard", () => {
     expect(startYouTubeRadio).not.toHaveBeenCalled()
   })
 
-  it("previous on the first link restarts it instead of wrapping to the last queue entry", async () => {
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        playerSkin: "spotify",
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL, Q2_URL],
-      }),
-    )
-    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
-    renderCard()
-    fireEvent.click(await screen.findByLabelText("Previous track"))
-    expect(playYouTubeUrl).not.toHaveBeenCalled()
-    expect(restartYouTubeTrack).toHaveBeenCalled()
-  })
-
-  it("previous from the first queue entry steps back back to the main link", async () => {
-    localStorage.setItem(
-      KEYS.settings,
-      JSON.stringify({
-        youtubeEnabled: true,
-        playerSkin: "spotify",
-        youtubeUrl: MAIN_URL,
-        youtubeQueue: [Q1_URL],
-      }),
-    )
-    vi.mocked(getYouTubePlayerInfo).mockReturnValue({ ...INFO, loadedRefKey: "v:QUEUEVIDEO1" })
-    vi.mocked(youTubeLoadedRefKey).mockReturnValue("v:QUEUEVIDEO1")
+  it("previous on a song picked from search returns to the saved link", async () => {
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO) // stale snapshot: still the saved link
+    vi.mocked(youTubeLoadedRefKey).mockReturnValue("v:SEARCHPICK1") // live truth
     renderCard()
     fireEvent.click(await screen.findByLabelText("Previous track"))
     expect(playYouTubeUrl).toHaveBeenCalledWith(MAIN_URL)
+    expect(restartYouTubeTrack).not.toHaveBeenCalled()
   })
 
   it("previous on a lone single video restarts the current track", async () => {
@@ -278,5 +207,106 @@ describe("NowPlayingCard", () => {
   })
 })
 
-// The queue panel (Show queue, add link, reorder) was removed with the Cover redesign; the queue
-// itself still drives Next, which the "next ..." tests above cover.
+describe("turning the music off", () => {
+  const save = (patch: Record<string, unknown>) =>
+    localStorage.setItem(KEYS.settings, JSON.stringify({ youtubeEnabled: true, youtubeUrl: MAIN_URL, ...patch }))
+  const saved = () => JSON.parse(localStorage.getItem(KEYS.settings)!)
+  let slot: HTMLElement
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
+    vi.mocked(stopSound).mockClear()
+    vi.mocked(playSavedYouTube).mockClear()
+    slot = document.createElement("div")
+    document.body.appendChild(slot)
+    setDockSlot(slot)
+  })
+  afterEach(() => {
+    cleanup()
+    setDockSlot(null)
+    slot.remove()
+  })
+
+  it.each([
+    ["bottom bar", { playerSkin: "dock" }],
+    ["top bar, lyrics only", { playerSkin: "island", playerLyricsOnly: true }],
+    ["floating card", { playerSkin: "spotify" }],
+    ["folded floating card", { playerSkin: "spotify", playerCollapsed: true }],
+  ])("%s: stops playback and saves it, keeping the link", async (_name, patch) => {
+    save(patch)
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Turn off music"))
+    expect(stopSound).toHaveBeenCalledWith("youtube")
+    expect(saved()).toMatchObject({ youtubeEnabled: false, youtubeUrl: MAIN_URL })
+  })
+
+  it("top bar: the expanded controls turn it off too", async () => {
+    save({ playerSkin: "island" })
+    renderCard()
+    fireEvent.click(await screen.findByLabelText("Expand song island"))
+    fireEvent.click(await screen.findByLabelText("Turn off music"))
+    expect(saved().youtubeEnabled).toBe(false)
+  })
+
+  it("bottom bar: Play turns the saved music back on", async () => {
+    save({ playerSkin: "dock", youtubeEnabled: false })
+    renderCard()
+    await screen.findByText("Music is off — press play to turn it on")
+    expect(screen.queryByLabelText("Turn off music")).toBeNull()
+    expect((screen.getByLabelText("Next track") as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByLabelText("Play"))
+    expect(playSavedYouTube).toHaveBeenCalledWith(0.5)
+    expect(saved().youtubeEnabled).toBe(true)
+  })
+
+  it("bottom bar: Play stays disabled with no saved link or while muted", async () => {
+    save({ playerSkin: "dock", youtubeEnabled: false, youtubeUrl: "" })
+    renderCard()
+    expect((await screen.findByLabelText("Play") as HTMLButtonElement).disabled).toBe(true)
+    cleanup()
+    save({ playerSkin: "dock", youtubeEnabled: false })
+    renderCard(true)
+    await screen.findByText("Sound is muted")
+    expect((screen.getByLabelText("Play") as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe("search and volume", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem(
+      KEYS.settings,
+      JSON.stringify({ youtubeEnabled: true, playerSkin: "spotify", youtubeUrl: MAIN_URL, masterVolume: 50 }),
+    )
+    vi.mocked(getYouTubePlayerInfo).mockReturnValue(INFO)
+    vi.mocked(playYouTubeUrl).mockClear()
+    vi.mocked(cueYouTubeUrl).mockClear()
+    vi.mocked(setVolume).mockClear()
+  })
+  afterEach(() => {
+    act(() => setYouTubeSearchOpen(false))
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it("a search pick made while muted is cued for unmute, not dropped", async () => {
+    const items = [{ id: "SEARCHPICK1", title: "Picked", channel: "Channel", thumb: "https://i.ytimg.com/x.jpg" }]
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items }), { status: 200 })))
+    renderCard(true)
+    act(() => setYouTubeSearchOpen(true))
+    fireEvent.change(await screen.findByLabelText("Search YouTube or paste a link"), { target: { value: "song" } })
+    fireEvent.click(screen.getByText("Search"))
+    fireEvent.click(await screen.findByTitle("Play: Picked"))
+    expect(cueYouTubeUrl).toHaveBeenCalledWith("https://www.youtube.com/watch?v=SEARCHPICK1")
+    expect(playYouTubeUrl).not.toHaveBeenCalled()
+  })
+
+  it("the volume slider reaches the player at once, scaled by the master volume", async () => {
+    renderCard()
+    await screen.findAllByText("Test Track")
+    const slider = screen.getAllByRole("slider").find(el => el.getAttribute("aria-valuemax") === "100")!
+    fireEvent.keyDown(slider, { key: "ArrowRight" })
+    expect(setVolume).toHaveBeenCalledWith("youtube", 0.275) // 55% of a 50% master
+  })
+})

@@ -1,19 +1,27 @@
 "use client"
 
 import { splitClock } from "@/lib/utils"
+import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
+import type { TimerMode } from "@/lib/timer-persistence"
+import { TimerModeLabel } from "./timer-mode-label"
 
 interface TimerDisplayProps {
   timeRemaining: number
+  mode: TimerMode
+  timerTheme?: TimerThemeType
 }
 
 export function TimerDisplay({
   timeRemaining,
+  mode,
+  timerTheme = "default",
 }: TimerDisplayProps) {
   const [displayMinutes, displaySeconds] = splitClock(timeRemaining)
   const minutesRemaining = Math.floor(timeRemaining / 60)
 
   return (
-    <>
+    <div className="flex flex-col items-center gap-6">
+      <TimerModeLabel mode={mode} className={getTimerTheme(timerTheme).label} />
       <span
         className="text-[4rem] sm:text-[8rem] md:text-[12rem] leading-none font-bold font-mono tabular-nums text-foreground"
         aria-hidden="true"
@@ -27,6 +35,6 @@ export function TimerDisplay({
           ? `${minutesRemaining} minute${minutesRemaining === 1 ? "" : "s"} remaining`
           : "Less than a minute remaining"}
       </span>
-    </>
+    </div>
   )
 }

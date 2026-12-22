@@ -1,15 +1,15 @@
 "use client"
 
 import { useMemo } from "react"
-import { cn, splitClock } from "@/lib/utils"
+import { splitClock } from "@/lib/utils"
 import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
 import { FlipDigit } from "./flip-digit"
+import { TimerModeLabel } from "./timer-mode-label"
 
 interface FlipTimerProps {
   timeRemaining: number
   mode: "work" | "short_break" | "long_break"
   isRunning?: boolean
-  showLabel?: boolean
   timerTheme?: TimerThemeType
 }
 
@@ -17,16 +17,9 @@ export function FlipTimer({
   timeRemaining,
   mode,
   isRunning = false,
-  showLabel = true,
   timerTheme = "default",
 }: FlipTimerProps) {
   const [displayMinutes, displaySeconds] = splitClock(timeRemaining)
-
-  const modeLabels: Record<string, string> = {
-    work: "Focus Time",
-    short_break: "Short Break",
-    long_break: "Long Break",
-  }
 
   // Every minute digit — sessions can run past 99 minutes, and slicing two
   // digits showed 120:00 as "12:00".
@@ -40,16 +33,7 @@ export function FlipTimer({
 
   return (
     <div className="flex flex-col items-center gap-6">
-      {showLabel && (
-        <span
-          className={cn(
-            "text-xs font-semibold uppercase tracking-[0.25em] text-center",
-            theme.label
-          )}
-        >
-          {modeLabels[mode]}
-        </span>
-      )}
+      <TimerModeLabel mode={mode} className={theme.label} />
 
       <div className="flex items-center justify-center gap-2 md:gap-3">
         {minDigits.map((d, i) => (

@@ -4,105 +4,29 @@ import { useEffect, useState } from "react"
 import Image from "next/image"
 import { useReducedMotion } from "framer-motion"
 import { isVideoUrl, isGifUrl, resolveMediaUrl } from "@/lib/media-url"
-import { UPLOADED_MEDIA_REF, getUploadedMediaUrl, subscribeUploadedMedia } from "@/lib/media-blob-store"
+import { BUILT_IN_BACKGROUNDS, SHUFFLE_ID } from "@/lib/backgrounds"
+import { useShuffledBackground } from "@/lib/background-shuffle"
+import { getUploadUrl, isUploadRef, subscribeUploads } from "@/lib/media-blob-store"
 
-// settings.customBackgroundUrl holds a sentinel when the upload lives in
-// IndexedDB — swap it for the Blob's object URL (kept in sync with re-uploads).
-function useUploadedMediaUrl(rawUrl: string | null | undefined): string | null {
-  const isRef = rawUrl === UPLOADED_MEDIA_REF
-  const [url, setUrl] = useState<string | null>(null)
+// Matches the layers' duration-700, plus a little slack.
+const FADE_OUT_MS = 1000
+
+// The object URL behind an upload ref (null once the file is gone). `loading` while a newly chosen
+// ref is being looked up. Any other id passes straight through as not loading.
+function useUploadUrl(id: string | null | undefined): { url: string | null; loading: boolean } {
+  const ref = id && isUploadRef(id) ? id : null
+  const [found, setFound] = useState<{ ref: string; url: string | null } | null>(null)
   useEffect(() => {
-    if (!isRef) return
+    if (!ref) return
     let alive = true
-    const load = () => { getUploadedMediaUrl().then((u) => { if (alive) setUrl(u) }) }
+    const load = () => { getUploadUrl(ref).then((url) => { if (alive) setFound({ ref, url }) }) }
     load()
-    const unsubscribe = subscribeUploadedMedia(load)
+    const unsubscribe = subscribeUploads(load)
     return () => { alive = false; unsubscribe() }
-  }, [isRef])
-  return isRef ? url : null
+  }, [ref])
+  if (!ref) return { url: null, loading: false }
+  return found?.ref === ref ? { url: found.url, loading: false } : { url: null, loading: true }
 }
-
-export interface BackgroundOption {
-  id: string
-  name: string
-  thumbnail: string
-  url: string
-}
-
-export const BUILT_IN_BACKGROUNDS: BackgroundOption[] = [
-  {
-    id: "none",
-    name: "None",
-    thumbnail: "",
-    url: "",
-  },
-  { 
-    id: "cozy-room",
-    name: "Cozy Room",
-    thumbnail: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1920&q=80",
-  },
-  {
-    id: "rain-window",
-    name: "Rainy Window",
-    thumbnail: "https://images.unsplash.com/photo-1501691223387-dd0500403074?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1501691223387-dd0500403074?w=1920&q=80",
-  },
-  {
-    id: "night-lamp",
-    name: "Night Lamp",
-    thumbnail: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1920&q=80",
-  },
-  {
-    id: "mountain-fog",
-    name: "Mountain Fog",
-    thumbnail: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1920&q=80",
-  },
-  {
-    id: "ocean-sunset",
-    name: "Ocean Sunset",
-    thumbnail: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920&q=80",
-  },
-  {
-    id: "forest-path",
-    name: "Forest Path",
-    thumbnail: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1920&q=80",
-  },
-  {
-    id: "cafe",
-    name: "Coffee Shop",
-    thumbnail: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=1920&q=80",
-  },
-  {
-    id: "starry-sky",
-    name: "Starry Sky",
-    thumbnail: "https://images.unsplash.com/photo-1736231166624-7dffe85dd8ab?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1736231166624-7dffe85dd8ab?w=1920&q=80",
-  },
-  {
-    id: "autumn-study",
-    name: "Autumn Study",
-    thumbnail: "https://images.unsplash.com/photo-1759691398226-38861ae9999d?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1759691398226-38861ae9999d?w=1920&q=80",
-  },
-  {
-    id: "book-coffee",
-    name: "Book & Coffee",
-    thumbnail: "https://images.unsplash.com/photo-1519682577862-22b62b24e493?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1519682577862-22b62b24e493?w=1920&q=80",
-  },
-  {
-    id: "library",
-    name: "Library",
-    thumbnail: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=400&q=60",
-    url: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=1920&q=80",
-  },
-]
 
 interface AnimatedBackgroundProps {
   backgroundId: string | null | undefined
@@ -112,15 +36,11 @@ interface AnimatedBackgroundProps {
 }
 
 export function AnimatedBackground({ backgroundId, customUrl, isRunning, className }: AnimatedBackgroundProps) {
-  const isNone = !backgroundId || backgroundId === "none"
-  const isCustom = backgroundId === "custom"
-  const rawUrl = isCustom ? customUrl : BUILT_IN_BACKGROUNDS.find(b => b.id === backgroundId)?.url
-  const uploadedUrl = useUploadedMediaUrl(isCustom ? customUrl : null)
-  const mediaUrl = rawUrl === UPLOADED_MEDIA_REF
-    ? uploadedUrl ?? undefined
-    : rawUrl ? resolveMediaUrl(rawUrl) : undefined
+  const shuffled = useShuffledBackground()
+  const id = backgroundId === SHUFFLE_ID ? shuffled : backgroundId
+  const upload = useUploadUrl(id)
+  const linkUrl = id === "custom" ? customUrl : BUILT_IN_BACKGROUNDS.find(b => b.id === id)?.url
 
-  const loadedUrl = mediaUrl ?? null
   const [prevLoadedUrl, setPrevLoadedUrl] = useState<string | null>(null)
   const [prevUrl, setPrevUrl] = useState<string | null>(null)
   // Crossfade: CSS transitions don't run on mount, so a layer rendered
@@ -130,6 +50,9 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   const [enteredUrl, setEnteredUrl] = useState<string | null>(null)
   const reduceMotion = useReducedMotion() ?? false
 
+  const mediaUrl = upload.url ?? (linkUrl ? resolveMediaUrl(linkUrl) : null)
+  // Keep the current background up while the next upload is looked up.
+  const loadedUrl = upload.loading ? prevLoadedUrl : mediaUrl
   if (loadedUrl !== prevLoadedUrl) {
     setPrevUrl(prevLoadedUrl)
     setPrevLoadedUrl(loadedUrl)
@@ -148,7 +71,14 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
     }
   }, [loadedUrl, enteredUrl])
 
-  if (isNone || !mediaUrl) return null
+  // A faded-out video would otherwise keep decoding behind the new background.
+  useEffect(() => {
+    if (!prevUrl) return
+    const timer = setTimeout(() => setPrevUrl(null), FADE_OUT_MS)
+    return () => clearTimeout(timer)
+  }, [prevUrl])
+
+  if (!loadedUrl) return null
 
   const targetOpacity = isRunning ? 0.35 : 0.75
 
@@ -198,7 +128,7 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   return (
     <div className={`absolute inset-0 ${className ?? ""}`}>
       {prevUrl && prevUrl !== loadedUrl && renderLayer(prevUrl, 0)}
-      {loadedUrl && renderLayer(loadedUrl, enteredUrl === loadedUrl ? targetOpacity : 0)}
+      {renderLayer(loadedUrl, enteredUrl === loadedUrl ? targetOpacity : 0)}
       <div className="absolute inset-0 bg-black/30" />
     </div>
   )

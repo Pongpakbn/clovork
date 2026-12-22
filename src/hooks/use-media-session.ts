@@ -34,8 +34,8 @@ function setHandler(action: MediaSessionAction, handler: MediaSessionActionHandl
  * headset buttons and the OS now-playing surface drive play/pause, next,
  * previous and seek, and show the track's title and cover.
  *
- * Next/previous go through the card's own handlers so they walk the queue
- * and radio exactly like its buttons. See silent-anchor.ts for why a silent
+ * Next/previous go through the card's own handlers so they behave exactly
+ * like its buttons. See silent-anchor.ts for why a silent
  * clip plays alongside.
  */
 export function useYouTubeMediaSession({ active, info, onNext, onPrevious }: Options): void {

@@ -91,6 +91,18 @@ describe("custom background diversion", () => {
     localStorage.clear()
   })
 
+  it("a file uploaded before several were supported stays the background", () => {
+    localStorage.setItem(KEYS.settings, JSON.stringify({ backgroundId: "custom", customBackgroundUrl: "idb:uploaded-background" }))
+    expect(getSettings()).toMatchObject({ backgroundId: "idb:uploaded-background", customBackgroundUrl: "" })
+    updateSettings({ workDuration: 40 })
+    expect(getSettings()).toMatchObject({ workDuration: 40, backgroundId: "idb:uploaded-background", customBackgroundUrl: "" })
+  })
+
+  it("an old upload that wasn't in use doesn't replace the chosen background", () => {
+    localStorage.setItem(KEYS.settings, JSON.stringify({ backgroundId: "library", customBackgroundUrl: "idb:uploaded-background" }))
+    expect(getSettings()).toMatchObject({ backgroundId: "library", customBackgroundUrl: "" })
+  })
+
   it("stores data URLs in the dedicated key, keeping the settings blob small", () => {
     const dataUrl = "data:image/png;base64,AAAA"
     updateSettings({ backgroundId: "custom", customBackgroundUrl: dataUrl })

@@ -96,7 +96,7 @@ describe("useTimer tab-hide persistence", () => {
   })
 })
 
-describe("useTimer cross-tab stop (reset / skip / mode switch)", () => {
+describe("useTimer cross-tab stop (reset / skip)", () => {
   beforeEach(() => {
     localStorage.clear()
   })
@@ -147,13 +147,13 @@ describe("useTimer cross-tab stop (reset / skip / mode switch)", () => {
     expect(other.result.current.timeRemaining).toBe(5 * 60)
   })
 
-  it("a mode switch starts the new mode at full length, not a carried-over remainder", () => {
+  it("skipping starts the next mode at full length, not a carried-over remainder", () => {
     localStorage.setItem(KEYS.timerState, JSON.stringify({
       mode: "short_break", isRunning: false, startTime: 0, baseTimeRemaining: 120,
     }))
     const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
     expect(result.current.timeRemaining).toBe(120)
-    act(() => { result.current.setMode("work") })
+    act(() => { result.current.skip() })
     expect(result.current.mode).toBe("work")
     expect(result.current.timeRemaining).toBe(25 * 60)
   })
@@ -188,6 +188,65 @@ describe("useTimer restored run", () => {
     expect(result.current.mode).toBe("short_break")
     expect(result.current.completedSessions).toBe(1)
     expect(localStorage.getItem(KEYS.completedSessions)).toBe("1")
+  })
+})
+
+describe("useTimer in two tabs", () => {
+  // Two hooks on one localStorage stand in for two tabs sharing a run.
+  const openTab = () => renderHook(() => useTimer(), { wrapper: makeWrapper() }).result
+  const saveRun = (startTime: number) =>
+    localStorage.setItem(KEYS.timerState, JSON.stringify({ mode: "work", isRunning: true, startTime, baseTimeRemaining: 25 * 60 }))
+  const startedSecondsBeforeEnd = (seconds: number) => Date.now() - (25 * 60 - seconds) * 1000
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-09-06T23:59:58"))
+    localStorage.setItem(KEYS.lastActiveDay, "2026-09-06")
+    localStorage.setItem(KEYS.completedSessions, "5")
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("a run finishing past midnight starts the new day at 1 in both", () => {
+    saveRun(startedSecondsBeforeEnd(4))
+    const a = openTab()
+    const b = openTab()
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(localStorage.getItem(KEYS.completedSessions)).toBe("1")
+    expect(a.current.completedSessions).toBe(1)
+    expect(b.current.completedSessions).toBe(1)
+  })
+
+  it("the same run auto-started a moment apart in each tab counts once", () => {
+    vi.setSystemTime(new Date("2026-09-06T12:00:00"))
+    saveRun(startedSecondsBeforeEnd(4))
+    openTab()
+    saveRun(startedSecondsBeforeEnd(4) + 400)
+    openTab()
+    act(() => { vi.advanceTimersByTime(6000) })
+    expect(localStorage.getItem(KEYS.completedSessions)).toBe("6")
+  })
+
+  it("a tab with an old count adds to the shared one instead of overwriting it", () => {
+    vi.setSystemTime(new Date("2026-09-06T12:00:00"))
+    saveRun(startedSecondsBeforeEnd(4))
+    const tab = openTab()
+    localStorage.setItem(KEYS.completedSessions, "7") // another tab finished more in the meantime
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(localStorage.getItem(KEYS.completedSessions)).toBe("8")
+    expect(tab.current.completedSessions).toBe(8)
+  })
+
+  it("skipping after another tab rolled the day over ignores yesterday's count", () => {
+    localStorage.setItem(KEYS.completedSessions, "3")
+    const tab = openTab()
+    vi.setSystemTime(new Date("2026-09-07T00:01:00"))
+    localStorage.setItem(KEYS.lastActiveDay, "2026-09-07")
+    localStorage.setItem(KEYS.completedSessions, "0")
+    act(() => { tab.current.skip() })
+    expect(tab.current.mode).toBe("short_break") // 3 + 1 would have been a long break
   })
 })
 

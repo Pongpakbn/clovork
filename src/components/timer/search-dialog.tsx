@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Link2, Plus, Search } from "lucide-react"
+import { Link2, Search } from "lucide-react"
 import { parseYouTubeUrl } from "@/lib/youtube"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -24,18 +24,16 @@ const MESSAGES: Record<string, string> = {
 }
 
 // YouTube-style search: type, press Enter, pick a result. A row plays right away and closes
-// the dialog; the + button queues it and keeps the dialog open for adding several.
+// the dialog.
 export function SearchDialog({
   open,
   onOpenChange,
   onPlay,
-  onAdd,
   muted,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPlay: (videoId: string) => void
-  onAdd: (videoId: string) => void
   muted: boolean
 }) {
   const [query, setQuery] = useState("")
@@ -87,7 +85,7 @@ export function SearchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85dvh] max-w-2xl flex-col gap-3 p-4 sm:rounded-2xl">
         <DialogTitle className="sr-only">Search YouTube</DialogTitle>
-        <DialogDescription className="sr-only">Search for a song or video, then play it or add it to the queue.</DialogDescription>
+        <DialogDescription className="sr-only">Search for a song or video, then play it.</DialogDescription>
         <form
           className="flex gap-2 pr-6"
           onSubmit={e => {
@@ -120,7 +118,7 @@ export function SearchDialog({
           {status === "done" && (
             <ul className="space-y-1" aria-label="Search results">
               {results.map(r => (
-                <li key={r.id} className="flex items-center gap-2">
+                <li key={r.id}>
                   <button
                     type="button"
                     onClick={() => {
@@ -128,7 +126,7 @@ export function SearchDialog({
                       onOpenChange(false)
                     }}
                     title={`Play: ${r.title}`}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none"
+                    className="flex w-full min-w-0 items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={r.thumb} alt="" className="aspect-video w-36 shrink-0 rounded-lg bg-muted object-cover" draggable={false} />
@@ -137,17 +135,6 @@ export function SearchDialog({
                       <span className="mt-0.5 block truncate text-xs text-muted-foreground">{r.channel}</span>
                     </span>
                   </button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="h-9 w-9 shrink-0 rounded-full"
-                    aria-label={`Add to queue: ${r.title}`}
-                    title="Add to queue"
-                    onClick={() => onAdd(r.id)}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
                 </li>
               ))}
             </ul>

@@ -6,7 +6,6 @@ import {
   startYouTubeRadio,
   youTubeLoadedRefKey,
   getYouTubePlayerInfo,
-  setYouTubeQueue,
   setYouTubeUrl,
 } from "@/lib/audio"
 
@@ -29,10 +28,9 @@ describe("YouTube controls without a ready player", () => {
     expect(playYouTubeUrl("not a url")).toBe(false)
   })
 
-  it("accepts mirrored link/queue state without side effects", () => {
+  it("accepts a mirrored link without side effects", () => {
     expect(() => {
       setYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-      setYouTubeQueue(["https://www.youtube.com/watch?v=dQw4w9WgXcQ"])
     }).not.toThrow()
   })
 })

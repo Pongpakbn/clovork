@@ -12,12 +12,12 @@ import { TimerDisplay } from "@/components/timer/timer-display"
 import { FlipTimer } from "@/components/timer/flip-timer"
 import { TimerControls } from "@/components/timer/timer-controls"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { TimerModeSelector } from "@/components/timer/timer-mode-selector"
 import { ControlDock } from "@/components/timer/control-dock"
 import { NowPlayingCard } from "@/components/timer/now-playing-card"
 import { YT_PLAYER_HOST_ID } from "@/lib/audio"
 import { TimerProgress } from "@/components/timer/timer-progress"
 import { useAmbientSounds } from "@/hooks/use-ambient-sounds"
+import { useBackgroundShuffle } from "@/hooks/use-background-shuffle"
 import { useSessionState } from "@/hooks/use-session-state"
 import { useTabTitle } from "@/hooks/use-tab-title"
 import { useInstallPrompt } from "@/hooks/use-install-prompt"
@@ -75,9 +75,9 @@ export function TimerDashboard() {
   }, [prefs.timerX, prefs.timerY, timerScale, tx, ty, commitTimerPos])
 
   const {
-    timeRemaining, mode, setMode,
+    timeRemaining, mode,
     isRunning,
-    start, pause, reset, skip, stop,
+    start, pause, reset, skip,
   } = useTimer({
     // Opening the exercise hands the next start to it (its onComplete calls
     // start()), so auto-start doesn't begin the session underneath it.
@@ -108,15 +108,6 @@ export function TimerDashboard() {
   // re-render the whole dock (settings sections included) every second.
   const handleOpenFocusMode = useCallback(() => setFocusMode(true), [])
 
-  // The new mode's duration always comes fresh from settings — never a
-  // click-time snapshot, which would go stale when a preset changes it.
-  // Clicking the already-active pill is a no-op, not a hidden pause.
-  const handleModeChange = useCallback((newMode: "work" | "short_break" | "long_break") => {
-    if (newMode === mode) return
-    if (isRunning) stop()
-    setMode(newMode)
-  }, [mode, isRunning, stop, setMode])
-
   useKeyboardShortcuts({
     onStart: isRunning ? pause : handleStart,
     onReset: reset,
@@ -126,6 +117,7 @@ export function TimerDashboard() {
   })
 
   useAmbientSounds(muted)
+  useBackgroundShuffle(mode, settings)
 
   // Not a render-time read: Notification.permission is external mutable state,
   // so reading it inline would never update. Refresh on window focus — the
@@ -166,16 +158,8 @@ export function TimerDashboard() {
           style={{ x: tx, y: ty, opacity: timerOpacity / 100 }}
           className="flex flex-col items-center gap-6 sm:gap-10 md:gap-14 transition-opacity duration-300"
         >
-          <TimerModeSelector
-            mode={mode}
-            workDuration={settings?.workDuration ?? 25}
-            shortBreakDuration={settings?.shortBreakDuration ?? 5}
-            longBreakDuration={settings?.longBreakDuration ?? 15}
-            onModeChange={handleModeChange}
-          />
-
-          {/* Drag surface: the digits only, so the mode pills and buttons stay
-              plain controls. The whole cluster moves with it. */}
+          {/* Drag surface: the digits only, so the buttons stay plain
+              controls. The whole cluster moves with it. */}
           <div
             onPointerDown={e => dragControls.start(e)}
             onDoubleClick={() => { tx.set(0); ty.set(0); prefs.setTimerPos(0, 0) }}
@@ -186,13 +170,12 @@ export function TimerDashboard() {
             style={{ zoom: timerScale / 100 }}
           >
             {displayStyle === "circle" ? (
-              <TimerDisplay timeRemaining={timeRemaining} />
+              <TimerDisplay timeRemaining={timeRemaining} mode={mode} timerTheme={timerTheme} />
             ) : (
               <FlipTimer
                 timeRemaining={timeRemaining}
                 mode={mode}
                 isRunning={isRunning}
-                showLabel={true}
                 timerTheme={timerTheme}
               />
             )}

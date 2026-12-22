@@ -44,7 +44,7 @@ let events: Events
 
 // Fresh module state per test (audio.ts keeps its player in module scope),
 // with a fake IFrame API and a "cross-origin" iframe so onLoad proceeds.
-async function boot(opts: { url?: string; queue?: string[] } = {}) {
+async function boot(opts: { url?: string } = {}) {
   vi.resetModules()
   document.body.innerHTML = ""
   player = new FakePlayer()
@@ -57,7 +57,6 @@ async function boot(opts: { url?: string; queue?: string[] } = {}) {
   }
   const audio: Audio = await import("@/lib/audio")
   audio.setYouTubeUrl(opts.url ?? A)
-  audio.setYouTubeQueue(opts.queue ?? [])
   return audio
 }
 
@@ -181,24 +180,9 @@ describe("card navigation", () => {
 })
 
 describe("auto-advance when a track ends", () => {
-  it("walks the queue for a lone video after the grace period", async () => {
-    vi.useFakeTimers()
-    const audio = await boot({ url: A, queue: [B] })
-    audio.playSound("youtube", 0.5)
-    await vi.advanceTimersByTimeAsync(0)
-    document.querySelector("iframe")!.dispatchEvent(new Event("load"))
-    events.onReady!({ target: player })
-
-    player.state = 0
-    events.onStateChange!({ data: 0, target: player })
-    expect(player.loadVideoById).not.toHaveBeenCalled() // waits out the grace period
-    vi.advanceTimersByTime(2000)
-    expect(player.loadVideoById).toHaveBeenCalledWith("bbbbbbbbbbb")
-  })
-
   it("does nothing if the player left ENDED during the grace period", async () => {
     vi.useFakeTimers()
-    const audio = await boot({ url: A, queue: [B] })
+    const audio = await boot({ url: A })
     audio.playSound("youtube", 0.5)
     await vi.advanceTimersByTimeAsync(0)
     document.querySelector("iframe")!.dispatchEvent(new Event("load"))
@@ -208,7 +192,7 @@ describe("auto-advance when a track ends", () => {
     events.onStateChange!({ data: 0, target: player })
     player.state = 1 // YouTube moved on by itself
     vi.advanceTimersByTime(2000)
-    expect(player.loadVideoById).not.toHaveBeenCalled()
+    expect(player.loadPlaylist).not.toHaveBeenCalled()
     expect(player.nextVideo).not.toHaveBeenCalled()
   })
 
@@ -226,7 +210,7 @@ describe("auto-advance when a track ends", () => {
     expect(player.nextVideo).toHaveBeenCalledTimes(1)
   })
 
-  it("hands a lone video with no queue to the radio mix, starting past the seed", async () => {
+  it("hands a lone video to the radio mix after the grace period, starting past the seed", async () => {
     vi.useFakeTimers()
     const audio = await boot({ url: A })
     audio.playSound("youtube", 0.5)
@@ -236,6 +220,7 @@ describe("auto-advance when a track ends", () => {
 
     player.state = 0
     events.onStateChange!({ data: 0, target: player })
+    expect(player.loadPlaylist).not.toHaveBeenCalled() // waits out the grace period
     vi.advanceTimersByTime(2000)
     expect(player.loadPlaylist).toHaveBeenCalledWith(
       expect.objectContaining({ list: "RDaaaaaaaaaaa", listType: "playlist", index: 1 }),
@@ -244,7 +229,7 @@ describe("auto-advance when a track ends", () => {
 
   it("stopping the sound cancels a pending advance", async () => {
     vi.useFakeTimers()
-    const audio = await boot({ url: A, queue: [B] })
+    const audio = await boot({ url: A })
     audio.playSound("youtube", 0.5)
     await vi.advanceTimersByTimeAsync(0)
     document.querySelector("iframe")!.dispatchEvent(new Event("load"))
@@ -254,34 +239,20 @@ describe("auto-advance when a track ends", () => {
     events.onStateChange!({ data: 0, target: player })
     audio.stopSound("youtube")
     vi.advanceTimersByTime(5000)
-    expect(player.loadVideoById).not.toHaveBeenCalled()
+    expect(player.loadPlaylist).not.toHaveBeenCalled()
   })
 })
 
 describe("errors", () => {
-  it("a dead queue entry advances to the next link instead of snapping back", async () => {
-    const C = "https://www.youtube.com/watch?v=ddddddddddd"
-    const audio = await boot({ url: A, queue: [B, C] })
+  it("a dead search pick continues in its own radio, never back to the saved song", async () => {
+    const audio = await boot({ url: A })
     await startReady(audio)
     audio.playYouTubeUrl(B)
     player.loadVideoById.mockClear()
     events.onError!({ data: 150 })
     expect(toastError).toHaveBeenCalled()
-    expect(player.loadVideoById).toHaveBeenCalledWith("ddddddddddd")
-  })
-
-  it("a dead last queue entry or search pick continues in its own radio, never back to the saved song", async () => {
-    for (const queue of [[B], []]) {
-      const audio = await boot({ url: A, queue })
-      await startReady(audio)
-      audio.playYouTubeUrl(B) // B is the queue's last entry, or an off-list pick from search
-      player.loadVideoById.mockClear()
-      player.loadPlaylist.mockClear()
-      events.onError!({ data: 150 })
-      expect(toastError).toHaveBeenCalled()
-      expect(player.loadVideoById).not.toHaveBeenCalled()
-      expect(player.loadPlaylist).toHaveBeenCalledWith({ list: "RDbbbbbbbbbbb", listType: "playlist", index: 1 })
-    }
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+    expect(player.loadPlaylist).toHaveBeenCalledWith({ list: "RDbbbbbbbbbbb", listType: "playlist", index: 1 })
   })
 
   it("skips a dead track inside a saved playlist, then gives up after a streak", async () => {
@@ -312,7 +283,7 @@ describe("errors", () => {
 
   it("tells the user when a clip has no radio mix, and stays on it", async () => {
     vi.useFakeTimers()
-    const audio = await boot({ url: A, queue: [B] })
+    const audio = await boot({ url: A })
     audio.playSound("youtube", 0.5)
     await vi.advanceTimersByTimeAsync(0)
     document.querySelector("iframe")!.dispatchEvent(new Event("load"))
@@ -380,8 +351,8 @@ describe("stuck embed recovery", () => {
 })
 
 describe("suspend (mute)", () => {
-  it("keeps the queue entry and card pause across mute → unmute", async () => {
-    const audio = await boot({ queue: [B] })
+  it("keeps the search pick and card pause across mute → unmute", async () => {
+    const audio = await boot()
     await startReady(audio)
     audio.playYouTubeUrl(B)
     player.loadVideoById.mockClear()
@@ -399,32 +370,120 @@ describe("suspend (mute)", () => {
   })
 })
 
+describe("picks made while muted", () => {
+  it("a song picked while muted loads on unmute and survives later settings passes", async () => {
+    const audio = await boot({ url: A })
+    await startReady(audio)
+    audio.suspendYouTube()
+    audio.cueYouTubeUrl(B)
+    expect(player.loadVideoById).not.toHaveBeenCalled() // still muted
+    audio.playSound("youtube", 0.5)
+    expect(player.loadVideoById).toHaveBeenCalledWith("bbbbbbbbbbb")
+    audio.playSound("youtube", 0.8)
+    expect(player.loadVideoById).toHaveBeenCalledTimes(1)
+  })
+
+  it("a link saved while muted replaces an earlier search pick on unmute", async () => {
+    const C = "https://www.youtube.com/watch?v=ccccccccccc"
+    const audio = await boot({ url: A })
+    await startReady(audio)
+    audio.playYouTubeUrl(B)
+    audio.suspendYouTube()
+    audio.setYouTubeUrl(C)
+    audio.cueYouTubeUrl(C)
+    audio.playSound("youtube", 0.5)
+    expect(player.loadVideoById).toHaveBeenLastCalledWith("ccccccccccc")
+  })
+
+  it("picking the ended song again while muted starts it over on unmute", async () => {
+    const audio = await boot({ url: A })
+    await startReady(audio)
+    audio.suspendYouTube()
+    player.state = 0
+    audio.cueYouTubeUrl(A)
+    audio.playSound("youtube", 0.5)
+    expect(player.loadVideoById).toHaveBeenCalledWith("aaaaaaaaaaa")
+  })
+
+  it("builds the player on the pick when nothing was loaded yet", async () => {
+    const audio = await boot({ url: A })
+    audio.cueYouTubeUrl(B)
+    audio.playSound("youtube", 0.5)
+    await vi.waitFor(() => expect(document.querySelector("iframe")).not.toBeNull())
+    expect(document.querySelector("iframe")!.src).toContain("/embed/bbbbbbbbbbb")
+  })
+})
+
+describe("picking the song a radio mix was seeded from", () => {
+  it("plays that song instead of carrying on with the mix", async () => {
+    const audio = await boot({ url: A })
+    await startReady(audio)
+    audio.startYouTubeRadio() // seeded from A
+    player.videoId = "radiotrack1"
+    audio.playYouTubeUrl(A)
+    expect(player.loadVideoById).toHaveBeenCalledWith("aaaaaaaaaaa")
+  })
+})
+
+describe("a clip with no radio mix", () => {
+  it("is not reloaded by a later settings pass", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const audio = await boot({ url: A })
+      await startReady(audio)
+      audio.startYouTubeRadio()
+      await vi.advanceTimersByTimeAsync(16_000) // no playlist ever arrives: A is remembered as having no mix
+      audio.playYouTubeUrl(B)
+      audio.startYouTubeRadio()
+      for (let i = 0; i < 4; i++) events.onError!({ data: 150 }) // B's mix is given up on…
+      player.videoId = "aaaaaaaaaaa" // …while the player sits on A
+      expect(audio.startYouTubeRadio()).toBe(false)
+      player.loadVideoById.mockClear()
+      audio.playSound("youtube", 0.8)
+      expect(player.loadVideoById).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe("volume", () => {
+  it("a live volume change carries over to the next track", async () => {
+    const audio = await boot({ url: A })
+    await startReady(audio)
+    audio.setVolume("youtube", 0.2)
+    expect(player.setVolume).toHaveBeenLastCalledWith(20)
+    audio.playYouTubeUrl(B)
+    expect(player.setVolume).toHaveBeenLastCalledWith(20)
+  })
+})
+
 describe("playlist edges", () => {
-  async function playlistThenSingle() {
-    const audio = await boot({ url: PLAYLIST, queue: [B] })
+  async function readyPlaylist() {
+    const audio = await boot({ url: PLAYLIST })
     await startReady(audio)
     player.playlist = ["x", "y", "z"]
     return audio
   }
 
-  it("Next on the last entry moves to the queue", async () => {
-    const audio = await playlistThenSingle()
+  it("Next on the last entry starts the playlist over", async () => {
+    const audio = await readyPlaylist()
     player.playlistIndex = 2
     audio.nextYouTubeTrack()
     expect(player.nextVideo).not.toHaveBeenCalled()
-    expect(player.loadVideoById).toHaveBeenCalledWith("bbbbbbbbbbb")
+    expect(player.loadPlaylist).toHaveBeenCalledWith({ list: "PLtestplaylist", listType: "playlist" })
   })
 
   it("Next mid-playlist still walks the playlist", async () => {
-    const audio = await playlistThenSingle()
+    const audio = await readyPlaylist()
     player.playlistIndex = 1
     audio.nextYouTubeTrack()
     expect(player.nextVideo).toHaveBeenCalled()
   })
 
-  it("a finished last entry continues into the queue", async () => {
+  it("a finished last entry starts the playlist over", async () => {
     vi.useFakeTimers()
-    const audio = await boot({ url: PLAYLIST, queue: [B] })
+    const audio = await boot({ url: PLAYLIST })
     audio.playSound("youtube", 0.5)
     await vi.advanceTimersByTimeAsync(0)
     document.querySelector("iframe")!.dispatchEvent(new Event("load"))
@@ -434,11 +493,11 @@ describe("playlist edges", () => {
     player.state = 0
     events.onStateChange!({ data: 0, target: player })
     await vi.advanceTimersByTimeAsync(2000)
-    expect(player.loadVideoById).toHaveBeenCalledWith("bbbbbbbbbbb")
+    expect(player.loadPlaylist).toHaveBeenCalledWith({ list: "PLtestplaylist", listType: "playlist" })
   })
 
-  it("Previous on the first entry of the first link doesn't wrap to the queue's end", async () => {
-    const audio = await playlistThenSingle()
+  it("Previous on the first entry stays inside the playlist", async () => {
+    const audio = await readyPlaylist()
     player.playlistIndex = 0
     audio.previousYouTubeTrack()
     expect(player.loadVideoById).not.toHaveBeenCalled()

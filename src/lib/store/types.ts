@@ -7,6 +7,7 @@ import { ALARM_SOUNDS, type AlarmType } from "@/lib/audio/alarm"
 import { MASCOT_OPTIONS, type MascotType } from "@/lib/mascots"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
 import { DEFAULT_SETTINGS } from "@/lib/defaults"
+import { SHUFFLE_SOURCES } from "@/lib/backgrounds"
 
 const TIMER_THEME_IDS = Object.keys(TIMER_THEMES) as [TimerThemeType, ...TimerThemeType[]]
 const MASCOT_IDS = MASCOT_OPTIONS.map((m) => m.id) as [MascotType, ...MascotType[]]
@@ -28,10 +29,6 @@ export const settingsSchema = z.object({
   youtubeEnabled: z.boolean().catch(DEFAULT_SETTINGS.youtubeEnabled),
   youtubeVolume: volume(DEFAULT_SETTINGS.youtubeVolume),
   youtubeUrl: z.string().max(500).catch(""),
-  // Extra links the now-playing card's "next" button walks (cyclically) —
-  // each entry is validated where it's used (parseYouTubeUrl), and the cap
-  // keeps a corrupt storage blob from bloating the settings.
-  youtubeQueue: z.array(z.string().max(500)).max(50).catch([]),
   // Now-playing card drag offsets from its fixed home (top-left, px) —
   // clamped back into the viewport wherever they're applied, so the catch
   // only has to keep the type sane.
@@ -46,7 +43,9 @@ export const settingsSchema = z.object({
   masterVolume: volume(DEFAULT_SETTINGS.masterVolume),
   alarmVolume: volume(DEFAULT_SETTINGS.alarmVolume),
   alarmSound: z.enum(ALARM_IDS).catch(DEFAULT_SETTINGS.alarmSound),
+  // A built-in id, an upload ref ("idb:…"), "custom" (customBackgroundUrl) or "shuffle".
   backgroundId: z.string().catch(DEFAULT_SETTINGS.backgroundId),
+  shuffleSource: z.enum(SHUFFLE_SOURCES).catch(DEFAULT_SETTINGS.shuffleSource),
   customBackgroundUrl: z.string().catch(""),
   customMascotUrl: z.string().catch(""),
   autoStartTimer: z.boolean().catch(DEFAULT_SETTINGS.autoStartTimer),

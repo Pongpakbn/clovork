@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
@@ -8,12 +8,13 @@ import { cn } from "@/lib/utils"
 import { ALARM_SOUNDS, playAlarm } from "@/lib/audio"
 import Image from "next/image"
 import { TIMER_THEMES, type TimerThemeType } from "@/lib/themes"
-import { BUILT_IN_BACKGROUNDS } from "@/components/timer/animated-background"
+import { BUILT_IN_BACKGROUNDS, SHUFFLE_ID, type ShuffleSource } from "@/lib/backgrounds"
 import { MASCOT_OPTIONS } from "@/lib/mascots"
 import { PLAYER_SKINS } from "@/lib/store/types"
 import { SKIN_LABELS } from "@/components/timer/player-skins"
-import { Play, Upload, FlipHorizontal } from "lucide-react"
+import { Play, Shuffle, Upload, FlipHorizontal, X } from "lucide-react"
 import { useSettings } from "@/hooks/use-settings"
+import { useUploads } from "@/hooks/use-uploads"
 import { useSessionState } from "@/hooks/use-session-state"
 import { SettingsGroup } from "@/components/settings/settings-group"
 
@@ -159,88 +160,157 @@ function MascotSection() {
   )
 }
 
+function BackgroundTile({ name, selected, onSelect, children }: {
+  name: string
+  selected: boolean
+  onSelect: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      onClick={onSelect}
+      title={name}
+      aria-pressed={selected}
+      className={cn(
+        "relative flex w-full flex-col items-center gap-1 p-2 rounded-xl border transition-all overflow-hidden",
+        selected ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
+      )}
+    >
+      {children}
+      <span className="text-xs truncate w-full text-center">{name}</span>
+    </button>
+  )
+}
+
+const TILE_TEXT = "w-full aspect-video rounded-md bg-muted/40 flex items-center justify-center text-xs text-muted-foreground/60"
+const TILE_IMAGE = "w-full aspect-video rounded-md bg-cover bg-center"
+
+const SHUFFLE_SOURCE_LABELS: Record<ShuffleSource, string> = {
+  all: "Everything",
+  builtin: "Built-in",
+  uploads: "My uploads",
+}
+
+function ShuffleOptions({ hasUploads }: { hasUploads: boolean }) {
+  const { shuffleSource, setShuffleSource } = useSettings()
+
+  return (
+    <div className="space-y-2 pt-1">
+      <Label className="text-xs text-muted-foreground">Shuffle from</Label>
+      <div className="grid grid-cols-3 gap-2">
+        {(Object.entries(SHUFFLE_SOURCE_LABELS) as [ShuffleSource, string][]).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setShuffleSource(id)}
+            aria-pressed={shuffleSource === id}
+            className={cn(
+              "p-2 rounded-xl border transition-all text-xs",
+              shuffleSource === id ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {shuffleSource === "uploads" && !hasUploads
+          ? "Nothing uploaded yet, so the built-in ones are used until you add a file."
+          : "Changes each time the timer moves between focus and a break."}
+      </p>
+    </div>
+  )
+}
+
 function BackgroundSection() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const {
-    backgroundId, setBackgroundId,
-    isUploading, uploadFile,
+    backgroundId, setBackgroundId, customBackgroundUrl,
+    isUploading, uploadFiles, removeUpload,
     customUrlInput, setCustomUrlInput, saveCustomBackground,
   } = useSettings()
+  const uploads = useUploads()
 
   return (
     <SettingsGroup title="Background">
       <div className="grid grid-cols-3 gap-2">
+        <BackgroundTile name="Shuffle" selected={backgroundId === SHUFFLE_ID} onSelect={() => setBackgroundId(SHUFFLE_ID)}>
+          <div className={TILE_TEXT}><Shuffle className="h-4 w-4" /></div>
+        </BackgroundTile>
         {BUILT_IN_BACKGROUNDS.map(bg => (
-          <button
-            key={bg.id}
-            onClick={() => setBackgroundId(bg.id)}
-            className={cn(
-              "relative flex flex-col items-center gap-1 p-2 rounded-xl border transition-all overflow-hidden",
-              backgroundId === bg.id ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
-            )}
-          >
+          <BackgroundTile key={bg.id} name={bg.name} selected={backgroundId === bg.id} onSelect={() => setBackgroundId(bg.id)}>
             {bg.id === "none" ? (
-              <div className="w-full aspect-video rounded-md bg-muted/40 flex items-center justify-center text-xs text-muted-foreground/60">Off</div>
+              <div className={TILE_TEXT}>Off</div>
             ) : (
-              <div className="w-full aspect-video rounded-md bg-cover bg-center" style={{ backgroundImage: `url(${bg.thumbnail})` }} />
+              <div className={TILE_IMAGE} style={{ backgroundImage: `url(${bg.thumbnail})` }} />
             )}
-            <span className="text-xs truncate w-full text-center">{bg.name}</span>
-          </button>
+          </BackgroundTile>
         ))}
-        <button
-          onClick={() => setBackgroundId("custom")}
-          className={cn(
-            "relative flex flex-col items-center gap-1 p-2 rounded-xl border transition-all overflow-hidden",
-            backgroundId === "custom" ? "border-foreground/20 bg-foreground/5" : "border-border/50 hover:border-foreground/10"
-          )}
-        >
-          <div className="w-full aspect-video rounded-md bg-muted/40 flex items-center justify-center text-xs text-muted-foreground/60">
-            {isUploading ? "Uploading..." : "Custom"}
-          </div>
-          <span className="text-xs truncate w-full text-center">Custom</span>
-        </button>
-      </div>
-      {backgroundId === "custom" && (
-        <div className="space-y-3 pt-1">
-          <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Upload Image or Video</Label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,video/mp4,video/webm"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) uploadFile(file)
-                e.target.value = ""
-              }}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs h-8 gap-1.5 w-full"
-              disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
+        {customBackgroundUrl && (
+          <BackgroundTile name="Custom" selected={backgroundId === "custom"} onSelect={() => setBackgroundId("custom")}>
+            <div className={TILE_TEXT}>Custom</div>
+          </BackgroundTile>
+        )}
+        {uploads.map(upload => (
+          <div key={upload.ref} className="relative">
+            <BackgroundTile name={upload.name} selected={backgroundId === upload.ref} onSelect={() => setBackgroundId(upload.ref)}>
+              {upload.isVideo ? (
+                // Not played: the first frame is enough to recognise it
+                <video src={upload.url ?? undefined} muted playsInline preload="metadata" className="w-full aspect-video rounded-md bg-muted/40 object-cover" />
+              ) : (
+                <div className={TILE_IMAGE} style={{ backgroundImage: upload.url ? `url(${upload.url})` : undefined }} />
+              )}
+            </BackgroundTile>
+            <button
+              onClick={() => removeUpload(upload.ref)}
+              aria-label={`Remove ${upload.name}`}
+              title="Remove"
+              className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-md transition-colors hover:text-foreground"
             >
-              <Upload className="h-3.5 w-3.5" />
-              {isUploading ? "Uploading..." : "Choose File"}
-            </Button>
+              <X className="size-3.5" />
+            </button>
           </div>
-          <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Or paste URL</Label>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={customUrlInput}
-                onChange={e => setCustomUrlInput(e.target.value)}
-                placeholder="https://..."
-                className="flex-1 px-3 py-1.5 rounded-lg border border-border/50 bg-transparent text-xs focus:outline-none focus:border-foreground/20"
-              />
-              <Button size="sm" className="text-xs h-8" onClick={saveCustomBackground}>Save</Button>
-            </div>
-          </div>
+        ))}
+      </div>
+      {backgroundId === SHUFFLE_ID && <ShuffleOptions hasUploads={uploads.length > 0} />}
+      <div className="space-y-2 pt-1">
+        <Label className="text-xs text-muted-foreground">Upload images or videos (kept in this browser only)</Label>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="image/*,video/mp4,video/webm"
+          aria-label="Upload backgrounds"
+          className="hidden"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? [])
+            if (files.length > 0) uploadFiles(files)
+            e.target.value = ""
+          }}
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-xs h-8 gap-1.5 w-full"
+          disabled={isUploading}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Upload className="h-3.5 w-3.5" />
+          {isUploading ? "Uploading..." : "Choose Files"}
+        </Button>
+      </div>
+      <div className="space-y-2">
+        <Label className="text-xs text-muted-foreground">Or paste URL</Label>
+        <div className="flex gap-2">
+          <input
+            type="url"
+            value={customUrlInput}
+            onChange={e => setCustomUrlInput(e.target.value)}
+            placeholder="https://..."
+            className="flex-1 px-3 py-1.5 rounded-lg border border-border/50 bg-transparent text-xs focus:outline-none focus:border-foreground/20"
+          />
+          <Button size="sm" className="text-xs h-8" onClick={saveCustomBackground}>Save</Button>
         </div>
-      )}
+      </div>
     </SettingsGroup>
   )
 }

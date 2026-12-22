@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { KEYS } from "@/lib/store/storage"
+import { KEYS, loadJSON } from "@/lib/store/storage"
 
 export type TimerMode = "work" | "short_break" | "long_break"
 
@@ -10,7 +10,7 @@ const persistedTimerStateSchema = z.object({
   isRunning: z.boolean(),
   startTime: z.number(),
   baseTimeRemaining: z.number(),
-  // A stopped snapshot at the mode's full length (reset/skip/mode switch),
+  // A stopped snapshot at the mode's full length (reset/skip),
   // written so other tabs stop their copy of the run. Readers take the
   // duration from current settings instead of baseTimeRemaining, so a later
   // duration change isn't undone by this snapshot on reload.
@@ -33,9 +33,11 @@ function localDay(d = new Date()): string {
 function rolloverIfNewDay(): boolean {
   const today = localDay()
   if (localStorage.getItem(KEYS.lastActiveDay) === today) return false
-  localStorage.setItem(KEYS.lastActiveDay, today)
+  // Day stamp last: another tab may see these writes one at a time, and a new day next to
+  // yesterday's counts would look already reset.
   localStorage.setItem(KEYS.completedSessions, "0")
   localStorage.setItem(KEYS.skippedSessions, "0")
+  localStorage.setItem(KEYS.lastActiveDay, today)
   return true
 }
 
@@ -46,29 +48,50 @@ function readCount(key: string): number {
   return Number.isFinite(n) ? Math.max(0, n) : 0
 }
 
-export function loadCompletedSessions(): number {
-  if (typeof window === "undefined") return 0
+/**
+ * Today's completed count, shared by every tab. Read it at each decision rather than trusting a
+ * tab's own copy: after midnight the first tab to act resets the count, and the others would carry
+ * yesterday's number on. `countInMemory` is only the fallback for blocked storage.
+ */
+export function loadCompletedSessions(countInMemory = 0): number {
+  if (typeof window === "undefined") return countInMemory
   try {
     if (rolloverIfNewDay()) return 0
     return readCount(KEYS.completedSessions)
   } catch {
-    return 0
+    return countInMemory
   }
 }
 
+// Open tabs each finish their own copy of a run. Compared by planned end, not start: with auto-start
+// two tabs can start the same session moments apart. A session lasts at least a minute, so ends this
+// close together can't be two different ones.
+const SAME_SESSION_MS = 30_000
+
+// The last session counted, and the day's count it brought.
+const lastCountedSchema = z.object({ end: z.number(), day: z.string(), count: z.number() }).nullable()
+
 /**
- * Live day-rollover for a tab left open across midnight. loadCompletedSessions
- * only resets at load time, so without this the stale count would be stamped
- * onto the new day's key on the next save — and getNextMode could award a long
- * break off sessions that predate today. Cheap; call at every point that reads
- * or writes the counter. Returns the count current for today.
+ * Count a finished work session once, however many tabs report it. Returns today's count.
+ * `plannedEnd` (ms) identifies the session; 0 means unknown, which always counts.
  */
-export function maybeRolloverCompletedSessions(count: number): number {
-  if (typeof window === "undefined") return count
+export function recordCompletedSession(plannedEnd: number, countInMemory: number): number {
+  if (typeof window === "undefined") return countInMemory + 1
   try {
-    return rolloverIfNewDay() ? 0 : count
-  } catch {
+    rolloverIfNewDay()
+    const today = localDay()
+    const last = loadJSON(KEYS.lastCountedSession, lastCountedSchema, null)
+    if (last && plannedEnd > 0 && Math.abs(plannedEnd - last.end) < SAME_SESSION_MS) {
+      return last.day === today ? last.count : readCount(KEYS.completedSessions)
+    }
+    const count = readCount(KEYS.completedSessions) + 1
+    // The session goes first and carries its count. Tabs finish at the same instant and may see
+    // these writes one at a time: with the count first, two real tabs counted twice in 13 of 24 runs.
+    localStorage.setItem(KEYS.lastCountedSession, JSON.stringify({ end: plannedEnd, day: today, count }))
+    localStorage.setItem(KEYS.completedSessions, String(count))
     return count
+  } catch {
+    return countInMemory + 1
   }
 }
 
@@ -90,14 +113,6 @@ export function saveSkippedSessions(count: number) {
   if (typeof window === "undefined") return
   try {
     localStorage.setItem(KEYS.skippedSessions, String(count))
-    localStorage.setItem(KEYS.lastActiveDay, localDay())
-  } catch {}
-}
-
-export function saveCompletedSessions(count: number) {
-  if (typeof window === "undefined") return
-  try {
-    localStorage.setItem(KEYS.completedSessions, String(count))
     localStorage.setItem(KEYS.lastActiveDay, localDay())
   } catch {}
 }
