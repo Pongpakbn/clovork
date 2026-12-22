@@ -3,14 +3,19 @@ import {
   getNextMode,
   computeRecoveredTime,
   loadCompletedSessions,
-  saveCompletedSessions,
   loadTimerState,
   saveTimerState,
   clearTimerState,
-  maybeRolloverCompletedSessions,
+  recordCompletedSession,
   claimCompletion,
 } from "@/lib/timer-persistence"
 import type { PersistedTimerState } from "@/lib/timer-persistence"
+
+// A count already stored for the (faked) current day
+function storeCount(count: number) {
+  loadCompletedSessions() // stamps the day
+  localStorage.setItem("clovork_completed_sessions", String(count))
+}
 
 describe("getNextMode", () => {
   it("returns short_break after work when not at long break threshold", () => {
@@ -140,7 +145,7 @@ describe("completed sessions persistence", () => {
   })
 
   it("round-trips a count within the same day", () => {
-    saveCompletedSessions(7)
+    storeCount(7)
     expect(loadCompletedSessions()).toBe(7)
   })
 
@@ -149,7 +154,7 @@ describe("completed sessions persistence", () => {
   })
 
   it("resets to 0 when the day rolls over", () => {
-    saveCompletedSessions(6)
+    storeCount(6)
     vi.setSystemTime(new Date("2026-09-08T08:00:00"))
     expect(loadCompletedSessions()).toBe(0)
     expect(localStorage.getItem("clovork_completed_sessions")).toBe("0")
@@ -157,25 +162,25 @@ describe("completed sessions persistence", () => {
   })
 
   it("keeps counting across same-day loads", () => {
-    saveCompletedSessions(2)
+    storeCount(2)
     vi.setSystemTime(new Date("2026-09-07T20:00:00"))
     expect(loadCompletedSessions()).toBe(2)
   })
 
   it("clamps negative garbage to 0", () => {
-    saveCompletedSessions(3) // stamps the day so the parse path is reached
+    storeCount(3) // stamps the day so the parse path is reached
     localStorage.setItem("clovork_completed_sessions", "-4")
     expect(loadCompletedSessions()).toBe(0)
   })
 
   it("returns 0 for non-numeric garbage", () => {
-    saveCompletedSessions(3)
+    storeCount(3)
     localStorage.setItem("clovork_completed_sessions", "abc")
     expect(loadCompletedSessions()).toBe(0)
   })
 })
 
-describe("maybeRolloverCompletedSessions", () => {
+describe("day rollover", () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-09-07T12:00:00"))
@@ -185,38 +190,86 @@ describe("maybeRolloverCompletedSessions", () => {
     vi.useRealTimers()
   })
 
-  it("keeps the count while the day stamp matches today", () => {
-    localStorage.setItem("clovork_last_active_day", "2026-09-07")
-    localStorage.setItem("clovork_completed_sessions", "5")
-    expect(maybeRolloverCompletedSessions(5)).toBe(5)
-    expect(localStorage.getItem("clovork_completed_sessions")).toBe("5")
-  })
-
-  it("resets to 0 and re-stamps the day after midnight passes", () => {
-    localStorage.setItem("clovork_last_active_day", "2026-09-06")
-    localStorage.setItem("clovork_completed_sessions", "5")
-    vi.setSystemTime(new Date("2026-09-07T00:00:30"))
-    expect(maybeRolloverCompletedSessions(5)).toBe(0)
-    expect(localStorage.getItem("clovork_completed_sessions")).toBe("0")
-    expect(localStorage.getItem("clovork_last_active_day")).toBe("2026-09-07")
-  })
-
   it("treats a garbage day stamp as a new day", () => {
     localStorage.setItem("clovork_last_active_day", "garbage")
     localStorage.setItem("clovork_completed_sessions", "3")
-    expect(maybeRolloverCompletedSessions(3)).toBe(0)
+    expect(loadCompletedSessions(3)).toBe(0)
   })
 
-  it("returns the count untouched when storage throws", () => {
-    saveCompletedSessions(4) // stamp the day first so the compare path runs
+  it("falls back to the tab's own count when storage throws", () => {
     const spy = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
       throw new Error("storage blocked")
     })
     try {
-      expect(maybeRolloverCompletedSessions(4)).toBe(4)
+      expect(loadCompletedSessions(4)).toBe(4)
+      expect(recordCompletedSession(Date.now(), 4)).toBe(5)
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe("recordCompletedSession", () => {
+  const NOON = new Date("2026-09-07T12:00:00").getTime()
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOON)
+    localStorage.clear()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("counts one session once, even when tabs disagree by a moment about its end", () => {
+    expect(recordCompletedSession(NOON, 0)).toBe(1)
+    expect(recordCompletedSession(NOON, 0)).toBe(1)
+    expect(recordCompletedSession(NOON + 400, 0)).toBe(1)
+  })
+
+  it("counts back-to-back sessions of the shortest length separately", () => {
+    expect(recordCompletedSession(NOON, 0)).toBe(1)
+    expect(recordCompletedSession(NOON + 60_000, 1)).toBe(2)
+  })
+
+  it("always counts a session whose end is unknown", () => {
+    expect(recordCompletedSession(0, 0)).toBe(1)
+    expect(recordCompletedSession(0, 1)).toBe(2)
+  })
+
+  // Tabs can live in separate processes, where one tab's writes reach the other one at a time. So
+  // replay the first tab's writes and let the second tab finish after each of them in turn.
+  it.each([
+    ["during the day", "2026-09-07", 4],
+    ["just past midnight", "2026-09-06", 1],
+  ])("agrees on the count however much of the other tab's writes has arrived: %s", (_name, storedDay, expected) => {
+    const storeStart = () => {
+      localStorage.clear()
+      localStorage.setItem("clovork_last_active_day", storedDay)
+      localStorage.setItem("clovork_completed_sessions", "3")
+    }
+    storeStart()
+    const setItem = vi.spyOn(localStorage, "setItem")
+    recordCompletedSession(NOON, 3)
+    const writes = setItem.mock.calls.map(([key, value]) => [key, value] as const)
+    setItem.mockRestore()
+    expect(writes.length).toBeGreaterThan(1)
+
+    for (let arrived = 0; arrived <= writes.length; arrived++) {
+      storeStart()
+      writes.slice(0, arrived).forEach(([key, value]) => localStorage.setItem(key, value))
+      expect(recordCompletedSession(NOON, 3)).toBe(expected)
+      writes.slice(arrived).forEach(([key, value]) => localStorage.setItem(key, value))
+      expect(loadCompletedSessions()).toBe(expected)
+    }
+  })
+
+  it("leaves the new day at 0 when the other tab counted the session just before midnight", () => {
+    const end = new Date("2026-09-07T23:59:59").getTime()
+    vi.setSystemTime(end)
+    storeCount(5)
+    expect(recordCompletedSession(end, 5)).toBe(6)
+    vi.setSystemTime(end + 2000)
+    expect(recordCompletedSession(end, 5)).toBe(0)
   })
 })
 

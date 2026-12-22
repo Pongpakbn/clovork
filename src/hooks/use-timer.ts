@@ -10,8 +10,7 @@ import {
   loadCompletedSessions,
   loadSkippedSessions,
   saveSkippedSessions,
-  maybeRolloverCompletedSessions,
-  saveCompletedSessions,
+  recordCompletedSession,
   saveTimerState,
   clearTimerState,
   loadTimerState,
@@ -46,6 +45,11 @@ function getDurationFromSettings(
     case "long_break": seconds = (settings?.longBreakDuration ?? 15) * 60; break
   }
   return Math.max(60, seconds)
+}
+
+// When a run is due to finish (ms), or 0 when it has no start time.
+function plannedEnd(startTime: number, baseTimeSeconds: number): number {
+  return startTime ? startTime + baseTimeSeconds * 1000 : 0
 }
 
 export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
@@ -155,7 +159,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     }
   }, [])
 
-  // Shared cleanup for reset/skip/stop
+  // Shared cleanup for reset/skip
   const clearAndStop = useCallback(() => {
     clearTimer()
     if (autoStartTimerRef.current) {
@@ -175,6 +179,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     // Identify this run before it's zeroed below — other tabs adopting the
     // same run share the start time, which is how they dedupe the alarm.
     const finishedRunStart = startTimeRef.current
+    const finishedRunEnd = plannedEnd(finishedRunStart, baseTimeRef.current)
     // End the run immediately so a racing visibilitychange handler can't
     // compute a stale remaining time and complete this session twice.
     startTimeRef.current = 0
@@ -198,11 +203,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     let breakHandoff = false
 
     if (mode === "work") {
-      // A tab left open across midnight must not stamp yesterday's count
-      // onto today's key — roll over before reading/incrementing.
-      completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
-      completedSessionsRef.current += 1
-      saveCompletedSessions(completedSessionsRef.current)
+      completedSessionsRef.current = recordCompletedSession(finishedRunEnd, completedSessionsRef.current)
       setCompletedSessions(completedSessionsRef.current)
       // Position in the long-break cycle: finished plus skipped work sessions.
       const skipped = loadSkippedSessions()
@@ -267,9 +268,10 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     baseTimeRef.current = 0
     const notificationsEnabled = settings?.notificationsEnabled ?? false
     if (recovered?.mode === "work") {
-      completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
-      completedSessionsRef.current += 1
-      saveCompletedSessions(completedSessionsRef.current)
+      completedSessionsRef.current = recordCompletedSession(
+        plannedEnd(recovered.startTime, recovered.baseTimeRemaining),
+        completedSessionsRef.current,
+      )
       setCompletedSessions(completedSessionsRef.current)
       toast.success("Your session completed while you were away!")
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
@@ -281,7 +283,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
         sendNotification("Break complete!", "Time to focus again!")
       }
     }
-  }, [completedWhileAway, recovered?.mode, settings])
+  }, [completedWhileAway, recovered, settings])
 
   // Timer tick — subscribed once per run; remaining time is always derived
   // from Date.now() against the run's start/base refs, never accumulated.
@@ -431,7 +433,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
         baseTimeRef.current = incoming.baseTimeRemaining
         setTimeRemaining(computeRecoveredTime(incoming))
       } else {
-        // Fresh = reset/skip/mode switch elsewhere: full length per the
+        // Fresh = reset/skip elsewhere: full length per the
         // current settings (read from storage — this closure's are stale).
         const remaining = incoming.fresh
           ? getDurationFromSettings(incoming.mode, db.getSettings())
@@ -497,7 +499,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const skip = useCallback(() => {
     const longBreakAfter = settings?.sessionsBeforeLongBreak ?? 4
     // Cadence decisions must use today's count, not one carried past midnight
-    completedSessionsRef.current = maybeRolloverCompletedSessions(completedSessionsRef.current)
+    completedSessionsRef.current = loadCompletedSessions(completedSessionsRef.current)
     setCompletedSessions(completedSessionsRef.current)
     // A skipped work session still advances the cycle, so skipping through
     // focus sessions reaches the long break; it never counts as completed.
@@ -510,22 +512,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     stopFresh(getNextMode(mode, completedSessionsRef.current + skipped, longBreakAfter))
   }, [stopFresh, mode, settings])
 
-  const stop = useCallback(() => {
-    clearAndStop()
-  }, [clearAndStop])
-
-  // Public setMode always ends a live run first — switching mode through the
-  // raw setState would leave the interval ticking against a stale startTimeRef.
-  // The new mode starts at its full length (never a paused remainder carried
-  // over from the previous mode) and other tabs follow.
-  // Internal transitions (completion, adoption) use setModeState.
-  const setMode = useCallback((nextMode: TimerMode) => {
-    stopFresh(nextMode)
-  }, [stopFresh])
-
   return {
-    timeRemaining, mode, setMode,
-    isRunning, start, pause, reset, skip, stop,
+    timeRemaining, mode,
+    isRunning, start, pause, reset, skip,
     completedSessions,
     // Finished + skipped work sessions today: where the long-break cycle is.
     cyclePosition: completedSessions + skippedSessions,

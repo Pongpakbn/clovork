@@ -59,6 +59,27 @@ test("a session restored after reload is counted once when it finishes", async (
   expect(after).toBe(before + 1)
 })
 
+test("a session finishing past midnight in two tabs starts the new day at 1", async ({ context }) => {
+  await context.clock.install({ time: new Date("2026-09-06T23:59:50") })
+  await context.addInitScript(([state, sessions]) => {
+    if (localStorage.getItem(sessions)) return
+    localStorage.setItem("clovork_last_active_day", "2026-09-06")
+    localStorage.setItem(sessions, "5")
+    // Due at 00:00:05
+    localStorage.setItem(state, JSON.stringify({
+      mode: "work", isRunning: true, startTime: new Date("2026-09-06T23:35:05").getTime(), baseTimeRemaining: 25 * 60,
+    }))
+  }, [TIMER_STATE, SESSIONS])
+  const a = await context.newPage()
+  await openTimer(a, { running: true })
+  const b = await context.newPage()
+  await openTimer(b, { running: true })
+
+  await context.clock.runFor(20_000)
+  for (const tab of [a, b]) await expect(tab.getByRole("button", { name: "Start" })).toBeVisible()
+  expect(await a.evaluate(k => localStorage.getItem(k), SESSIONS)).toBe("1")
+})
+
 test("Space starts the timer inside Focus Mode without leaving it", async ({ page }) => {
   await openTimer(page)
   await page.getByRole("button", { name: "Focus Mode" }).click()
