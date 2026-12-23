@@ -6,15 +6,20 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { BellOff, Download, Focus as FocusIcon, Maximize2, Minimize2, Music, Palette, Settings, Timer, Wind } from "lucide-react"
 import { SectionDrawer } from "@/components/timer/section-drawer"
 import { SectionTrigger } from "@/components/timer/section-trigger"
-import { Dialog, DialogTrigger } from "@/components/ui/dialog"
-import { BreathingDialogContent } from "@/components/timer/breathing-dialog-content"
 import { SoundDock } from "@/components/timer/sound-dock"
-import { SHORTCUTS } from "@/components/timer/shortcuts-popover"
 import { DOCK_CIRCLE, DOCK_ICON, DOCK_PILL } from "@/components/timer/dock-styles"
 import { TimerSection } from "@/components/settings/sections/timer-section"
 import { AppearanceSection } from "@/components/settings/sections/appearance-section"
 import { setYouTubeSearchOpen } from "@/lib/search-dialog-store"
 import { setDockSlot } from "@/lib/dock-slot-store"
+
+const SHORTCUTS = [
+  { keys: ["Space"], label: "Start / Pause" },
+  { keys: ["R"], label: "Reset" },
+  { keys: ["S"], label: "Skip to next session" },
+  { keys: ["F"], label: "Fullscreen" },
+  { keys: ["M"], label: "Mute / unmute sounds" },
+]
 
 interface ControlDockProps {
   isFullscreen: boolean
@@ -24,6 +29,7 @@ interface ControlDockProps {
   promptInstall: () => void
   notificationsBlocked: boolean
   onOpenFocusMode: () => void
+  onOpenBreathing: () => void
 }
 
 /**
@@ -43,6 +49,7 @@ export const ControlDock = memo(function ControlDock({
   promptInstall,
   notificationsBlocked,
   onOpenFocusMode,
+  onOpenBreathing,
 }: ControlDockProps) {
   return (
     <>
@@ -130,12 +137,7 @@ export const ControlDock = memo(function ControlDock({
             <SectionDrawer icon={Timer} label="Timer">
               <TimerSection />
             </SectionDrawer>
-            <Dialog>
-              <DialogTrigger asChild>
-                <SectionTrigger icon={Wind} label="Breathing" />
-              </DialogTrigger>
-              <BreathingDialogContent />
-            </Dialog>
+            <SectionTrigger icon={Wind} label="Breathing" aria-haspopup="dialog" onClick={onOpenBreathing} />
             <SectionDrawer icon={Palette} label="Appearance">
               <AppearanceSection />
             </SectionDrawer>

@@ -552,7 +552,7 @@ export function playYouTube(volume: number): void {
   // A song picked while muted waits as the override, so follow that before the saved link.
   const ref = parseYouTubeUrl(youtubeUrl) && parseYouTubeUrl(effectiveUrl())
   if (!ref) {
-    ytErrorToast("No YouTube link set", "Paste a YouTube link in the sound mixer, then toggle it again.")
+    ytErrorToast("No YouTube link set", "Paste a YouTube link in the Music search box.")
     return
   }
   yt.volume = Math.round(volume * 100)

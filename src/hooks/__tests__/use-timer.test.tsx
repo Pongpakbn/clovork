@@ -367,7 +367,6 @@ describe("useTimer skip and the long-break cycle", () => {
     act(() => { result.current.skip() })
     act(() => { result.current.skip() })
     expect(result.current.completedSessions).toBe(0)
-    expect(result.current.cyclePosition).toBe(1)
   })
 
   it("skipped and completed sessions add up toward the long break", () => {

@@ -67,14 +67,9 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
   const [recovered] = useState<PersistedTimerState | null>(() => loadTimerState())
   const [initialCompletedSessions] = useState(() => loadCompletedSessions())
   const completedSessionsRef = useRef(initialCompletedSessions)
-  // Mirror of the ref for render-path consumers — the break card picks its
-  // short/long idea list from the upcoming break, and a ref can't be read in
+  // Mirror of the ref for today's count on screen — a ref can't be read in
   // render. Updated wherever the ref moves.
   const [completedSessions, setCompletedSessions] = useState(initialCompletedSessions)
-  // Skipped work sessions today — they move the long-break cadence but not
-  // the completed count. Decisions read storage (loadSkippedSessions); this
-  // state only feeds the render-path cycle position.
-  const [skippedSessions, setSkippedSessions] = useState(() => loadSkippedSessions())
 
   // Keep "today" current even when an idle tab stays open past midnight.
   // Focus/visibility cover sleep and browsers that suspend background timers.
@@ -88,7 +83,6 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
         const count = loadCompletedSessions()
         completedSessionsRef.current = count
         setCompletedSessions(count)
-        setSkippedSessions(loadSkippedSessions())
       }
       clearTimeout(midnightTimer)
       const midnight = new Date()
@@ -238,9 +232,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       completedSessionsRef.current = recordCompletedSession(finishedRunEnd, completedSessionsRef.current)
       setCompletedSessions(completedSessionsRef.current)
       // Position in the long-break cycle: finished plus skipped work sessions.
-      const skipped = loadSkippedSessions()
-      setSkippedSessions(skipped)
-      const cyclePosition = completedSessionsRef.current + skipped
+      const cyclePosition = completedSessionsRef.current + loadSkippedSessions()
       toast.success(`Work session complete! (${duration} min)`)
 
       if (notificationsEnabled && settings?.notifyWorkComplete !== false) {
@@ -540,7 +532,6 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
       skipped += 1
       saveSkippedSessions(skipped)
     }
-    setSkippedSessions(skipped)
     stopFresh(getNextMode(mode, completedSessionsRef.current + skipped, longBreakAfter))
   }, [stopFresh, mode, settings])
 
@@ -548,7 +539,5 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     timeRemaining, mode,
     isRunning, start, pause, reset, skip,
     completedSessions,
-    // Finished + skipped work sessions today: where the long-break cycle is.
-    cyclePosition: completedSessions + skippedSessions,
   }
 }

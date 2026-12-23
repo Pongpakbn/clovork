@@ -58,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return
 
   // Skip API requests — always hit network
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/trpc")) return
+  if (url.pathname.startsWith("/api/")) return
 
   event.respondWith(
     fetch(request)
@@ -68,6 +68,7 @@ self.addEventListener("fetch", (event) => {
           response.ok &&
           (url.pathname.startsWith("/_next/static/") ||
             url.pathname.startsWith("/img/") ||
+            url.pathname.startsWith("/breathing/") ||
             // Ambience loops: cached on first play so they work offline
             url.pathname.startsWith("/sounds/") ||
             url.pathname.startsWith("/icons/") ||
@@ -119,6 +120,11 @@ self.addEventListener("notificationclick", (event) => {
   try {
     const url = new URL(rawUrl, self.location.origin)
     if (url.origin !== self.location.origin) return
-    event.waitUntil(clients.openWindow(url))
+    // Go back to the open app — a second tab would run its own copy of the timer
+    event.waitUntil(
+      clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((windows) => (windows.length > 0 ? windows[0].focus() : clients.openWindow(url)))
+    )
   } catch {}
 })

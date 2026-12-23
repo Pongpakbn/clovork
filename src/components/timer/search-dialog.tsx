@@ -5,7 +5,7 @@ import { Link2, Search } from "lucide-react"
 import { parseYouTubeUrl } from "@/lib/youtube"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { useSaveYouTubeLink } from "@/components/timer/youtube-link-field"
+import { useSaveYouTubeLink } from "@/hooks/use-save-youtube-link"
 
 interface Result {
   id: string
@@ -54,10 +54,9 @@ export function SearchDialog({
     const q = query.trim()
     // One box, two jobs: a YouTube link is saved and played, anything else is searched.
     if (isLink) {
-      if (saveLink(q)) {
-        setQuery("")
-        onOpenChange(false)
-      }
+      saveLink(q)
+      setQuery("")
+      onOpenChange(false)
       return
     }
     if (q.length < 2) return

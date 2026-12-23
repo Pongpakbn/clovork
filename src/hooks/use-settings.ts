@@ -201,9 +201,6 @@ export function useSettings() {
     { label: "Sessions before long break", value: state.sessionsBeforeLongBreak, key: "sessionsBeforeLongBreak", min: 2, max: 8, step: 1 },
   ] as const, [state.workDuration, state.shortBreakDuration, state.longBreakDuration, state.sessionsBeforeLongBreak])
 
-  // Slider changes dispatch locally and persist through the group debounce —
-  // self-contained so consumers can't forget the persist half.
-
   const saveCustomBackground = useCallback(() => {
     const url = customUrlInput.trim()
     if (!url) {

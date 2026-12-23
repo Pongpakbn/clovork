@@ -77,14 +77,6 @@ export function removeRetiredKeys() {
   }
 }
 
-/**
- * Run every one-time migration, each guarded so a throwing migration can't
- * crash the app. Callers MUST invoke this before the first storage read of the
- * session — i.e. at module scope of the root client component, not inside an
- * effect: child components mount (and read storage) before parent effects run,
- * so an effect-time migration lands after the query cache has already cached
- * pre-migration defaults (`staleTime: Infinity` would pin them all session).
- */
 const BOTTOM_BAR_FLAG = "clovork_bottom_bar_skin"
 
 /**
@@ -109,6 +101,14 @@ export function adoptBottomBarSkin() {
   }
 }
 
+/**
+ * Run every one-time migration, each guarded so a throwing migration can't
+ * crash the app. Callers MUST invoke this before the first storage read of the
+ * session — i.e. at module scope of the root client component, not inside an
+ * effect: child components mount (and read storage) before parent effects run,
+ * so an effect-time migration lands after the query cache has already cached
+ * pre-migration defaults (`staleTime: Infinity` would pin them all session).
+ */
 export function runBootMigrations() {
   migratePoromodoKeys()
   extractEmbeddedCustomBackground()

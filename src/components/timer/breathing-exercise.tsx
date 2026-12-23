@@ -5,13 +5,14 @@ import { Button } from "@/components/ui/button"
 import { Play, Pause, RotateCcw, Check, Volume2, VolumeX } from "lucide-react"
 import { toast } from "sonner"
 import { playAlarm, playBreathCue } from "@/lib/audio"
+import { db } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { BreathingCat } from "@/components/timer/breathing-cat"
 
 type BreathPhase = "inhale" | "hold" | "exhale" | "idle"
 
 interface BreathingExerciseProps {
-  defaultCycles?: number
+  totalCycles?: number
   onComplete?: () => void
 }
 
@@ -43,20 +44,18 @@ function vibrate(phase: BreathPhase): void {
 }
 
 export function BreathingExercise({
-  defaultCycles = 4,
+  totalCycles = 4,
   onComplete,
 }: BreathingExerciseProps) {
   const [phase, setPhase] = useState<BreathPhase>("idle")
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [cycle, setCycle] = useState(1)
-  const [totalCycles, setTotalCycles] = useState(defaultCycles)
   const [scale, setScale] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
   const [hasCompleted, setHasCompleted] = useState(false)
   const [soundEnabled, setSoundEnabled] = useState(true)
   const soundEnabledRef = useRef(true)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const totalCyclesRef = useRef(defaultCycles)
   const onCompleteRef = useRef(onComplete)
   const secondsLeftRef = useRef(0)
   const phaseRef = useRef<BreathPhase>("idle")
@@ -121,14 +120,14 @@ export function BreathingExercise({
           runPhaseRef.current?.(nextPhaseIndex, cycleNum)
         } else {
           // Cycle complete
-          if (cycleNum >= totalCyclesRef.current) {
+          if (cycleNum >= totalCycles) {
             phaseRef.current = "idle"
             setPhase("idle")
             setScale(0)
             setHasCompleted(true)
             setIsPaused(false)
             if (soundEnabledRef.current) {
-              playAlarm("gong").catch((err) => console.error("[breathing] Audio playback failed:", err))
+              playAlarm("gong", db.getSettings().alarmVolume / 100).catch((err) => console.error("[breathing] Audio playback failed:", err))
             }
             toast.success("Breathing exercise complete! Feel refreshed.")
             onCompleteRef.current?.()
@@ -140,13 +139,11 @@ export function BreathingExercise({
         }
       }
     }, 1000)
-  }, [clearBreathing])
+  }, [clearBreathing, totalCycles])
 
   useEffect(() => { runPhaseRef.current = runPhase }, [runPhase])
 
   const start = () => {
-    totalCyclesRef.current = defaultCycles
-    setTotalCycles(defaultCycles)
     cycleRef.current = 1
     setCycle(1)
     setIsPaused(false)
