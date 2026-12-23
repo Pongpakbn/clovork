@@ -10,6 +10,7 @@ function renderFocusMode(displayStyle: "circle" | "flip" = "circle") {
       timeRemaining={1500}
       totalTime={1500}
       mode="work"
+      onModeChange={vi.fn()}
       isRunning={false}
       displayStyle={displayStyle}
       completedSessions={3}

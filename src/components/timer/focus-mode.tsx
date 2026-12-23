@@ -12,13 +12,15 @@ import { Button } from "@/components/ui/button"
 import { X, Volume2, VolumeX } from "lucide-react"
 import { isFocusInOtherDialog, useModalA11y } from "@/hooks/use-modal-a11y"
 import type { TimerThemeType } from "@/lib/themes"
+import type { TimerMode } from "@/lib/timer-persistence"
 
 interface FocusModeProps {
   open: boolean
   onClose: () => void
   timeRemaining: number
   totalTime: number
-  mode: "work" | "short_break" | "long_break"
+  mode: TimerMode
+  onModeChange: (mode: TimerMode) => void
   isRunning: boolean
   displayStyle: "circle" | "flip"
   completedSessions: number
@@ -54,6 +56,7 @@ export function FocusMode({
   timeRemaining,
   totalTime,
   mode,
+  onModeChange,
   isRunning,
   displayStyle,
   completedSessions,
@@ -126,11 +129,12 @@ export function FocusMode({
       <div className="relative z-10 flex min-h-full flex-col items-center justify-center gap-6 px-4 pt-20 pb-8 text-center sm:gap-8">
       <div className="flex flex-col items-center gap-8" style={{ zoom: timerScale / 100 }}>
         {displayStyle === "circle" ? (
-          <TimerDisplay timeRemaining={timeRemaining} mode={mode} timerTheme={timerTheme} />
+          <TimerDisplay timeRemaining={timeRemaining} mode={mode} onModeChange={onModeChange} timerTheme={timerTheme} />
         ) : (
           <FlipTimer
             timeRemaining={timeRemaining}
             mode={mode}
+            onModeChange={onModeChange}
             isRunning={isRunning}
             timerTheme={timerTheme}
           />

@@ -3,12 +3,14 @@
 import { useMemo } from "react"
 import { splitClock } from "@/lib/utils"
 import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
+import type { TimerMode } from "@/lib/timer-persistence"
 import { FlipDigit } from "./flip-digit"
-import { TimerModeLabel } from "./timer-mode-label"
+import { TimerModePicker } from "./timer-mode-picker"
 
 interface FlipTimerProps {
   timeRemaining: number
-  mode: "work" | "short_break" | "long_break"
+  mode: TimerMode
+  onModeChange: (mode: TimerMode) => void
   isRunning?: boolean
   timerTheme?: TimerThemeType
 }
@@ -16,6 +18,7 @@ interface FlipTimerProps {
 export function FlipTimer({
   timeRemaining,
   mode,
+  onModeChange,
   isRunning = false,
   timerTheme = "default",
 }: FlipTimerProps) {
@@ -33,7 +36,7 @@ export function FlipTimer({
 
   return (
     <div className="flex flex-col items-center gap-6">
-      <TimerModeLabel mode={mode} className={theme.label} />
+      <TimerModePicker mode={mode} onModeChange={onModeChange} className={theme.label} />
 
       <div className="flex items-center justify-center gap-2 md:gap-3">
         {minDigits.map((d, i) => (

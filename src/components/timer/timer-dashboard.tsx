@@ -78,7 +78,7 @@ export function TimerDashboard() {
   }, [prefs.timerX, prefs.timerY, timerScale, tx, ty, commitTimerPos])
 
   const {
-    timeRemaining, mode,
+    timeRemaining, mode, setMode,
     isRunning,
     start, pause, reset, skip,
     completedSessions,
@@ -182,11 +182,12 @@ export function TimerDashboard() {
             style={{ zoom: timerScale / 100 }}
           >
             {displayStyle === "circle" ? (
-              <TimerDisplay timeRemaining={timeRemaining} mode={mode} timerTheme={timerTheme} />
+              <TimerDisplay timeRemaining={timeRemaining} mode={mode} onModeChange={setMode} timerTheme={timerTheme} />
             ) : (
               <FlipTimer
                 timeRemaining={timeRemaining}
                 mode={mode}
+                onModeChange={setMode}
                 isRunning={isRunning}
                 timerTheme={timerTheme}
               />
@@ -235,6 +236,7 @@ export function TimerDashboard() {
         timeRemaining={timeRemaining}
         totalTime={totalTime}
         mode={mode}
+        onModeChange={setMode}
         isRunning={isRunning}
         displayStyle={displayStyle}
         completedSessions={completedSessions}
