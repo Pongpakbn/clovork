@@ -158,6 +158,19 @@ describe("useTimer cross-tab stop (reset / skip)", () => {
     expect(result.current.timeRemaining).toBe(25 * 60)
   })
 
+  it("choosing a mode stops the run at the new mode's full length, without moving the long-break cycle", () => {
+    const { result } = renderHook(() => useTimer(), { wrapper: makeWrapper() })
+    act(() => { result.current.start() })
+    act(() => { result.current.setMode("long_break") })
+    expect(result.current.mode).toBe("long_break")
+    expect(result.current.isRunning).toBe(false)
+    expect(result.current.timeRemaining).toBe(15 * 60)
+    expect(localStorage.getItem(KEYS.skippedSessions)).toBe("0")
+
+    act(() => { result.current.setMode("work") })
+    expect(result.current.timeRemaining).toBe(25 * 60)
+  })
+
   it("a fresh snapshot reloads at the current settings' duration", () => {
     localStorage.setItem(KEYS.timerState, JSON.stringify({
       mode: "work", isRunning: false, startTime: 0, baseTimeRemaining: 600, fresh: true,

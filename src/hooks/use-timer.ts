@@ -185,7 +185,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     }
   }, [])
 
-  // Shared cleanup for reset/skip
+  // Shared cleanup for reset/skip/mode change
   const clearAndStop = useCallback(() => {
     clearTimer()
     if (autoStartTimerRef.current) {
@@ -457,7 +457,7 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
         baseTimeRef.current = incoming.baseTimeRemaining
         setTimeRemaining(computeRecoveredTime(incoming))
       } else {
-        // Fresh = reset/skip elsewhere: full length per the
+        // Fresh = reset/skip/mode change elsewhere: full length per the
         // current settings (read from storage — this closure's are stale).
         const remaining = incoming.fresh
           ? getDurationFromSettings(incoming.mode, db.getSettings())
@@ -535,8 +535,12 @@ export function useTimer({ onBreakComplete }: UseTimerOptions = {}) {
     stopFresh(getNextMode(mode, completedSessionsRef.current + skipped, longBreakAfter))
   }, [stopFresh, mode, settings])
 
+  // Choosing a mode by hand ends a live run, and the new mode starts at its
+  // full length. Unlike skip, it doesn't advance the long-break cycle.
+  const setMode = stopFresh
+
   return {
-    timeRemaining, mode,
+    timeRemaining, mode, setMode,
     isRunning, start, pause, reset, skip,
     completedSessions,
   }

@@ -27,6 +27,29 @@ test("start, pause and reset drive the countdown and the tab title", async ({ pa
   await expect(page).toHaveTitle("Clovork")
 })
 
+test("clicking the mode name picks another mode, on the page and in Focus Mode", async ({ page }) => {
+  await openTimer(page)
+  await page.getByRole("button", { name: "Start" }).click()
+  await page.getByRole("button", { name: "Focus Time" }).click()
+  await page.getByRole("dialog", { name: "Timer mode" }).getByRole("button", { name: "Long Break" }).click()
+  await expect(page.getByText("15:00")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Focus Mode" }).click()
+  const focusMode = page.getByRole("dialog", { name: "Focus mode" })
+  const picker = page.getByRole("dialog", { name: "Timer mode" })
+  await focusMode.getByRole("button", { name: "Long Break" }).click()
+  await expect(picker).toBeVisible()
+  // Escape closes the picker, not Focus Mode underneath it
+  await page.keyboard.press("Escape")
+  await expect(picker).toHaveCount(0)
+  await expect(focusMode).toBeVisible()
+
+  await focusMode.getByRole("button", { name: "Long Break" }).click()
+  await picker.getByRole("button", { name: "Focus Time" }).click()
+  await expect(focusMode.getByText("25:00")).toBeVisible()
+})
+
 test("reset in one tab stops the run in another", async ({ context }) => {
   const a = await context.newPage()
   await openTimer(a)

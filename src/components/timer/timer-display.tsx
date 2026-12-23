@@ -3,17 +3,19 @@
 import { splitClock } from "@/lib/utils"
 import { getTimerTheme, type TimerThemeType } from "@/lib/themes"
 import type { TimerMode } from "@/lib/timer-persistence"
-import { TimerModeLabel } from "./timer-mode-label"
+import { TimerModePicker } from "./timer-mode-picker"
 
 interface TimerDisplayProps {
   timeRemaining: number
   mode: TimerMode
+  onModeChange: (mode: TimerMode) => void
   timerTheme?: TimerThemeType
 }
 
 export function TimerDisplay({
   timeRemaining,
   mode,
+  onModeChange,
   timerTheme = "default",
 }: TimerDisplayProps) {
   const [displayMinutes, displaySeconds] = splitClock(timeRemaining)
@@ -21,7 +23,7 @@ export function TimerDisplay({
 
   return (
     <div className="flex flex-col items-center gap-6">
-      <TimerModeLabel mode={mode} className={getTimerTheme(timerTheme).label} />
+      <TimerModePicker mode={mode} onModeChange={onModeChange} className={getTimerTheme(timerTheme).label} />
       <span
         className="text-[4rem] sm:text-[8rem] md:text-[12rem] leading-none font-bold font-mono tabular-nums text-foreground"
         aria-hidden="true"
