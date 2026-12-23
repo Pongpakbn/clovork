@@ -11,6 +11,12 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ")
 
+/** Another dialog was opened on top of this one and has the focus: Tab and Escape belong to it. */
+export function isFocusInOtherDialog(dialog: HTMLElement | null): boolean {
+  const focused = document.activeElement?.closest('[role="dialog"]')
+  return !!focused && focused !== dialog
+}
+
 /**
  * Minimal focus management for hand-rolled modal overlays that declare
  * `aria-modal="true"` (FocusMode, Onboarding): focus the dialog on open,
@@ -41,7 +47,7 @@ export function useModalA11y(open: boolean, { focusContainer = false }: { focusC
     // Capture phase so the trap wins over any other Tab handling
     const handleKeyDown = (e: KeyboardEvent) => {
       const dialog = dialogRef.current
-      if (e.key !== "Tab" || !dialog) return
+      if (e.key !== "Tab" || !dialog || isFocusInOtherDialog(dialog)) return
       const focusables = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
         .filter(el => el.offsetParent !== null)
       if (focusables.length === 0) {

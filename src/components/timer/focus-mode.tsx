@@ -10,7 +10,7 @@ import { TimerProgress } from "./timer-progress"
 import { AnimatedBackground } from "./animated-background"
 import { Button } from "@/components/ui/button"
 import { X, Volume2, VolumeX } from "lucide-react"
-import { useModalA11y } from "@/hooks/use-modal-a11y"
+import { isFocusInOtherDialog, useModalA11y } from "@/hooks/use-modal-a11y"
 import type { TimerThemeType } from "@/lib/themes"
 
 interface FocusModeProps {
@@ -88,11 +88,12 @@ export function FocusMode({
   useEffect(() => {
     if (!open) return
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
+      if (e.key === "Escape" && !isFocusInOtherDialog(dialogRef.current)) onClose()
     }
-    window.addEventListener("keydown", handleKey)
-    return () => window.removeEventListener("keydown", handleKey)
-  }, [open, onClose])
+    // Capture: runs before a dialog on top (the breathing exercise) closes and gives up the focus.
+    window.addEventListener("keydown", handleKey, true)
+    return () => window.removeEventListener("keydown", handleKey, true)
+  }, [open, onClose, dialogRef])
 
   if (!open) return null
 

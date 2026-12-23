@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test"
+import { test, expect, type BrowserContext, type Page } from "@playwright/test"
 
 const TIMER_STATE = "clovork_timer_state"
 const SESSIONS = "clovork_completed_sessions"
@@ -152,6 +152,56 @@ test("breathing guides each phase, pauses, resets and fits phone screens", async
   await expect(dialog.getByRole("button", { name: "Begin breathing" })).toBeVisible()
 })
 
+// A break about to end, with the breathing exercise set to follow it
+async function breakEndingSoon(context: BrowserContext, seconds: number, settings = {}) {
+  await context.addInitScript(([state, seconds, settings]) => {
+    localStorage.setItem("clovork_settings", JSON.stringify({ autoBreathingAfterBreak: true, ...settings }))
+    localStorage.setItem(state, JSON.stringify({
+      mode: "short_break", isRunning: true, startTime: Date.now(), baseTimeRemaining: seconds,
+    }))
+  }, [TIMER_STATE, seconds, settings] as const)
+}
+
+test("breathing opened over Focus Mode keeps its own Tab and Escape", async ({ page, context }) => {
+  await breakEndingSoon(context, 3)
+  await openTimer(page, { running: true })
+  await page.getByRole("button", { name: "Focus Mode" }).click()
+  const breathing = page.getByRole("dialog", { name: "A moment to reset." })
+  await breathing.getByRole("button", { name: "Begin breathing" }).focus()
+  await page.keyboard.press("Tab")
+  await expect(breathing.getByRole("button", { name: "Sound cues" })).toBeFocused()
+
+  await page.keyboard.press("Escape")
+  await expect(breathing).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "Focus mode" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog", { name: "Focus mode" })).toHaveCount(0)
+})
+
+test("a break ending during a breathing exercise keeps that one, and closing it auto-starts", async ({ page, context }) => {
+  await breakEndingSoon(context, 4, { autoStartTimer: true })
+  await openTimer(page, { running: true })
+  await page.getByRole("button", { name: "Breathing" }).click()
+  await page.getByRole("button", { name: "Begin breathing" }).click()
+  await expect(page.getByText("Break complete! Time to work.")).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(1)
+  await expect(page.getByText("Round 1 of 4")).toBeVisible()
+
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible()
+  await expect(page).toHaveTitle(/Focus$/)
+})
+
+for (const [width, height] of [[1366, 640], [375, 667]]) {
+  test(`today's count stays clear of the bottom bar at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openTimer(page)
+    // Playwright only clicks what isn't covered by something else
+    await page.getByText(/focus sessions completed/).click({ trial: true, timeout: 3000 })
+    await page.getByRole("button", { name: "Skip" }).click({ trial: true, timeout: 3000 })
+  })
+}
+
 test("music turned off stays off after a reload", async ({ page, context }) => {
   // Keep YouTube itself out of it, but notice when the app asks for its player
   let playerRequests = 0
@@ -207,6 +257,12 @@ test("uploaded backgrounds shuffle on each mode change and survive a reload", as
   await expect(page.getByRole("button", { name: "Remove one.png" })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Remove two.png" })).toBeVisible()
   await expect.poll(background).toContain("blob:")
+
+  // Removing the last one keeps it up until another can load — here none can
+  await page.getByRole("button", { name: "Remove two.png" }).click()
+  await expect(page.getByRole("button", { name: "Remove two.png" })).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(await background()).toContain("blob:")
 })
 
 test("rain, cafe and fireplace play their recorded loops", async ({ page }) => {
@@ -239,6 +295,9 @@ test("the timer page loads offline once the service worker is installed", async 
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible()
+  // Opened once online, the breathing cat is kept for later
+  await page.getByRole("button", { name: "Breathing" }).click()
+  await expect.poll(() => page.evaluate(async () => !!(await caches.match("/breathing/torso.webp")))).toBe(true)
 
   await context.setOffline(true)
   try {

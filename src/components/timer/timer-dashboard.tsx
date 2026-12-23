@@ -34,6 +34,8 @@ const FocusMode = dynamic(() => import("@/components/timer/focus-mode").then(m =
 export function TimerDashboard() {
   const [focusMode, setFocusMode] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
+  // A break ended and left starting the next session to the breathing exercise.
+  const [startAfterBreathing, setStartAfterBreathing] = useState(false)
   const { displayStyle, muted, toggleMute } = useSessionState()
 
   const { isInstallable, promptInstall } = useInstallPrompt()
@@ -81,14 +83,13 @@ export function TimerDashboard() {
     start, pause, reset, skip,
     completedSessions,
   } = useTimer({
-    // Opening the exercise hands the next start to it (its onComplete calls
-    // start()), so auto-start doesn't begin the session underneath it.
+    // The exercise takes over the next start, so auto-start doesn't begin the
+    // session underneath it. One already open simply carries on.
     onBreakComplete: () => {
-      if (settings?.autoBreathingAfterBreak && !breathingOpen) {
-        setBreathingOpen(true)
-        return true
-      }
-      return false
+      if (!settings?.autoBreathingAfterBreak) return false
+      setBreathingOpen(true)
+      setStartAfterBreathing(true)
+      return true
     },
   })
 
@@ -109,6 +110,13 @@ export function TimerDashboard() {
   // Stable identity for the memoized ControlDock — an inline arrow would
   // re-render the whole dock (settings sections included) every second.
   const handleOpenFocusMode = useCallback(() => setFocusMode(true), [])
+  const handleOpenBreathing = useCallback(() => setBreathingOpen(true), [])
+
+  const closeBreathing = (startNext: boolean) => {
+    setBreathingOpen(false)
+    setStartAfterBreathing(false)
+    if (startNext) start()
+  }
 
   useKeyboardShortcuts({
     onStart: isRunning ? pause : handleStart,
@@ -144,7 +152,9 @@ export function TimerDashboard() {
   return (
     <div className={`relative min-h-screen transition-opacity duration-1000 ${isFullscreenIdle ? "opacity-30" : ""}`} id="timer-main">
       {!focusMode && (
-        <div className="flex items-center justify-center p-4 sm:p-8 min-h-screen">
+        // On short screens, centre in the space above the bottom bar (three rows on phones, one on
+        // desktop) or it covers today's count.
+        <div className="flex items-center justify-center p-4 sm:p-8 min-h-screen max-lg:[@media(max-height:800px)]:pb-64 lg:[@media(max-height:700px)]:pb-28">
         <motion.div
           ref={clusterRef}
           drag
@@ -206,6 +216,7 @@ export function TimerDashboard() {
         promptInstall={promptInstall}
         notificationsBlocked={notificationsBlocked}
         onOpenFocusMode={handleOpenFocusMode}
+        onOpenBreathing={handleOpenBreathing}
       />
 
       {/* YouTube now-playing mini card — hides itself when the sound is off */}
@@ -241,8 +252,9 @@ export function TimerDashboard() {
         onToggleMute={toggleMute}
       />
 
-      <Dialog open={breathingOpen} onOpenChange={setBreathingOpen}>
-        <BreathingDialogContent onComplete={() => { setBreathingOpen(false); start() }} />
+      {/* Closed early, the exercise still owes the start that auto-start left to it. */}
+      <Dialog open={breathingOpen} onOpenChange={() => closeBreathing(startAfterBreathing && !!settings?.autoStartTimer)}>
+        <BreathingDialogContent onComplete={startAfterBreathing ? () => closeBreathing(true) : undefined} />
       </Dialog>
     </div>
   )

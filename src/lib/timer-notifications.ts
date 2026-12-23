@@ -4,6 +4,8 @@ export function sendNotification(title: string, body: string, tag = "clovork-tim
       body,
       icon: "/clovork.png",
       tag,
+      // Read by the service worker when the notification is tapped
+      data: { url: "/timer" },
     }
     try {
       new Notification(title, options)

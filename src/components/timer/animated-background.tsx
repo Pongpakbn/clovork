@@ -51,8 +51,10 @@ export function AnimatedBackground({ backgroundId, customUrl, isRunning, classNa
   const reduceMotion = useReducedMotion() ?? false
 
   const mediaUrl = upload.url ?? (linkUrl ? resolveMediaUrl(linkUrl) : null)
-  // Keep the current background up while the next upload is looked up.
-  const loadedUrl = upload.loading ? prevLoadedUrl : mediaUrl
+  // Keep the current background up while the next one is on its way: an upload being looked up, or
+  // a shuffle still loading its pick (the one on screen may have just been deleted).
+  const waiting = upload.loading || (backgroundId === SHUFFLE_ID && !mediaUrl)
+  const loadedUrl = waiting ? prevLoadedUrl : mediaUrl
   if (loadedUrl !== prevLoadedUrl) {
     setPrevUrl(prevLoadedUrl)
     setPrevLoadedUrl(loadedUrl)

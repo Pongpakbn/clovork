@@ -31,7 +31,7 @@ describe("sendNotification", () => {
     vi.stubGlobal("navigator", { ...navigator, serviceWorker: { ready: Promise.resolve({ showNotification }) } })
     sendNotification("Done", "Nice work")
     await vi.waitFor(() => expect(showNotification).toHaveBeenCalledTimes(1))
-    expect(showNotification).toHaveBeenCalledWith("Done", expect.objectContaining({ body: "Nice work" }))
+    expect(showNotification).toHaveBeenCalledWith("Done", expect.objectContaining({ body: "Nice work", data: { url: "/timer" } }))
   })
 
   it("swallows a failing fallback instead of throwing", () => {
